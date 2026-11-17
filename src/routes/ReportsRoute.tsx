@@ -1,0 +1,351 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { PieChart, Users, Download, Check, Sparkles, Copy, FileSpreadsheet } from 'lucide-react';
+import { Project, UserProfile } from '../lib/types';
+import { CATEGORY_LABELS } from '../lib/expenseLabels';
+import {
+  fetchCategoryBudgets,
+  fetchExpenses,
+  fetchVendorQuotations,
+  formatVnd,
+  totalsByCategory,
+  type CategoryBudgets,
+  type Expense,
+  type VendorQuotation
+} from '../lib/expenses';
+import {
+  buildBvaSheet,
+  buildLedgerSheet,
+  buildVendorSheet,
+  copyAsTsv,
+  exportDelimited,
+  exportXlsx
+} from '../lib/expenseExport';
+import { Badge } from '../components/ui/Badge';
+import { Button } from '../components/ui/Button';
+import { Card } from '../components/ui/Card';
+
+/**
+ * Báo Cáo — budget vs actual, vendor balances, and export.
+ *
+ * Ports Expense-Tracking's BudgetView and VendorView, and replaces its
+ * Google Drive sync with in-app export. The daily digest keeps its own entry
+ * point here rather than a nav tab of its own.
+ */
+
+interface ReportsRouteProps {
+  activeProject: Project | null;
+  profile: UserProfile | null;
+  onGoToProjects: () => void;
+  onOpenDigest: () => void;
+}
+
+type Tab = 'bva' | 'vendors';
+
+export const ReportsRoute: React.FC<ReportsRouteProps> = ({
+  activeProject,
+  profile,
+  onGoToProjects,
+  onOpenDigest
+}) => {
+  const [tab, setTab] = useState<Tab>('bva');
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [budgets, setBudgets] = useState<CategoryBudgets>({});
+  const [quotes, setQuotes] = useState<VendorQuotation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const projectId = activeProject?.id ?? null;
+  const projectName = activeProject?.name ?? 'cong_trinh';
+
+  const load = useCallback(async () => {
+    if (!projectId) {
+      setExpenses([]);
+      setBudgets({});
+      setQuotes([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    const [e, b, q] = await Promise.all([
+      fetchExpenses(projectId),
+      fetchCategoryBudgets(projectId),
+      fetchVendorQuotations(projectId)
+    ]);
+    setExpenses(e);
+    setBudgets(b);
+    setQuotes(q);
+    setLoading(false);
+  }, [projectId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const totals = useMemo(() => totalsByCategory(expenses, budgets), [expenses, budgets]);
+
+  const grand = useMemo(
+    () =>
+      totals.reduce(
+        (acc, t) => ({ budget: acc.budget + t.budget, spent: acc.spent + t.total }),
+        { budget: 0, spent: 0 }
+      ),
+    [totals]
+  );
+
+  const vendorRows = useMemo(() => {
+    const sheet = buildVendorSheet(expenses, quotes);
+    return sheet.rows.map((r) => ({
+      name: r[0],
+      contracted: Number(r[1]),
+      paid: Number(r[2]),
+      remaining: Number(r[3]),
+      count: Number(r[4])
+    }));
+  }, [expenses, quotes]);
+
+  const handleCopy = async () => {
+    const sheet = tab === 'bva' ? buildBvaSheet(totals) : buildVendorSheet(expenses, quotes);
+    const ok = await copyAsTsv(sheet);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const handleXlsx = async () => {
+    setExporting(true);
+    try {
+      await exportXlsx(
+        [
+          buildLedgerSheet(expenses),
+          buildBvaSheet(totals),
+          buildVendorSheet(expenses, quotes)
+        ],
+        projectName
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleCsv = () => {
+    exportDelimited(buildLedgerSheet(expenses), 'csv', projectName);
+  };
+
+  if (!activeProject) {
+    return (
+      <div className="px-4 py-10 text-center">
+        <PieChart className="w-10 h-10 mx-auto text-ink-faint" />
+        <h2 className="font-display text-xl uppercase tracking-wide text-ink mt-3">
+          Chưa chọn công trình
+        </h2>
+        <p className="text-sm text-ink-soft mt-1 mb-4">
+          Báo cáo được lập theo từng công trình.
+        </p>
+        <Button variant="primary" size="sm" onClick={onGoToProjects}>
+          Chọn công trình
+        </Button>
+      </div>
+    );
+  }
+
+  const pct = grand.budget > 0 ? (grand.spent / grand.budget) * 100 : null;
+
+  return (
+    <div className="px-4 pb-24">
+      {/* Project total ------------------------------------------------------ */}
+      <Card padding="p-4" className="mt-3">
+        <span className="text-xs uppercase tracking-wider font-display text-ink-faint">
+          Toàn công trình
+        </span>
+        <p className="font-mono text-2xl text-ink tabular-nums mt-1">{formatVnd(grand.spent)}</p>
+        {grand.budget > 0 ? (
+          <>
+            <div className="h-2 rounded-full bg-card-alt overflow-hidden mt-3">
+              <div
+                className={`h-full rounded-full ${
+                  pct! > 100 ? 'bg-danger' : pct! > 85 ? 'bg-warning' : 'bg-positive'
+                }`}
+                style={{ width: `${Math.min(100, pct!)}%` }}
+              />
+            </div>
+            <p className="text-xs text-ink-soft mt-1.5 font-mono tabular-nums">
+              {pct!.toFixed(1)}% của {formatVnd(grand.budget)}
+              {grand.spent > grand.budget && (
+                <span className="text-danger">
+                  {' '}
+                  · vượt {formatVnd(grand.spent - grand.budget)}
+                </span>
+              )}
+            </p>
+          </>
+        ) : (
+          <p className="text-xs text-ink-faint mt-2">
+            Chưa đặt dự toán. Quản trị viên có thể đặt trong Công Trình.
+          </p>
+        )}
+      </Card>
+
+      {/* Tabs --------------------------------------------------------------- */}
+      <div className="flex gap-1 mt-4 p-1 rounded-[8px] bg-card-alt">
+        {([
+          { id: 'bva' as const, label: 'Dự toán', icon: PieChart },
+          { id: 'vendors' as const, label: 'Nhà cung cấp', icon: Users }
+        ]).map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            onClick={() => setTab(id)}
+            className={`flex-1 flex items-center justify-center gap-1.5 h-9 rounded-[6px] text-sm font-semibold transition ${
+              tab === id ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft'
+            }`}
+          >
+            <Icon className="w-4 h-4" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <p className="text-sm text-ink-faint py-8 text-center">Đang tải…</p>
+      ) : tab === 'bva' ? (
+        <ul className="grid gap-2 mt-3">
+          {totals.length === 0 && (
+            <p className="text-sm text-ink-soft py-8 text-center">Chưa có chi phí nào.</p>
+          )}
+          {totals.map((t) => (
+            <li key={t.category}>
+              <Card padding="p-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-sm font-semibold text-ink min-w-0 truncate">
+                    {CATEGORY_LABELS[t.category]}
+                  </span>
+                  <span className="font-mono text-sm text-ink tabular-nums shrink-0">
+                    {formatVnd(t.total)}
+                  </span>
+                </div>
+
+                {t.budget > 0 ? (
+                  <>
+                    <div className="h-1.5 rounded-full bg-card-alt overflow-hidden mt-2">
+                      <div
+                        className={`h-full rounded-full ${
+                          t.usedPct! > 100
+                            ? 'bg-danger'
+                            : t.usedPct! > 85
+                              ? 'bg-warning'
+                              : 'bg-positive'
+                        }`}
+                        style={{ width: `${Math.min(100, t.usedPct!)}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between mt-1.5">
+                      <span className="text-xs text-ink-faint font-mono tabular-nums">
+                        {t.count} khoản · {t.usedPct!.toFixed(0)}% của {formatVnd(t.budget)}
+                      </span>
+                      <span
+                        className={`text-xs font-mono tabular-nums ${
+                          t.remaining < 0 ? 'text-danger' : 'text-ink-soft'
+                        }`}
+                      >
+                        {t.remaining < 0 ? 'vượt ' : 'còn '}
+                        {formatVnd(Math.abs(t.remaining))}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-ink-faint mt-1.5 font-mono">
+                    {t.count} khoản · chưa đặt dự toán
+                  </p>
+                )}
+              </Card>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul className="grid gap-2 mt-3">
+          {vendorRows.length === 0 && (
+            <p className="text-sm text-ink-soft py-8 text-center">Chưa có nhà cung cấp nào.</p>
+          )}
+          {vendorRows.map((v) => (
+            <li key={v.name}>
+              <Card padding="p-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-sm font-semibold text-ink min-w-0 truncate">{v.name}</span>
+                  <span className="font-mono text-sm text-ink tabular-nums shrink-0">
+                    {formatVnd(v.paid)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                  <span className="text-xs text-ink-faint font-mono tabular-nums">
+                    {v.count} khoản
+                  </span>
+                  {v.contracted > 0 && (
+                    <>
+                      <span className="text-xs text-ink-faint font-mono">
+                        HĐ {formatVnd(v.contracted)}
+                      </span>
+                      <Badge tone={v.remaining < 0 ? 'danger' : 'neutral'}>
+                        {v.remaining < 0 ? 'Vượt HĐ' : `Còn ${formatVnd(v.remaining)}`}
+                      </Badge>
+                    </>
+                  )}
+                </div>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* Export ------------------------------------------------------------- */}
+      <div className="mt-6">
+        <span className="text-xs uppercase tracking-wider font-display text-ink-faint">
+          Xuất dữ liệu
+        </span>
+        <div className="grid grid-cols-3 gap-2 mt-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleCopy}
+            icon={copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+          >
+            {copied ? 'Đã chép' : 'Sheets'}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={handleCsv} icon={<Download className="w-4 h-4" />}>
+            CSV
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleXlsx}
+            disabled={exporting}
+            icon={<FileSpreadsheet className="w-4 h-4" />}
+          >
+            {exporting ? '…' : 'Excel'}
+          </Button>
+        </div>
+        <p className="text-xs text-ink-faint mt-2">
+          Excel gồm 3 trang: Chi Phí, BVA, Nhà Cung Cấp.
+        </p>
+      </div>
+
+      {/* Digest ------------------------------------------------------------- */}
+      <button
+        onClick={onOpenDigest}
+        className="card p-4 w-full flex items-center justify-between gap-2 mt-4 hover:border-border-strong transition"
+      >
+        <span className="flex items-center gap-2 text-sm font-bold text-ink">
+          <Sparkles className="w-4 h-4 text-accent" />
+          Tổng hợp hằng ngày
+        </span>
+        <span className="text-xs text-ink-faint">Xem →</span>
+      </button>
+
+      {profile?.role === 'guest' && (
+        <p className="text-xs text-ink-faint mt-4 text-center">
+          Bạn đang ở chế độ chỉ xem.
+        </p>
+      )}
+    </div>
+  );
+};

@@ -5,6 +5,7 @@ import { CaptureRoute } from './routes/CaptureRoute';
 import { DiaryRoute } from './routes/DiaryRoute';
 import { DigestRoute } from './routes/DigestRoute';
 import { ExpensesRoute } from './routes/ExpensesRoute';
+import { ReportsRoute } from './routes/ReportsRoute';
 import { ProjectsRoute } from './routes/ProjectsRoute';
 import { DiaryEntry, Project, UserProfile } from './lib/types';
 import { supabase } from './lib/supabase';
@@ -42,15 +43,25 @@ export function App() {
     return (ROUTES as string[]).includes(hash) ? (hash as RouteId) : 'capture';
   });
 
+  // Sub-view of Báo Cáo. Not a route of its own: the digest is reached from
+  // inside Reports, so it must not be bookmarkable past the tab, and it has
+  // to reset when the tab changes -- otherwise leaving and coming back lands
+  // on the digest instead of the reports it was opened from.
+  const [showDigest, setShowDigest] = useState(false);
+
   const setCurrentRoute = (route: RouteId) => {
     window.location.hash = `#/${route}`;
     setCurrentRouteState(route);
+    setShowDigest(false);
   };
 
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#/', '').replace('#', '');
-      if ((ROUTES as string[]).includes(hash)) setCurrentRouteState(hash as RouteId);
+      if ((ROUTES as string[]).includes(hash)) {
+        setCurrentRouteState(hash as RouteId);
+        setShowDigest(false);
+      }
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
@@ -304,17 +315,33 @@ export function App() {
           />
         )}
 
-        {/* Báo Cáo: BVA budget, vendors, weekly report and export land here in
-            the next slice of phase 4. The daily digest moved under it rather
-            than keeping a nav slot of its own -- it is a reading of the diary,
-            not a separate destination. */}
-        {currentRoute === 'reports' && (
-          <DigestRoute
+        {/* Báo Cáo holds the BVA, vendor balances and export. The daily
+            digest is reached from inside it rather than owning a nav slot --
+            it is a reading of the diary, not a separate destination. */}
+        {currentRoute === 'reports' && !showDigest && (
+          <ReportsRoute
             activeProject={activeProject}
-            profiles={profiles}
-            onRefresh={fetchEntries}
-            onOpenEntry={openEntryInDiary}
+            profile={profile}
+            onGoToProjects={() => setCurrentRoute('projects')}
+            onOpenDigest={() => setShowDigest(true)}
           />
+        )}
+
+        {currentRoute === 'reports' && showDigest && (
+          <>
+            <button
+              onClick={() => setShowDigest(false)}
+              className="mx-4 mt-3 text-sm text-ink-soft hover:text-ink transition"
+            >
+              ← Báo cáo
+            </button>
+            <DigestRoute
+              activeProject={activeProject}
+              profiles={profiles}
+              onRefresh={fetchEntries}
+              onOpenEntry={openEntryInDiary}
+            />
+          </>
         )}
 
         {currentRoute === 'projects' && (

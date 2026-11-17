@@ -121,7 +121,31 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}']
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // Keep the xlsx chunk OUT of the precache.
+        //
+        // expenseExport.ts imports xlsx dynamically so it is not in the main
+        // bundle, but generateSW precaches every build output by default,
+        // which put all 414KB of it back on the critical path -- the install
+        // went from 661KB to 1087KB, a 64% increase, for a library used only
+        // when someone taps Excel. On a jobsite phone on 3G that is most of
+        // the install budget spent on a feature most users never touch.
+        //
+        // Excluded here and fetched on demand instead. The one tradeoff:
+        // Excel export needs a connection the first time. CSV and the Sheets
+        // copy are plain strings and keep working fully offline, so there is
+        // still an offline path to getting the data out.
+        globIgnores: ['**/xlsx-*.js'],
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/xlsx-.*\.js$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'xlsx-lib',
+              expiration: { maxEntries: 2, maxAgeSeconds: 60 * 60 * 24 * 90 }
+            }
+          }
+        ]
       }
     })
   ],
