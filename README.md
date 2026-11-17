@@ -155,6 +155,10 @@ src/
     geminiConfig.ts       THE model + all cost/latency guards
     geminiCall.ts         the only place a route talks to Gemini
     expenseTypes.ts       shared construction-cost taxonomy
+    expenses.ts           project-scoped Supabase access
+    expenseMath.ts        pure derivations (totals, cash position)
+    expenseExport.ts      CSV / TSV / XLSX, replaces Drive sync
+    expenseMedia.ts       receipt upload + signed URLs
     offlineDb.ts          IndexedDB offline queue
     types.ts              shared domain types
 supabase/migrations/      additive-only, applied in filename order
@@ -165,11 +169,11 @@ scripts/                  operational helpers
 
 ## Status
 
-Phase 2 of the merge. Phase 1 brought the Siteop skeleton with the toolchain
-aligned and Google Drive sync removed in favour of in-app export. Phase 2
-unified the AI layer: all four routes now share one Gemini path, and invoice
-OCR is ported.
+Phases 1–4 of the merge are done:
 
-The expense views (ledger, BVA budget, vendors, cash flow, Saturday report)
-have not been ported yet — that is phase 4. `/api/ocr` works but nothing in
-the UI calls it until then.
+1. Siteop skeleton, toolchain aligned, Google Drive sync removed
+2. One shared Gemini path for all four API routes, invoice OCR ported
+3. Six project-scoped expense tables with row-level security
+4. Expense UI — ledger, BVA, vendor balances, export, and receipt capture
+
+Remaining: the Saturday report view and quotation entry.

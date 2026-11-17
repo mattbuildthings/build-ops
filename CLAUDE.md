@@ -95,5 +95,12 @@ limit and all the cost guards; the nine-code expense taxonomy moved to
 `src/lib/expenseTypes.ts` as shared vocabulary; all three JSON routes moved to
 responseMimeType.
 
-Expense views (ledger, BVA budget, vendors, cash flow, Saturday report) not yet
-ported — phase 4. `/api/ocr` has no UI calling it until then.
+Phase 3 added six project-scoped expense tables with RLS. Phase 4 ported the
+expense UI: the Chi Phí ledger, Báo Cáo (BVA + vendors + export), and the
+capture/review/edit flow that drives `/api/ocr`.
+
+Not ported: the Saturday report view, and quotation entry (the
+`vendor_quotations` table and its export column exist, but nothing writes to
+it from the UI yet). The localStorage importer (`src/lib/expenseImport.ts`)
+is written but has no screen — confirmed unnecessary, as no real data was
+held in localStorage.

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Receipt,
+  Plus,
   Search,
   Wallet,
   Banknote,
@@ -30,6 +31,8 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
+import { ExpenseFormModal, type ExpenseDraft, type ExpenseFormMode } from '../components/ExpenseFormModal';
+import { ReceiptCaptureModal } from '../components/ReceiptCaptureModal';
 
 /**
  * Chi Phí — the expense ledger and cash position for the active project.
@@ -69,6 +72,17 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
   const [status, setStatus] = useState<StatusFilter>('all');
   const [showFilters, setShowFilters] = useState(false);
   const [showBin, setShowBin] = useState(false);
+
+  // Capture -> review -> save. `form` holds whichever shape the form needs;
+  // null means no modal is open.
+  const [capturing, setCapturing] = useState(false);
+  const [form, setForm] = useState<{
+    mode: ExpenseFormMode;
+    initial?: Partial<ExpenseDraft>;
+    ocr?: { confidenceScore?: number; aiReasoning?: string; imageType?: string };
+    imagePath?: string | null;
+    existing?: Expense;
+  } | null>(null);
 
   const projectId = activeProject?.id ?? null;
 
@@ -295,7 +309,31 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
             <li key={e.id}>
               <Card padding="p-3">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
+                  <button
+                    type="button"
+                    className="min-w-0 flex-1 text-left"
+                    onClick={() =>
+                      canWrite && !showBin
+                        ? setForm({
+                            mode: 'edit',
+                            existing: e,
+                            initial: {
+                              date: e.date,
+                              amount: String(e.amount),
+                              quantity: e.quantity != null ? String(e.quantity) : '',
+                              unit: e.unit ?? '',
+                              unitCost: e.unitCost != null ? String(e.unitCost) : '',
+                              category: e.category,
+                              subCategory: e.subCategory ?? '',
+                              merchant: e.merchant,
+                              note: e.note,
+                              manDays: e.manDays != null ? String(e.manDays) : '',
+                              paymentMethod: e.paymentMethod
+                            }
+                          })
+                        : undefined
+                    }
+                  >
                     <p className="font-semibold text-ink truncate">{e.merchant}</p>
                     <p className="text-xs text-ink-faint font-mono mt-0.5">
                       {e.date}
@@ -311,7 +349,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
                       </Badge>
                       {e.status === 'cần_kiểm_tra' && <Badge tone="warning">Cần kiểm tra</Badge>}
                     </div>
-                  </div>
+                  </button>
 
                   <div className="text-right shrink-0">
                     <p className="font-mono text-ink tabular-nums">{formatVnd(e.amount)}</p>
@@ -346,6 +384,48 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
         >
           {showBin ? 'Quay lại sổ chi phí' : `Thùng rác (${binned.length})`}
         </Button>
+      )}
+
+      {/* Add. Uses bg-cta (Signal Orange), not bg-accent (teal): the design
+          system holds orange back for the single most important action on a
+          screen, and on the ledger that is "record a cost". It sits above the
+          tab bar so it stays thumb-reachable after scrolling a long ledger. */}
+      {canWrite && !showBin && (
+        <button
+          onClick={() => setCapturing(true)}
+          className="fixed right-4 bottom-24 z-30 h-14 w-14 rounded-full bg-cta text-cta-ink shadow-lg flex items-center justify-center hover:bg-cta-hover active:bg-cta-active transition"
+          aria-label="Thêm chi phí"
+        >
+          <Plus className="w-6 h-6" />
+        </button>
+      )}
+
+      {capturing && projectId && (
+        <ReceiptCaptureModal
+          projectId={projectId}
+          onClose={() => setCapturing(false)}
+          onParsed={({ draft, ocr, imagePath }) => {
+            setCapturing(false);
+            setForm({ mode: 'review', initial: draft, ocr, imagePath });
+          }}
+          onManualEntry={() => {
+            setCapturing(false);
+            setForm({ mode: 'create' });
+          }}
+        />
+      )}
+
+      {form && projectId && (
+        <ExpenseFormModal
+          mode={form.mode}
+          projectId={projectId}
+          initial={form.initial}
+          ocr={form.ocr}
+          imagePath={form.imagePath}
+          existing={form.existing}
+          onClose={() => setForm(null)}
+          onSaved={() => void load()}
+        />
       )}
     </div>
   );
