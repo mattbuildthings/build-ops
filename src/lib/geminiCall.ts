@@ -37,14 +37,35 @@ export interface GeminiCallResult {
 export async function generateWithLimits(
   apiKey: string,
   parts: Array<string | Part>,
-  options: { maxOutputTokens: number; label: string }
+  options: {
+    maxOutputTokens: number;
+    label: string;
+    /**
+     * Ask Gemini for `application/json` rather than prose.
+     *
+     * Use this for every route whose reply is parsed as JSON. Without it the
+     * model is free to wrap the object in a ```json fence or add a sentence
+     * before it, which is why the routes all grew the same
+     * `responseText.match(/\{[\s\S]*\}/)` scrape. That regex is a guess: it
+     * takes the first `{` to the last `}`, so prose containing a brace, or two
+     * objects in one reply, silently produce the wrong parse rather than an
+     * error. With responseMimeType set, the response is JSON or the call
+     * fails, and callers can `JSON.parse` the whole string.
+     *
+     * Not for /api/transcribe, which legitimately returns plain text.
+     */
+    json?: boolean;
+  }
 ): Promise<GeminiCallResult> {
   const genAI = new GoogleGenerativeAI(apiKey);
 
   const model = genAI.getGenerativeModel(
     {
       model: GEMINI_MODEL,
-      generationConfig: { maxOutputTokens: options.maxOutputTokens }
+      generationConfig: {
+        maxOutputTokens: options.maxOutputTokens,
+        ...(options.json ? { responseMimeType: 'application/json' } : {})
+      }
     },
     { timeout: GEMINI_TIMEOUT_MS }
   );

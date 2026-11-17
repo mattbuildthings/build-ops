@@ -102,7 +102,10 @@ export const GEMINI_RETRY_DELAY_MS = 1_500;
 export const MAX_OUTPUT_TOKENS = {
   transcribe: 2_048,
   extract: 2_048,
-  digest: 2_048
+  digest: 2_048,
+  // Invoice OCR returns one flat expense object -- far smaller than a site-log
+  // extraction. Measured against the sample receipts at ~250 tokens.
+  ocr: 1_024
 } as const;
 
 /**
@@ -116,6 +119,23 @@ export const MAX_TRANSCRIPT_CHARS = 12_000;
 /** Ceiling on inline audio accepted by /api/transcribe, in base64 characters.
  *  ~8MB of base64 is roughly 6MB of audio -- far more than a site memo. */
 export const MAX_AUDIO_BASE64_CHARS = 8_000_000;
+
+/**
+ * Ceiling on the inline image accepted by /api/ocr, in base64 characters.
+ *
+ * ~14M base64 characters is ~10MB of image bytes, which is Gemini's inline
+ * data limit. The predecessor route bounded this at nothing, so a caller could
+ * post an arbitrarily large body and bill the processing to the project key.
+ *
+ * Note this is a backstop, not a cost control. A modern phone photo is 3-12MP,
+ * and the model charges by visual tokens rather than bytes, so the thing that
+ * actually governs OCR cost is the image's DIMENSIONS -- which the client
+ * should cap before upload. That client-side resize is still an open decision
+ * (Expense-Tracking's CLAUDE.md rule 3 says "always pass uncompressed raw
+ * base64 for maximum OCR accuracy", written before the model downscaled
+ * oversized images server-side anyway).
+ */
+export const MAX_IMAGE_BASE64_CHARS = 14_000_000;
 
 /** Per-user, per-route, per-day call ceiling. Enforced in the database so it
  *  survives across serverless invocations. At ~$0.003 a log this caps a single

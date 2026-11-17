@@ -78,8 +78,22 @@ Developed from both a MacBook Air and a Windows PC. `.nvmrc`, `.gitattributes`
 two consistent — don't remove them. The clone must never live inside Google
 Drive, Dropbox or iCloud Drive; their sync corrupts `.git`.
 
+**Ask Gemini for JSON, don't scrape it.** `generateWithLimits(..., { json: true })`
+sets `responseMimeType: 'application/json'`, so the reply parses with a plain
+`JSON.parse`. Every route used to carry the same
+`responseText.match(/\{[\s\S]*\}/)` scrape, which takes first-brace to
+last-brace and silently mis-parses prose containing a brace, or two objects in
+one reply. Don't reintroduce it. `/api/transcribe` is the exception — it
+legitimately returns plain text.
+
 ## Status
 
-Phase 1: Siteop skeleton, toolchain aligned, Google Drive sync removed in
-favour of in-app export. Expense views (ledger, BVA budget, vendors, cash flow,
-Saturday report) not yet ported — phase 4.
+Phase 2 done. Phase 1 brought the Siteop skeleton, aligned toolchain and
+removal of Google Drive sync. Phase 2 unified the AI layer: `/api/ocr` ported
+onto the shared `geminiCall`/`geminiConfig` path with auth, the daily call
+limit and all the cost guards; the nine-code expense taxonomy moved to
+`src/lib/expenseTypes.ts` as shared vocabulary; all three JSON routes moved to
+responseMimeType.
+
+Expense views (ledger, BVA budget, vendors, cash flow, Saturday report) not yet
+ported — phase 4. `/api/ocr` has no UI calling it until then.

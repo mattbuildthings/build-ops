@@ -168,6 +168,7 @@ YÊU CẦU TRẢ VỀ JSON THUẦN TÚY (không kèm markdown):
 }`;
 
     const result = await generateWithLimits(apiKey, [systemPrompt], {
+      json: true,
       maxOutputTokens: MAX_OUTPUT_TOKENS.digest,
       label: 'digest'
     });
@@ -183,9 +184,9 @@ YÊU CẦU TRẢ VỀ JSON THUẦN TÚY (không kèm markdown):
     let summaryText: string;
 
     try {
-      const match = responseText.match(/\{[\s\S]*\}/);
-      if (!match) throw new Error('no JSON object in model response');
-      const parsed = JSON.parse(match[0]);
+      // responseMimeType is application/json -- parse the whole string
+      // rather than scraping first-brace-to-last out of it.
+      const parsed = JSON.parse(responseText);
       agendaText = parsed.agenda_text || 'Chưa có mục chú ý đặc biệt.';
       summaryText = parsed.summary_text || 'Đã hoàn thành các công việc theo kế hoạch.';
     } catch (e: any) {

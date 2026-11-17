@@ -127,7 +127,8 @@ YÊU CẦU TRẢ VỀ JSON THUẦN TÚY (không kèm markdown):
 
     const result = await generateWithLimits(apiKey, [prompt], {
       maxOutputTokens: MAX_OUTPUT_TOKENS.extract,
-      label: 'extract'
+      label: 'extract',
+      json: true
     });
     const responseText = result.text;
 
@@ -138,11 +139,14 @@ YÊU CẦU TRẢ VỀ JSON THUẦN TÚY (không kèm markdown):
     // the UI from "the AI read your log and found nothing". Now that
     // maxOutputTokens caps the reply, truncation is a live possibility, so this
     // has to surface rather than silently zero out the user's log.
+    // responseMimeType is application/json, so parse the whole string. The
+    // previous `match(/\{[\s\S]*\}/)` scrape took the first brace to the last,
+    // which silently mis-parses when the reply contains prose with a brace or
+    // more than one object. Truncation against maxOutputTokens is still
+    // possible, so the failure path below stays.
     let extractedData: Record<string, any>;
     try {
-      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) throw new Error('no JSON object in model response');
-      extractedData = JSON.parse(jsonMatch[0]);
+      extractedData = JSON.parse(responseText);
     } catch (e: any) {
       console.error(
         `[extract] unparseable model response after ${result.attempts} attempt(s),` +

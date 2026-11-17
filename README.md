@@ -144,16 +144,17 @@ did not catch. They are not style preferences.
 
 ```
 api/                      Vercel serverless functions (all Gemini calls)
-                          ocr.ts arrives with the expense views in phase 4
   extract.ts              transcript -> structured site-log data
   transcribe.ts           audio -> Vietnamese text
   generate-digest.ts      daily digest (cron)
+  ocr.ts                  invoice photo -> expense fields
 src/
   routes/                 top-level screens, one per nav tab
   components/ui/          design-system primitives
   lib/
     geminiConfig.ts       THE model + all cost/latency guards
     geminiCall.ts         the only place a route talks to Gemini
+    expenseTypes.ts       shared construction-cost taxonomy
     offlineDb.ts          IndexedDB offline queue
     types.ts              shared domain types
 supabase/migrations/      additive-only, applied in filename order
@@ -164,7 +165,11 @@ scripts/                  operational helpers
 
 ## Status
 
-Phase 1 of the merge: Siteop skeleton with the toolchain aligned and Google
-Drive sync removed in favour of in-app export. The expense views
-(ledger, BVA budget, vendors, cash flow, Saturday report) have not been ported
-yet — that is phase 4.
+Phase 2 of the merge. Phase 1 brought the Siteop skeleton with the toolchain
+aligned and Google Drive sync removed in favour of in-app export. Phase 2
+unified the AI layer: all four routes now share one Gemini path, and invoice
+OCR is ported.
+
+The expense views (ledger, BVA budget, vendors, cash flow, Saturday report)
+have not been ported yet — that is phase 4. `/api/ocr` works but nothing in
+the UI calls it until then.
