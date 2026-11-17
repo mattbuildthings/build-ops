@@ -12,7 +12,13 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 export type Language = 'en' | 'vi';
 
 const LANGUAGE_KEY = 'siteop_lang_v1';
-const DEFAULT_LANGUAGE: Language = 'en';
+// Vietnamese, not English, and deliberately NOT sniffed from
+// navigator.language. The crew is Vietnamese; a phone set to English -- which
+// plenty of Android handsets ship as -- should still open the app in
+// Vietnamese. Sniffing the browser would make the default depend on a
+// handset setting nobody chose with this app in mind. The toggle is how
+// someone picks English, and that choice persists in localStorage.
+const DEFAULT_LANGUAGE: Language = 'vi';
 
 type TranslationKey =
   | 'auth.brandTagline'
