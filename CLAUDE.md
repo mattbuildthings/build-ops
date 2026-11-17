@@ -1,0 +1,85 @@
+# Build Ops — context for Claude
+
+One mobile PWA for Vietnamese construction sites: voice site diaries and
+invoice OCR. Merges two predecessor apps, `siteop` and `Expense-Tracking`.
+
+**Read [`AGENTS.md`](./AGENTS.md) before touching anything under `api/`, the
+Gemini config, or Supabase.** Its four rules were each written after a
+production failure, and two of them describe bugs that a clean local build does
+not catch.
+
+## Commands
+
+- Dev: `npm run dev` (:5173)
+- Build: `npm run build` (`tsc --noEmit && vite build`)
+- Types only: `npm run typecheck`
+- Lint: `npm run lint` (oxlint)
+- Install: **`npm ci`**, never `npm install` — `install` re-resolves and
+  produces lockfile churn that shows up as a spurious diff on the other machine
+
+## Non-obvious things that will bite
+
+**Every Gemini call is server-side.** `api/*.ts` only. No client code may hold
+or send an API key, and no route may accept one from a request body. Both
+predecessor apps violated this differently: one shipped a browser-side Gemini
+call reading `localStorage.gemini_api_key`, the other had an unauthenticated
+proxy with `Access-Control-Allow-Origin: *` that honoured a caller-supplied
+key, making it an open relay billing the project. Do not reintroduce either.
+
+**Never fabricate a result when AI fails.** `Expense-Tracking` had a
+`simulateLocalParsing()` fallback returning a hardcoded 1,610,000 VND expense
+from a real-sounding vendor, with `confidenceScore: 95` and an `aiReasoning`
+string claiming extraction succeeded. Because the UI files anything ≥90
+confidence as verified, invented amounts entered the ledger marked verified. In
+a bookkeeping app a visible error always beats a confident fabrication. If AI
+cannot run, throw.
+
+**Never guess a Gemini model id.** A wrong id fails at *call* time with a 404 —
+`tsc` and `vite build` both pass happily with a model that does not exist. Run
+`./scripts/list-gemini-models.sh` and confirm against a real request. As of
+2026-11-17, `gemini-1.5-flash`, `gemini-1.5-pro` and `gemini-2.0-flash` are all
+retired; the oldest served is `gemini-2.5-*`. `gemini-4-hydrogen` is confirmed
+working. See AGENTS.md #1.
+
+**`api/*.ts` relative imports need an explicit `.js` extension.**
+`from '../src/lib/foo.js'`, pointing at the `.ts` source. `package.json` has
+`"type": "module"`, so Vercel resolves these with Node's native ESM loader.
+Without the extension you get `ERR_MODULE_NOT_FOUND` at module-load time,
+surfacing as a bare `FUNCTION_INVOCATION_FAILED` with no stack trace. This
+builds and typechecks fine locally and only fails in the deployed function —
+verify on a preview deployment. See AGENTS.md #3.
+
+**Supabase migrations are additive-only.** Never alter or drop existing tables.
+Enabling RLS is not the same as being protected: check `pg_class.relrowsecurity`
+directly, and drop policies by *enumerating* `pg_policies` rather than by
+guessed name. A migration that drops a policy by a guessed name reports success
+while leaving the hole open.
+
+**Storage buckets are private.** `diary-assets` is private as of
+`20261117_lock_down_diary_assets_bucket.sql`. `getPublicUrl()` does *not* fail
+on a private bucket — it returns a well-formed URL that 403s on load. Media
+needs `createSignedUrl()`; `offlineStore.ts` carries an unresolved warning
+about this. Do not "fix" a broken image by making a bucket public.
+
+## Language
+
+Vietnamese is the default; English is secondary behind a toggle. Default locale
+is `vi` with **no browser-language sniffing** — a Vietnamese phone and an
+English phone should both open in Vietnamese. All AI prompts are Vietnamese.
+
+The nine-code construction expense taxonomy (`phần_thô_vật_tư`,
+`hoàn_thiện_nhân_công`, …) is the shared vocabulary for both expenses and
+voice-note extraction. Keep them emitting the same codes.
+
+## Working across two machines
+
+Developed from both a MacBook Air and a Windows PC. `.nvmrc`, `.gitattributes`
+(`eol=lf`), `packageManager`, `engines` and `.vscode/` all exist to keep the
+two consistent — don't remove them. The clone must never live inside Google
+Drive, Dropbox or iCloud Drive; their sync corrupts `.git`.
+
+## Status
+
+Phase 1: Siteop skeleton, toolchain aligned, Google Drive sync removed in
+favour of in-app export. Expense views (ledger, BVA budget, vendors, cash flow,
+Saturday report) not yet ported — phase 4.

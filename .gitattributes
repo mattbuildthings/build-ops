@@ -1,0 +1,30 @@
+# Normalise line endings across machines.
+#
+# This repo is worked on from both a Mac and a Windows PC. Without this,
+# Windows checks out CRLF, commits CRLF, and every file one machine touches
+# shows up as a whole-file diff on the other -- which buries real changes and
+# makes `git blame` useless.
+#
+# `text=auto eol=lf` stores LF in the repository and checks out LF everywhere.
+* text=auto eol=lf
+
+# Shell scripts must keep LF or they will not execute.
+*.sh text eol=lf
+
+# Never touch binaries.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.svg text eol=lf
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.xlsx binary
+*.zip binary
+*.m4a binary
+*.mp3 binary
+*.wav binary
+
+# Collapse lockfile noise in diffs and reviews.
+package-lock.json -diff linguist-generated

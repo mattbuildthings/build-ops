@@ -1,0 +1,463 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------
+   Siteop design tokens.
+
+   Repainted to the Site Ops Design System (imported from Claude Design,
+   see .claude/skills/site-ops-design/). Deep Teal as the dominant
+   surface/action color, Signal Orange held back for a single accent
+   role per theme, warm gray neutrals (not cool/blue-gray), Big
+   Shoulders for condensed uppercase headers/labels, Public Sans for
+   body, Space Mono for timestamps/IDs/coordinates.
+
+   DEFAULT IS STILL LIGHT. This is a jobsite app: the phone is held at
+   arm's length in direct sun, often behind a scratched screen
+   protector, by someone wearing gloves. The imported design system
+   ships light-only -- dark below is a derived extension of its own
+   teal/orange ramp, re-checked against WCAG AA rather than carried
+   over by eye. Both themes hold >= 4.5:1 for body text; semantic
+   colors (success/danger) are swapped for lighter tints in dark mode
+   because the source system's own success/danger hexes measure under
+   3:1 against the teal-800/900 surfaces (checked, not assumed). Dark
+   is kept for the site trailer / evening use and is selected with
+   data-theme="dark" on <html> (see src/App.tsx).
+
+   Every colour is defined here once. Components use semantic utility
+   classes (bg-card, text-ink-soft, border-border) -- never raw hex, or
+   they would only be correct in one of the two themes.
+------------------------------------------------------------------- */
+@theme {
+  --font-sans: 'Public Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Big Shoulders', var(--font-sans);
+  --font-mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* --- Type scale ---------------------------------------------------
+     Unchanged from the outdoor-legibility pass: smallest type in the
+     app is 13px, body copy is 15-17px. Only the typeface changed. */
+  --text-xs: 0.8125rem;      /* 13px */
+  --text-xs--line-height: 1.15rem;
+  --text-sm: 0.9375rem;      /* 15px */
+  --text-sm--line-height: 1.35rem;
+  --text-base: 1.0625rem;    /* 17px */
+  --text-base--line-height: 1.55rem;
+  --text-lg: 1.1875rem;      /* 19px */
+  --text-lg--line-height: 1.65rem;
+  --text-xl: 1.375rem;       /* 22px */
+  --text-xl--line-height: 1.85rem;
+  --text-2xl: 1.625rem;      /* 26px */
+  --text-2xl--line-height: 2.1rem;
+
+  /* --- Light (default) ---------------------------------------------- */
+  /* Canvas */
+  --color-paper: #faf9f4;       /* gray-50 */
+  --color-paper-soft: #f3f1e9;  /* gray-100 */
+
+  /* Ink */
+  --color-ink: #1c1c1a;        /* gray-900 · 17.1:1 on card */
+  --color-ink-soft: #4c4a44;   /* gray-700 ·  8.9:1 on card */
+  --color-ink-faint: #6b685f;  /* gray-600 ·  5.6:1 on card */
+
+  /* Surfaces */
+  --color-card: #ffffff;
+  --color-card-alt: #f3f1e9;    /* gray-100 */
+  --color-surface: #faf9f4;     /* gray-50 */
+  --color-card-dark: #173534;   /* teal-800, for surfaces meant to read as elevated/inverse (e.g. a sidebar) */
+
+  /* Borders */
+  --color-border: #e6e2d6;        /* gray-200 */
+  --color-border-subtle: #cfcabc; /* gray-300 */
+  --color-border-strong: #aea99b; /* gray-400 */
+
+  /* Accent — Deep Teal is the app's one broad action color here,
+     mirroring how the source system uses --color-primary. */
+  --color-accent: #1f4b4a;        /* teal-700 · white text 9.7:1 */
+  --color-accent-hover: #2c6461;  /* teal-600 · white text 6.8:1 */
+  --color-accent-ink: #ffffff;
+  --color-accent-soft: rgba(31, 75, 74, 0.12);
+
+  /* Singular-emphasis CTA — the source system's "accent" (orange), held
+     back for the one most important action on a screen, distinct from
+     the broader teal --color-accent above. gray-900 text: 5.1:1 on cta,
+     7.8:1 on cta-hover. */
+  --color-cta: #e8632b;           /* orange-600 */
+  --color-cta-hover: #f0793f;     /* orange-500 */
+  --color-cta-active: #b94e1f;    /* orange-700 */
+  --color-cta-ink: #1c1c1a;       /* gray-900 */
+
+  /* Semantic */
+  --color-positive: #3f7d45;      /* success · 5.0:1 on card */
+  --color-warning: #b94e1f;       /* orange-700, darkest of the accent ramp so it clears 4.5:1 as text · 5.0:1 */
+  --color-warning-soft: rgba(185, 78, 31, 0.12);
+  --color-danger: #b3261e;        /* 6.5:1 on card */
+  --color-danger-hover: #942019;
+  --color-danger-soft: rgba(179, 38, 30, 0.12);
+  --color-info: #3d7e79;          /* teal-500 · 4.7:1 on card */
+  --color-info-soft: rgba(61, 126, 121, 0.12);
+
+  --color-scrim: rgba(18, 39, 38, 0.55);
+
+  --radius-card: 12px;
+  --radius-pill: 999px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --shadow-sm: 0 1px 2px rgba(18, 39, 38, 0.08);
+  --shadow-md: 0 4px 10px rgba(18, 39, 38, 0.12);
+  --shadow-lg: 0 12px 28px rgba(18, 39, 38, 0.16);
+}
+
+/* --- Dark (site trailer / evening) ----------------------------------
+   Derived from the same teal/orange ramp, not the light values simply
+   inverted. Semantic reds/greens are swapped for lighter tints because
+   the base success/danger hexes read ~2-3:1 against teal-800/900 --
+   the accent flips to orange here because teal-on-teal has no contrast
+   to give; orange is exactly what the source kit's own dark surfaces
+   (sidebar, hero) use for the same reason. */
+:root[data-theme='dark'] {
+  --color-paper: #122726;        /* teal-900 */
+  --color-paper-soft: #152f2e;
+
+  --color-ink: #faf9f4;          /* gray-50 · 14.8:1 on paper */
+  --color-ink-soft: #cfcabc;     /* gray-300 ·  8.0:1 on card */
+  --color-ink-faint: #aea99b;    /* gray-400 ·  5.6:1 on card */
+
+  --color-card: #173534;         /* teal-800 */
+  --color-card-alt: #1f4b4a;     /* teal-700 */
+  --color-surface: #0e211f;
+  --color-card-dark: #0a1615;
+
+  --color-border: #1f4b4a;       /* teal-700 */
+  --color-border-subtle: #2c6461;/* teal-600 */
+  --color-border-strong: #3d7e79;/* teal-500 */
+
+  --color-accent: #f5985f;       /* orange-400 · dark ink 7.8:1 */
+  --color-accent-hover: #f0793f; /* orange-500 · dark ink 6.1:1 */
+  --color-accent-active: #e8632b;/* orange-600 */
+  --color-accent-ink: #122726;   /* teal-900 -- dark text on the light-orange chip */
+  --color-accent-soft: rgba(245, 152, 95, 0.12);
+
+  /* In dark mode --color-accent is already the orange CTA hue (teal has
+     no contrast left to give against a teal surface), so cta reuses it
+     rather than inventing a second orange slot. */
+  --color-cta: #f5985f;
+  --color-cta-hover: #f0793f;
+  --color-cta-active: #e8632b;
+  --color-cta-ink: #122726;
+
+  --color-positive: #8fcb92;     /* lightened success · 7.0:1 on card */
+  --color-warning: #f5985f;      /* orange-400 · 7.8:1 on card */
+  --color-warning-soft: rgba(245, 152, 95, 0.12);
+  --color-danger: #f08a99;       /* lightened danger · 5.5:1 on card */
+  --color-danger-hover: #e16d7d;
+  --color-danger-soft: rgba(240, 138, 153, 0.12);
+  --color-info: #a0c4bd;         /* teal-300 · 8.3:1 on paper */
+  --color-info-soft: rgba(160, 196, 189, 0.12);
+
+  --color-scrim: rgba(8, 18, 17, 0.75);
+
+  color-scheme: dark;
+}
+
+:root {
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    overflow-x: hidden;
+  }
+
+  * {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-accent-ink);
+  }
+
+  /* Form controls inherit the theme rather than the UA default. */
+  input,
+  textarea,
+  select {
+    color: var(--color-ink);
+  }
+
+  input[type='date'] {
+    /* Keeps the native calendar glyph legible in both themes. */
+    color-scheme: inherit;
+  }
+
+  /* A visible focus ring matters more here than usual: gloved taps miss,
+     and people fall back to keyboard on the site office laptop. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .card {
+    background-color: var(--color-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+  }
+
+  .card-alt {
+    background-color: var(--color-card-alt);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+  }
+
+  .card-ink {
+    background-color: var(--color-card-dark);
+    color: var(--color-ink);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+  }
+
+  /* Micro uppercase eyebrow label -- condensed display face for the
+     "site tag" motif (SITE 04 — EAST WING). */
+  .label-micro {
+    font-family: var(--font-display);
+    font-size: 0.875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-ink-soft);
+  }
+
+  /* Solid pill badge */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border-radius: var(--radius-pill);
+    font-weight: 700;
+    font-size: 0.8125rem;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  /* Any pill that is actually a button still has to be tappable. */
+  button.pill {
+    min-height: 34px;
+  }
+
+  /* Icon-only buttons. 44px is the floor for a gloved thumb. */
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: var(--radius-md);
+    color: var(--color-ink-soft);
+    transition: background-color 0.15s ease, color 0.15s ease;
+    cursor: pointer;
+  }
+
+  .icon-btn:hover {
+    background-color: var(--color-card-alt);
+    color: var(--color-ink);
+  }
+
+  .icon-btn-sm {
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  /* Big tabular hero numeral -- condensed display face reads like
+     stenciled equipment signage at large sizes. */
+  .num-hero {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .btn-primary {
+    background-color: var(--color-accent);
+    color: var(--color-accent-ink);
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius-pill);
+    font-weight: 700;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+
+  .btn-primary:hover {
+    background-color: var(--color-accent-hover);
+    border-color: var(--color-accent-hover);
+  }
+
+  .btn-primary:active {
+    transform: scale(0.98);
+  }
+
+  /* The primary full-width commit action on a screen (record, file, save). */
+  .btn-block {
+    width: 100%;
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.9rem 1rem;
+    border-radius: var(--radius-card);
+    background-color: var(--color-accent);
+    color: var(--color-accent-ink);
+    font-weight: 700;
+    font-size: var(--text-sm);
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .btn-block:hover:not(:disabled) {
+    background-color: var(--color-accent-hover);
+  }
+
+  .btn-block:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  .btn-block:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-ink {
+    background-color: var(--color-card-alt);
+    color: var(--color-ink);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-pill);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .btn-outline {
+    background-color: transparent;
+    color: var(--color-ink);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-pill);
+    font-weight: 600;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+
+  .btn-outline:hover {
+    border-color: var(--color-border-strong);
+    background-color: var(--color-card-alt);
+  }
+
+  .field {
+    background-color: var(--color-card);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-card);
+    color: var(--color-ink);
+    min-height: 44px;
+  }
+
+  .field::placeholder {
+    color: var(--color-ink-faint);
+  }
+
+  .field:focus {
+    border-color: var(--color-accent);
+    outline: none;
+  }
+
+  /* Modal / drawer backdrop */
+  .scrim {
+    background-color: var(--color-scrim);
+    backdrop-filter: blur(4px);
+  }
+}
+
+.active-pulse {
+  animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse-ring {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(179, 38, 30, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgba(179, 38, 30, 0);
+  }
+}
+
+/* Y-axis only -- deliberately no translateX here.
+ *
+ * The only consumer (src/components/Toast.tsx) centres itself with Tailwind's
+ * `-translate-x-1/2`, which in Tailwind v4 compiles to the standalone CSS
+ * `translate` property, NOT to `transform`. `translate` and `transform`
+ * compose rather than override, so a `translate(-50%, ...)` in these keyframes
+ * stacked on top of it and shifted the toast a full 100% left: measured at
+ * left:-150px in a 375px viewport, i.e. ~40% of every toast rendered off the
+ * screen on a phone. Mic-permission errors, save failures and AI errors were
+ * all firing correctly and were simply unreadable on mobile.
+ *
+ * Keep the X-centring in the class and the motion in the keyframes; don't
+ * reintroduce a translateX here. */
+@keyframes bounce-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.96);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(4px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-bounce-in {
+  animation: bounce-in 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out forwards;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
