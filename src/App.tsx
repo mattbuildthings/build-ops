@@ -4,6 +4,7 @@ import { AuthScreen } from './components/AuthScreen';
 import { CaptureRoute } from './routes/CaptureRoute';
 import { DiaryRoute } from './routes/DiaryRoute';
 import { DigestRoute } from './routes/DigestRoute';
+import { ExpensesRoute } from './routes/ExpensesRoute';
 import { ProjectsRoute } from './routes/ProjectsRoute';
 import { DiaryEntry, Project, UserProfile } from './lib/types';
 import { supabase } from './lib/supabase';
@@ -18,7 +19,7 @@ import {
 } from './lib/session';
 import { User } from '@supabase/supabase-js';
 
-const ROUTES: RouteId[] = ['capture', 'diary', 'digest', 'projects'];
+const ROUTES: RouteId[] = ['capture', 'diary', 'expenses', 'reports', 'projects'];
 const THEME_KEY = 'siteop_theme_v1';
 
 /**
@@ -295,7 +296,19 @@ export function App() {
           />
         )}
 
-        {currentRoute === 'digest' && (
+        {currentRoute === 'expenses' && (
+          <ExpensesRoute
+            activeProject={activeProject}
+            profile={profile}
+            onGoToProjects={() => setCurrentRoute('projects')}
+          />
+        )}
+
+        {/* Báo Cáo: BVA budget, vendors, weekly report and export land here in
+            the next slice of phase 4. The daily digest moved under it rather
+            than keeping a nav slot of its own -- it is a reading of the diary,
+            not a separate destination. */}
+        {currentRoute === 'reports' && (
           <DigestRoute
             activeProject={activeProject}
             profiles={profiles}

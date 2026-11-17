@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import {
   Mic,
   BookOpen,
-  Sparkles,
+  Receipt,
+  PieChart,
   Building2,
   Wifi,
   WifiOff,
@@ -18,7 +19,7 @@ import { OfflineQueueItem } from '../lib/offlineDb';
 import { Badge } from './ui/Badge';
 import { OfflineQueuePanel } from './OfflineQueuePanel';
 
-export type RouteId = 'capture' | 'diary' | 'digest' | 'projects';
+export type RouteId = 'capture' | 'diary' | 'expenses' | 'reports' | 'projects';
 
 interface NavbarProps {
   currentRoute: RouteId;
@@ -35,13 +36,24 @@ interface NavbarProps {
   onSelectProject: (projectId: string | null) => void;
 }
 
-// Four primary destinations. Google Drive sync used to be a fifth route
-// reached from inside Công Trình; it was retired in favour of in-app export,
-// which lands with the expense views (see the merge plan, phase 4).
+// Five primary destinations, grouped by what someone came to do rather than
+// by which predecessor app a screen came from. Stacking both apps' navs would
+// have given ten, which is unusable one-handed on a site.
+//
+//   Ghi Nhận   capture -- one + for a voice memo OR an invoice photo
+//   Nhật Ký    the site diary, digest and to-dos
+//   Chi Phí    the money: ledger and cash flow
+//   Báo Cáo    BVA budget, vendors, weekly report, export
+//   Công Trình projects, team, settings
+//
+// Tổng Hợp (digest) folded into Nhật Ký: it is a reading of the diary, not a
+// separate destination. Google Drive sync was retired in favour of in-app
+// export, which lives under Báo Cáo.
 const TABS: Array<{ id: RouteId; label: string; icon: React.ElementType }> = [
   { id: 'capture', label: 'Ghi Nhận', icon: Mic },
   { id: 'diary', label: 'Nhật Ký', icon: BookOpen },
-  { id: 'digest', label: 'Tổng Hợp', icon: Sparkles },
+  { id: 'expenses', label: 'Chi Phí', icon: Receipt },
+  { id: 'reports', label: 'Báo Cáo', icon: PieChart },
   { id: 'projects', label: 'Công Trình', icon: Building2 }
 ];
 
@@ -179,7 +191,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-md bg-card border border-border rounded-[20px] p-1.5 shadow-lg"
         aria-label="Điều hướng chính"
       >
-        <div className="grid grid-cols-4 gap-1">
+        <div className="grid grid-cols-5 gap-1">
           {TABS.map(({ id, label, icon: Icon }) => {
             const isActive = currentRoute === id;
             return (
