@@ -269,7 +269,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
       {needsCheck > 0 && !showBin && (
         <button
           onClick={() => setStatus(status === 'cần_kiểm_tra' ? 'all' : 'cần_kiểm_tra')}
-          className="w-full mt-2 flex items-center gap-2 text-left card p-3 hover:border-border-strong transition"
+          className="lg:hidden w-full mt-2 flex items-center gap-2 text-left card p-3 hover:border-border-strong transition"
         >
           <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
           <span className="text-sm text-ink-soft">
@@ -550,7 +550,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
       {canWrite && !showBin && (
         <button
           onClick={() => setCapturing(true)}
-          className="fixed right-4 bottom-24 z-30 h-14 w-14 rounded-full bg-cta text-cta-ink shadow-lg flex items-center justify-center hover:bg-cta-hover active:bg-cta-active transition"
+          className="fixed right-4 bottom-24 lg:bottom-8 lg:right-8 z-30 h-14 w-14 rounded-full bg-cta text-cta-ink shadow-lg flex items-center justify-center hover:bg-cta-hover active:bg-cta-active transition"
           aria-label="Thêm chi phí"
         >
           <Plus className="w-6 h-6" />
