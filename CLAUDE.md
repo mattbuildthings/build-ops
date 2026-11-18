@@ -151,20 +151,37 @@ one voice note. Object storage and the database are separate quotas and the
 database is the smaller, costlier one to bloat; on a 12–18 month build that is
 the wrong place for bytes. Do not reintroduce it.
 
-**The diary photo input has no `capture` attribute, on purpose.**
-`capture="environment"` forced the browser's own camera: one shot per tap, no
-library option (so `multiple` did nothing), and on iOS Safari the photo was
-**never written to the camera roll** — the original existed only inside the
-page, and no web API can write to Photos. Without the attribute the phone
-offers its library alongside its camera, so shooting with the Camera app first
-keeps every original in the user's own photo library with iCloud/Google Photos
-backing it up, and several can be attached at once. `src/lib/saveToDevice.ts`
-covers anything captured in-app: the Web Share API is the only route a browser
-has to the system photo library (iOS shows "Save N Images"), it needs a user
-gesture so it must stay button-driven, and it falls back to downloads. The
-**receipt** input keeps `capture` — a receipt is a throwaway document nobody
-wants in their camera roll. `photos[]` therefore holds both the downscaled
-`blob` that gets uploaded and the `original` File, which is never uploaded.
+**Diary photos come from TWO inputs, and both must stay.** `cameraInputRef`
+has `capture="environment"`; `libraryInputRef` has `multiple` and no
+`capture`. Do not collapse them into one picker — that was tried and reverted:
+
+- On **Android 14/15** with recent Chrome, a plain `accept="image/*"` input can
+  offer **no camera option at all**, only file selection
+  ([crbug 40937303](https://issues.chromium.org/issues/40937303)). A dedicated
+  `capture` input is the only way to guarantee the camera opens.
+- `capture` takes one shot per tap, so `multiple` beside it does nothing. Only
+  the library input can select several.
+- The two paths differ in **where the original ends up**. A library photo is
+  already in the phone's photo library with iCloud/Google Photos backing it
+  up. A `capture` shot is handed to the page and nowhere else: on iOS Safari
+  it is **never written to the camera roll**, and no web API can write to
+  Photos.
+
+So `photos[]` carries a `source: 'camera' | 'library'` alongside the
+downscaled `blob` (uploaded) and the `original` File (never uploaded).
+`src/lib/saveToDevice.ts` offers the originals back for `source === 'camera'`
+only — offering it for library photos would just make duplicates. The Web
+Share API is the only browser route to the system photo library (iOS shows
+"Save N Images"); it needs a user gesture, so it must stay button-driven and
+cannot fire automatically on capture, and it falls back to downloads.
+
+**One press cannot do both in a PWA.** Getting a single shutter press to land
+in both the app and the camera roll needs a native shell — Capacitor's Camera
+plugin has `saveToGallery: true`. That is the only way, and it costs app-store
+distribution. The two-button split is the PWA answer.
+
+The **receipt** input keeps `capture` on its own — a receipt is a throwaway
+document nobody wants in their camera roll.
 
 **Vendor balances reconcile by exact string**: `vendor_quotations.vendor_name`
 is matched against `expenses.merchant`. There is no vendor table and no id,

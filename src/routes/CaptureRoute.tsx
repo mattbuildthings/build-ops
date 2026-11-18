@@ -19,7 +19,8 @@ import {
   Save,
   Receipt,
   X,
-  Download
+  Download,
+  Image as ImageIcon
 } from 'lucide-react';
 import { ExtractedData, Project, UserProfile, Weather } from '../lib/types';
 import { blobToBase64, createEntry, uploadMediaToSupabase } from '../lib/offlineStore';
@@ -135,10 +136,16 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
    * is what the camera handed over, kept only so it can be saved back to the
    * phone's photo library before this entry is cleared. It is never uploaded.
    */
+  /** Where a photo came from, which decides whether its original is already safe. */
+  type PhotoSource = 'camera' | 'library';
+
   const [photos, setPhotos] = useState<
-    Array<{ blob: Blob; url: string; original: File }>
+    Array<{ blob: Blob; url: string; original: File; source: PhotoSource }>
   >([]);
   const [savingToDevice, setSavingToDevice] = useState(false);
+
+  /** Shots taken inside the app: the only originals that exist nowhere else. */
+  const cameraShots = photos.filter((p) => p.source === 'camera');
 
   // --- Invoice capture -----------------------------------------------------
   //
@@ -190,7 +197,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   const audioChunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const libraryInputRef = useRef<HTMLInputElement | null>(null);
 
   const readOnly = !canWrite(profile);
 
@@ -301,9 +309,9 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
    * A failed downscale keeps the original rather than dropping the photo: a
    * large photo is a cost, a missing one is a lost record.
    */
-  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>, source: PhotoSource) => {
     const files = Array.from(e.target.files || []);
-    if (fileInputRef.current) fileInputRef.current.value = '';
+    e.target.value = '';
     if (files.length === 0) return;
 
     const room = MAX_PHOTOS - photos.length;
@@ -317,10 +325,10 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       accepted.map(async (f) => {
         try {
           const { blob } = await downscaleImage(f, PHOTO_MAX_EDGE, 0.85);
-          return { blob, url: URL.createObjectURL(blob), original: f };
+          return { blob, url: URL.createObjectURL(blob), original: f, source };
         } catch (err) {
           console.warn('Could not downscale a photo; keeping the original:', err);
-          return { blob: f as Blob, url: URL.createObjectURL(f), original: f };
+          return { blob: f as Blob, url: URL.createObjectURL(f), original: f, source };
         }
       })
     );
@@ -342,7 +350,11 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   const handleSaveOriginalsToDevice = async () => {
     setSavingToDevice(true);
     try {
-      const outcome = await saveFilesToDevice(photos.map((p) => p.original));
+      // Library photos are already in the photo library; offering to save
+      // them back would just make duplicates.
+      const outcome = await saveFilesToDevice(
+        photos.filter((p) => p.source === 'camera').map((p) => p.original)
+      );
       if (outcome === 'shared') showToast('Đã gửi ảnh gốc sang máy.', 'success');
       else if (outcome === 'downloaded') showToast('Đã tải ảnh gốc về máy.', 'success');
       else if (outcome === 'unsupported')
@@ -844,27 +856,51 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                 </div>
               )}
 
+              {/* TWO buttons, not one picker, for two independent reasons.
+                  1. On Android 14/15 with recent Chrome, a plain
+                     accept="image/*" input may offer NO camera option at all
+                     (crbug 40937303) -- only file selection. A dedicated
+                     `capture` input is the only way to guarantee the camera.
+                  2. The two paths differ in what happens to the original.
+                     "Thư viện" photos are already in the phone's photo
+                     library, backed up by iCloud or Google Photos. "Chụp
+                     ảnh" hands the original to this page and nowhere else,
+                     which is what the save-to-phone button below is for.
+                  Making the choice explicit means nobody has to know that. */}
               {photos.length < MAX_PHOTOS ? (
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isAnalyzing || isSaving}
-                  className="w-full h-24 rounded-card border border-dashed border-border-subtle hover:border-accent bg-card-alt hover:bg-paper-soft flex flex-col items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
-                >
-                  <Camera className="w-7 h-7 text-ink" />
-                  <span className="text-sm text-ink font-bold">
-                    {photos.length === 0 ? 'Chạm để chụp hoặc chọn ảnh — tối đa 10' : 'Thêm ảnh'}
-                  </span>
-                  {photos.length > 0 && (
-                    <span className="text-xs text-ink-soft">Còn thêm được {MAX_PHOTOS - photos.length} ảnh</span>
-                  )}
-                </button>
+                <div className="space-y-1.5">
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={() => cameraInputRef.current?.click()}
+                      disabled={isAnalyzing || isSaving}
+                      className="h-24 rounded-card border border-dashed border-border-subtle hover:border-accent bg-card-alt hover:bg-paper-soft flex flex-col items-center justify-center gap-1 transition cursor-pointer disabled:opacity-50"
+                    >
+                      <Camera className="w-6 h-6 text-ink" />
+                      <span className="text-sm text-ink font-bold">Chụp ảnh</span>
+                      <span className="text-xs text-ink-faint">Mở camera</span>
+                    </button>
+                    <button
+                      onClick={() => libraryInputRef.current?.click()}
+                      disabled={isAnalyzing || isSaving}
+                      className="h-24 rounded-card border border-dashed border-border-subtle hover:border-accent bg-card-alt hover:bg-paper-soft flex flex-col items-center justify-center gap-1 transition cursor-pointer disabled:opacity-50"
+                    >
+                      <ImageIcon className="w-6 h-6 text-ink" />
+                      <span className="text-sm text-ink font-bold">Thư viện</span>
+                      <span className="text-xs text-ink-faint">Chọn nhiều ảnh</span>
+                    </button>
+                  </div>
+                  <p className="text-xs text-ink-faint text-center">
+                    Còn thêm được {MAX_PHOTOS - photos.length} ảnh. Chụp bằng ứng dụng Camera
+                    của máy rồi chọn “Thư viện” thì ảnh gốc luôn được giữ trong máy.
+                  </p>
+                </div>
               ) : (
                 <p className="text-xs text-ink-soft text-center">Đã đạt tối đa {MAX_PHOTOS} ảnh cho nhật ký này.</p>
               )}
 
               {/* Only the downscaled copy is uploaded, so without this the
                   full-resolution original is lost when the entry is saved. */}
-              {photos.length > 0 && (
+              {cameraShots.length > 0 && (
                 <div className="space-y-1">
                   <Button
                     variant="secondary"
@@ -876,34 +912,36 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                   >
                     {savingToDevice
                       ? 'Đang lưu…'
-                      : `Lưu ${photos.length} ảnh gốc vào máy`}
+                      : `Lưu ${cameraShots.length} ảnh gốc vào máy`}
                   </Button>
                   <p className="text-xs text-ink-faint text-center">
                     Nhật ký chỉ lưu ảnh đã nén ({PHOTO_MAX_EDGE}px) để tiết kiệm dung lượng.
-                    {canShareFiles(photos.map((p) => p.original))
-                      ? ' Chọn “Lưu ảnh” trong bảng chia sẻ để giữ ảnh gốc.'
+                    Ảnh chụp trong app chưa có trong thư viện máy.
+                    {canShareFiles(cameraShots.map((p) => p.original))
+                      ? ' Chọn “Lưu ảnh” trong bảng chia sẻ.'
                       : ' Ảnh gốc sẽ được tải về máy.'}
                   </p>
                 </div>
               )}
 
-              {/* No `capture` attribute, deliberately.
-                  `capture="environment"` forced the browser's own camera: one
-                  shot per tap, no library option (so `multiple` did nothing),
-                  and on iOS the photo was never written to the camera roll --
-                  the original existed only inside the page. Without it the
-                  phone offers "Thư viện ảnh" alongside "Chụp ảnh", so someone
-                  who shoots with the phone's Camera app first keeps every
-                  original in their own photo library, backed up by iCloud or
-                  Google Photos, and can attach several at once.
-                  The receipt input keeps `capture`: a receipt is a throwaway
-                  document nobody wants in their camera roll. */}
+              {/* `capture` guarantees the camera opens. It takes one shot
+                  per tap, so `multiple` is pointless here. */}
               <input
-                ref={fileInputRef}
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={(e) => handlePhotoSelect(e, 'camera')}
+                className="hidden"
+              />
+              {/* No `capture`, so this reaches the photo library, and
+                  `multiple` works. */}
+              <input
+                ref={libraryInputRef}
                 type="file"
                 accept="image/*"
                 multiple
-                onChange={handlePhotoSelect}
+                onChange={(e) => handlePhotoSelect(e, 'library')}
                 className="hidden"
               />
             </div>
