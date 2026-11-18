@@ -164,7 +164,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
   const pct = grand.budget > 0 ? (grand.spent / grand.budget) * 100 : null;
 
   return (
-    <div className="px-4 pb-24">
+    <div className="w-full max-w-lg lg:max-w-6xl mx-auto px-4 pb-24 lg:pb-10">
       {/* Project total ------------------------------------------------------ */}
       <Card padding="p-4" className="mt-3">
         <span className="text-xs uppercase tracking-wider font-display text-ink-faint">

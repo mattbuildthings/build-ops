@@ -184,7 +184,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
   }
 
   return (
-    <div className="px-4 pb-24">
+    <div className="w-full max-w-lg lg:max-w-[1400px] mx-auto px-4 pb-24 lg:pb-10">
       {/* Cash position ------------------------------------------------------ */}
       <div className="grid grid-cols-2 gap-2 mt-3">
         <Card padding="p-3">

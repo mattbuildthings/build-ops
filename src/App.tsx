@@ -281,7 +281,11 @@ export function App() {
         onSelectProject={handleSelectProject}
       />
 
-      <main className="flex-1 w-full max-w-lg mx-auto pt-2">
+      {/* No width cap here. It used to be max-w-lg, which pinned every screen
+          to a 512px column on a 27" monitor -- the expense and report screens
+          are desk work and want the room. Each route sets its own container,
+          so Ghi Nhận can stay phone-shaped while Chi Phí goes wide. */}
+      <main className="flex-1 w-full pt-2">
         {currentRoute === 'capture' && (
           <CaptureRoute
             isOnline={isOnline}

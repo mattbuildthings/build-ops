@@ -78,7 +78,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     <>
       {/* Top Header Bar */}
       <header className="sticky top-0 z-40 w-full bg-paper/95 backdrop-blur-md border-b border-border">
-        <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+        <div className="mx-auto w-full max-w-[1400px] px-4 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="text-lg font-bold tracking-tight text-ink flex items-center shrink-0">
               <span>buildops</span>
@@ -157,7 +157,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Active site. Every log belongs to a site, so the choice is always on
             screen rather than buried in the capture form. */}
-        <div className="px-4 pb-2.5">
+        <div className="mx-auto w-full max-w-[1400px] px-4 pb-2.5 lg:max-w-xs lg:mx-0 lg:absolute lg:top-2.5 lg:left-[50%] lg:-translate-x-1/2 lg:pb-0">
           <div className="relative">
             <MapPin
               className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${
@@ -186,9 +186,40 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </header>
 
-      {/* Bottom Navigation */}
+      {/* Desktop navigation: a row of tabs in the header.
+          The floating pill below is right for a thumb and wrong for a mouse --
+          at desk width it wastes the bottom of the screen and puts navigation
+          as far from the content as it can get. Same five routes, same state,
+          different affordance. */}
       <nav
-        className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-md bg-card border border-border rounded-[20px] p-1.5 shadow-lg"
+        className="hidden lg:block sticky top-[57px] z-30 w-full bg-paper/95 backdrop-blur-md border-b border-border"
+        aria-label="Điều hướng chính"
+      >
+        <div className="mx-auto w-full max-w-[1400px] px-4 flex gap-1">
+          {TABS.map(({ id, label, icon: Icon }) => {
+            const isActive = currentRoute === id;
+            return (
+              <button
+                key={id}
+                onClick={() => onNavigate(id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`flex items-center gap-2 px-3 py-2.5 text-sm font-semibold border-b-2 transition cursor-pointer ${
+                  isActive
+                    ? 'text-accent border-cta'
+                    : 'text-ink-soft border-transparent hover:text-ink'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Mobile navigation */}
+      <nav
+        className="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-md bg-card border border-border rounded-[20px] p-1.5 shadow-lg"
         aria-label="Điều hướng chính"
       >
         <div className="grid grid-cols-5 gap-1">

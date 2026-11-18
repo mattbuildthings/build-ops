@@ -429,7 +429,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
   };
 
   return (
-    <div className="w-full max-w-md mx-auto px-4 py-4 pb-28 space-y-4">
+    <div className="w-full max-w-md lg:max-w-5xl mx-auto px-4 py-4 pb-28 lg:pb-10 space-y-4">
       <Toast
         message={toast.message}
         type={toast.type}

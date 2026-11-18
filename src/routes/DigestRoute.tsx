@@ -441,7 +441,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
   };
 
   return (
-    <div className="w-full max-w-md mx-auto px-4 py-4 pb-28 space-y-5">
+    <div className="w-full max-w-md lg:max-w-4xl mx-auto px-4 py-4 pb-28 lg:pb-10 space-y-5">
       <Toast
         message={toast.message}
         type={toast.type}
