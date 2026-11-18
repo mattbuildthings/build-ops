@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { PieChart, Users, Download, Check, Sparkles, Copy, FileSpreadsheet } from 'lucide-react';
+import { PieChart, Users, Download, Check, Sparkles, Copy, FileSpreadsheet, CalendarDays } from 'lucide-react';
 import { Project, UserProfile } from '../lib/types';
 import { CATEGORY_LABELS } from '../lib/expenseLabels';
 import {
@@ -23,6 +23,7 @@ import {
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
+import { WeeklyReportPanel } from '../components/WeeklyReportPanel';
 
 /**
  * Báo Cáo — budget vs actual, vendor balances, and export.
@@ -39,7 +40,7 @@ interface ReportsRouteProps {
   onOpenDigest: () => void;
 }
 
-type Tab = 'bva' | 'vendors';
+type Tab = 'weekly' | 'bva' | 'vendors';
 
 export const ReportsRoute: React.FC<ReportsRouteProps> = ({
   activeProject,
@@ -47,7 +48,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
   onGoToProjects,
   onOpenDigest
 }) => {
-  const [tab, setTab] = useState<Tab>('bva');
+  const [tab, setTab] = useState<Tab>('weekly');
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [budgets, setBudgets] = useState<CategoryBudgets>({});
   const [quotes, setQuotes] = useState<VendorQuotation[]>([]);
@@ -190,6 +191,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
       {/* Tabs --------------------------------------------------------------- */}
       <div className="flex gap-1 mt-4 p-1 rounded-[8px] bg-card-alt">
         {([
+          { id: 'weekly' as const, label: 'Tuần', icon: CalendarDays },
           { id: 'bva' as const, label: 'Dự toán', icon: PieChart },
           { id: 'vendors' as const, label: 'Nhà cung cấp', icon: Users }
         ]).map(({ id, label, icon: Icon }) => (
@@ -208,6 +210,8 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
 
       {loading ? (
         <p className="text-sm text-ink-faint py-8 text-center">Đang tải…</p>
+      ) : tab === 'weekly' ? (
+        <WeeklyReportPanel expenses={expenses} budgets={budgets} projectName={projectName} />
       ) : tab === 'bva' ? (
         <ul className="grid gap-2 mt-3">
           {totals.length === 0 && (

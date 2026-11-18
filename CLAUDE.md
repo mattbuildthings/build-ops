@@ -99,8 +99,8 @@ Phase 3 added six project-scoped expense tables with RLS. Phase 4 ported the
 expense UI: the Chi Phí ledger, Báo Cáo (BVA + vendors + export), and the
 capture/review/edit flow that drives `/api/ocr`.
 
-Not ported: the Saturday report view, and quotation entry (the
-`vendor_quotations` table and its export column exist, but nothing writes to
-it from the UI yet). The localStorage importer (`src/lib/expenseImport.ts`)
+Not ported: quotation entry (the `vendor_quotations` table and its export
+column exist, but nothing writes to it from the UI yet), and converting a
+photo to an invoice on an already-saved diary entry. The localStorage importer (`src/lib/expenseImport.ts`)
 is written but has no screen — confirmed unnecessary, as no real data was
 held in localStorage.
