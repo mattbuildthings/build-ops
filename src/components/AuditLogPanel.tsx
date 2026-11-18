@@ -5,6 +5,7 @@ import type { UserProfile } from '../lib/types';
 import { displayName } from '../lib/session';
 import { Badge } from './ui/Badge';
 import { Card } from './ui/Card';
+import { t } from '../lib/i18n';
 
 /**
  * Lịch sử — who changed what, and when.
@@ -26,10 +27,10 @@ interface AuditLogPanelProps {
 }
 
 const ACTION_LABEL: Record<AuditEntry['action'], string> = {
-  CREATE: 'Tạo mới',
-  UPDATE: 'Sửa',
-  DELETE: 'Xóa',
-  RESTORE: 'Khôi phục'
+  CREATE: t('Tạo mới'),
+  UPDATE: t('Sửa'),
+  DELETE: t('Xóa'),
+  RESTORE: t('Khôi phục')
 };
 
 const ACTION_TONE: Record<AuditEntry['action'], 'success' | 'info' | 'danger' | 'warning'> = {
@@ -56,13 +57,13 @@ export const AuditLogPanel: React.FC<AuditLogPanelProps> = ({ projectId, profile
     };
   }, [projectId, refreshKey]);
 
-  if (loading) return <p className="text-sm text-ink-faint py-8 text-center">Đang tải…</p>;
+  if (loading) return <p className="text-sm text-ink-faint py-8 text-center">{t('Đang tải…')}</p>;
 
   if (entries.length === 0) {
     return (
       <div className="py-10 text-center">
         <History className="w-8 h-8 mx-auto text-ink-faint" />
-        <p className="text-sm text-ink-soft mt-2">Chưa có thay đổi nào được ghi lại.</p>
+        <p className="text-sm text-ink-soft mt-2">{t('Chưa có thay đổi nào được ghi lại.')}</p>
       </div>
     );
   }

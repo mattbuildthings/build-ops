@@ -13,7 +13,7 @@ import {
   CloudSun,
   Clock
 } from 'lucide-react';
-import { ASSIGNABLE_ROLES, Project, ROLE_LABELS, UserProfile, UserRole } from '../lib/types';
+import { ASSIGNABLE_ROLES, Project, roleLabel, UserProfile, UserRole } from '../lib/types';
 import { supabase } from '../lib/supabase';
 import { Toast } from '../components/Toast';
 import { Badge } from '../components/ui/Badge';
@@ -27,6 +27,7 @@ import {
   setUserRole
 } from '../lib/session';
 import { fetchWeather, formatWeather } from '../lib/weather';
+import { t } from '../lib/i18n';
 
 interface ProjectsRouteProps {
   projects: Project[];
@@ -118,7 +119,7 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
   /** Standing on the site is the easiest way to get its coordinates. */
   const useCurrentLocation = () => {
     if (!navigator.geolocation) {
-      showToast('Thiết bị không hỗ trợ định vị.', 'error');
+      showToast(t('Thiết bị không hỗ trợ định vị.'), 'error');
       return;
     }
     setLocating(true);
@@ -130,11 +131,11 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
           longitude: pos.coords.longitude.toFixed(5)
         }));
         setLocating(false);
-        showToast('Đã lấy toạ độ hiện tại.', 'success');
+        showToast(t('Đã lấy toạ độ hiện tại.'), 'success');
       },
       (err) => {
         setLocating(false);
-        showToast('Không lấy được vị trí: ' + err.message, 'error');
+        showToast(t('Không lấy được vị trí: ') + err.message, 'error');
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
@@ -142,7 +143,7 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
 
   const handleSave = async () => {
     if (!form.name.trim()) {
-      showToast('Vui lòng nhập tên công trình.', 'info');
+      showToast(t('Vui lòng nhập tên công trình.'), 'info');
       return;
     }
 
@@ -160,7 +161,7 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
       if (editing) {
         const { error } = await supabase.from('projects').update(payload).eq('id', editing.id);
         if (error) throw error;
-        showToast('Đã cập nhật công trình.', 'success');
+        showToast(t('Đã cập nhật công trình.'), 'success');
       } else {
         const { data: userData } = await supabase.auth.getUser();
         const { data, error } = await supabase
@@ -178,14 +179,14 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
             .insert({ project_id: (data as Project).id, user_id: userData.user.id });
         }
 
-        showToast('Đã tạo công trình.', 'success');
+        showToast(t('Đã tạo công trình.'), 'success');
         if (data) onSelectProject((data as Project).id);
       }
 
       setShowForm(false);
       onProjectsChanged();
     } catch (err: any) {
-      showToast('Lỗi khi lưu công trình: ' + (err.message || 'Thử lại'), 'error');
+      showToast(t('Lỗi khi lưu công trình: ') + (err.message || t('Thử lại')), 'error');
     } finally {
       setSaving(false);
     }
@@ -195,10 +196,10 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
     try {
       const { error } = await supabase.from('projects').update({ is_active: !p.is_active }).eq('id', p.id);
       if (error) throw error;
-      showToast(p.is_active ? 'Đã đóng công trình.' : 'Đã mở lại công trình.', 'success');
+      showToast(p.is_active ? t('Đã đóng công trình.') : t('Đã mở lại công trình.'), 'success');
       onProjectsChanged();
     } catch (err: any) {
-      showToast('Lỗi: ' + (err.message || 'Thử lại'), 'error');
+      showToast(t('Lỗi: ') + (err.message || t('Thử lại')), 'error');
     }
   };
 
@@ -212,10 +213,10 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
     setSavingRole(userId);
     try {
       await setUserRole(userId, role);
-      showToast('Đã đổi vai trò.', 'success');
+      showToast(t('Đã đổi vai trò.'), 'success');
       onProjectsChanged();
     } catch (err: any) {
-      showToast('Lỗi đổi vai trò: ' + (err.message || 'Thử lại'), 'error');
+      showToast(t('Lỗi đổi vai trò: ') + (err.message || t('Thử lại')), 'error');
     } finally {
       setSavingRole(null);
     }
@@ -225,10 +226,10 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
     setSavingRole(userId);
     try {
       await setUserRole(userId, role);
-      showToast('Đã cấp quyền. Nhớ phân công vào công trình.', 'success');
+      showToast(t('Đã cấp quyền. Nhớ phân công vào công trình.'), 'success');
       onProjectsChanged();
     } catch (err: any) {
-      showToast('Lỗi cấp quyền: ' + (err.message || 'Thử lại'), 'error');
+      showToast(t('Lỗi cấp quyền: ') + (err.message || t('Thử lại')), 'error');
     } finally {
       setSavingRole(null);
     }
@@ -240,10 +241,10 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
     setSavingRole(userId);
     try {
       await markUserReviewed(userId);
-      showToast('Giữ làm khách. Đã bỏ khỏi danh sách tài khoản mới.', 'success');
+      showToast(t('Giữ làm khách. Đã bỏ khỏi danh sách tài khoản mới.'), 'success');
       onProjectsChanged();
     } catch (err: any) {
-      showToast('Lỗi: ' + (err.message || 'Thử lại'), 'error');
+      showToast(t('Lỗi: ') + (err.message || t('Thử lại')), 'error');
     } finally {
       setSavingRole(null);
     }
@@ -271,9 +272,9 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
     try {
       await setProjectMembership(projectId, userId, isMember);
       setMemberIds((prev) => (isMember ? [...prev, userId] : prev.filter((id) => id !== userId)));
-      showToast(isMember ? 'Đã thêm vào công trình.' : 'Đã gỡ khỏi công trình.', 'success');
+      showToast(isMember ? t('Đã thêm vào công trình.') : t('Đã gỡ khỏi công trình.'), 'success');
     } catch (err: any) {
-      showToast('Lỗi phân công: ' + (err.message || 'Thử lại'), 'error');
+      showToast(t('Lỗi phân công: ') + (err.message || t('Thử lại')), 'error');
     } finally {
       setSavingMember(null);
     }
@@ -300,30 +301,28 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
 
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-xl font-bold text-ink tracking-tight">Công Trình</h2>
-          <p className="text-sm text-ink-soft">{projects.length} công trình bạn có quyền xem</p>
+          <h2 className="text-xl font-bold text-ink tracking-tight">{t('Công Trình')}</h2>
+          <p className="text-sm text-ink-soft">{projects.length} {t('công trình bạn có quyền xem')}</p>
         </div>
 
         {manager && (
-          <Button onClick={openCreate} icon={<Plus className="w-4 h-4" />} className="shrink-0">
-            Thêm
-          </Button>
+          <Button onClick={openCreate} icon={<Plus className="w-4 h-4" />} className="shrink-0">{t('Thêm')}</Button>
         )}
       </div>
 
       {projects.length === 0 ? (
         <div className="card p-8 text-center space-y-3">
           <Building2 className="w-10 h-10 text-ink-faint mx-auto" />
-          <p className="text-base font-bold text-ink">Chưa có công trình nào</p>
+          <p className="text-base font-bold text-ink">{t('Chưa có công trình nào')}</p>
           <p className="text-sm text-ink-soft">
             {manager
-              ? 'Tạo công trình đầu tiên. Mỗi nhật ký, báo cáo ngày và số hiệu đều gắn với một công trình.'
-              : 'Bạn chưa được thêm vào công trình nào. Liên hệ quản trị viên để được cấp quyền.'}
+              ? t('Tạo công trình đầu tiên. Mỗi nhật ký, báo cáo ngày và số hiệu đều gắn với một công trình.')
+              : t('Bạn chưa được thêm vào công trình nào. Liên hệ quản trị viên để được cấp quyền.')}
           </p>
           {manager && (
             <button onClick={openCreate} className="btn-block">
               <Plus className="w-5 h-5" />
-              <span>Tạo công trình</span>
+              <span>{t('Tạo công trình')}</span>
             </button>
           )}
         </div>
@@ -349,16 +348,12 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
                       )}
                       <span className="text-base font-bold text-ink">{p.name}</span>
                       {!p.is_active && (
-                        <Badge tone="neutral" className="!h-auto !px-2 !py-0.5 !normal-case !tracking-normal">
-                          Đã đóng
-                        </Badge>
+                        <Badge tone="neutral" className="!h-auto !px-2 !py-0.5 !normal-case !tracking-normal">{t('Đã đóng')}</Badge>
                       )}
                       {/* So an admin can tell at a glance where new signups
                           land -- otherwise the only way to know is the database. */}
                       {p.is_guest_default && (
-                        <Badge tone="info" className="!h-auto !px-2 !py-0.5 !normal-case !tracking-normal">
-                          Khách mới vào đây
-                        </Badge>
+                        <Badge tone="info" className="!h-auto !px-2 !py-0.5 !normal-case !tracking-normal">{t('Khách mới vào đây')}</Badge>
                       )}
                     </div>
 
@@ -374,7 +369,7 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
                       <CloudSun className="w-3.5 h-3.5 shrink-0" />
                       {p.latitude != null && p.longitude != null
                         ? `Tự động ghi thời tiết (${p.latitude}, ${p.longitude})`
-                        : 'Chưa có toạ độ — nhật ký sẽ không có thời tiết'}
+                        : t('Chưa có toạ độ — nhật ký sẽ không có thời tiết')}
                     </p>
                   </div>
 
@@ -387,20 +382,16 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
 
                 {manager && (
                   <div className="flex items-center gap-2 pt-2 border-t border-border flex-wrap">
-                    <Button variant="secondary" size="sm" onClick={() => openEdit(p)}>
-                      Sửa
-                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => openEdit(p)}>{t('Sửa')}</Button>
                     <Button variant="secondary" size="sm" onClick={() => toggleActive(p)} icon={<Archive className="w-4 h-4" />}>
-                      {p.is_active ? 'Đóng' : 'Mở lại'}
+                      {p.is_active ? t('Đóng') : t('Mở lại')}
                     </Button>
                     <Button
                       variant="secondary"
                       size="sm"
                       onClick={() => openMembers(p.id)}
                       icon={<Users className="w-4 h-4" />}
-                    >
-                      Nhân sự
-                    </Button>
+                    >{t('Nhân sự')}</Button>
                   </div>
                 )}
 
@@ -412,11 +403,9 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
                 {manager && membersFor === p.id && (
                   <div className="pt-2 border-t border-border space-y-2">
                     {loadingMembers ? (
-                      <p className="text-xs text-ink-soft">Đang tải nhân sự...</p>
+                      <p className="text-xs text-ink-soft">{t('Đang tải nhân sự...')}</p>
                     ) : assignableUsers.length === 0 ? (
-                      <p className="text-xs text-ink-soft">
-                        Chưa có người dùng nào để phân công. Duyệt tài khoản mới ở mục "Chờ duyệt".
-                      </p>
+                      <p className="text-xs text-ink-soft">{t('Chưa có người dùng nào để phân công. Duyệt tài khoản mới ở mục "Chờ duyệt".')}</p>
                     ) : (
                       assignableUsers.map((u) => {
                         const isMember = memberIds.includes(u.user_id);
@@ -427,9 +416,9 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
                           >
                             <span className="min-w-0">
                               <span className="block text-sm font-bold text-ink truncate">
-                                {u.display_name || 'Không tên'}
+                                {u.display_name || t('Không tên')}
                               </span>
-                              <span className="block text-xs text-ink-soft">{ROLE_LABELS[u.role]}</span>
+                              <span className="block text-xs text-ink-soft">{roleLabel(u.role)}</span>
                             </span>
 
                             <input
@@ -444,9 +433,7 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
                       })
                     )}
 
-                    <p className="text-xs text-ink-soft">
-                      Chỉ quản trị viên phân công được. Người dùng và khách chỉ thấy công trình họ được phân công.
-                    </p>
+                    <p className="text-xs text-ink-soft">{t('Chỉ quản trị viên phân công được. Người dùng và khách chỉ thấy công trình họ được phân công.')}</p>
                   </div>
                 )}
               </div>
@@ -462,16 +449,16 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
         <div className="card p-4 space-y-3 border-accent/40">
           <span className="flex items-center gap-2 text-sm font-bold text-ink">
             <Clock className="w-4 h-4 text-accent" />
-            Tài khoản mới ({newAccounts.length})
+            {t('Tài khoản mới')} ({newAccounts.length})
           </span>
 
           <div className="space-y-2">
             {newAccounts.map((u) => (
               <div key={u.user_id} className="p-2.5 rounded-[12px] bg-card-alt border border-border space-y-2">
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-ink truncate">{u.display_name || 'Không tên'}</p>
+                  <p className="text-sm font-bold text-ink truncate">{u.display_name || t('Không tên')}</p>
                   <p className="text-xs text-ink-soft truncate">
-                    {ROLE_LABELS[u.role]}
+                    {roleLabel(u.role)}
                     {u.company ? ` · ${u.company}` : ''}
                   </p>
                 </div>
@@ -484,7 +471,7 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
                       onClick={() => approveUser(u.user_id, r)}
                       className="px-3 py-2 rounded-[12px] border border-border text-xs font-bold text-ink hover:border-border-strong transition disabled:opacity-50"
                     >
-                      Cấp quyền · {ROLE_LABELS[r]}
+                      Cấp quyền · {roleLabel(r)}
                     </button>
                   ))}
 
@@ -492,18 +479,13 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
                     disabled={savingRole === u.user_id}
                     onClick={() => keepAsGuest(u.user_id)}
                     className="px-3 py-2 rounded-[12px] border border-border text-xs font-bold text-ink-soft hover:text-ink hover:border-border-strong transition disabled:opacity-50"
-                  >
-                    Giữ làm khách
-                  </button>
+                  >{t('Giữ làm khách')}</button>
                 </div>
               </div>
             ))}
           </div>
 
-          <p className="text-xs text-ink-soft">
-            Tài khoản mới tự vào công trình demo với quyền khách (chỉ xem). Cấp quyền "Người dùng" để họ ghi được nhật
-            ký, rồi phân công vào công trình của họ — người dùng chỉ thấy công trình được phân công.
-          </p>
+          <p className="text-xs text-ink-soft">{t('Tài khoản mới tự vào công trình demo với quyền khách (chỉ xem). Cấp quyền "Người dùng" để họ ghi được nhật ký, rồi phân công vào công trình của họ — người dùng chỉ thấy công trình được phân công.')}</p>
         </div>
       )}
 
@@ -529,7 +511,7 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
                   className="flex items-center justify-between gap-2 p-2.5 rounded-[12px] bg-card-alt border border-border"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-ink truncate">{u.display_name || 'Không tên'}</p>
+                    <p className="text-sm font-bold text-ink truncate">{u.display_name || t('Không tên')}</p>
                     {u.company && <p className="text-xs text-ink-soft truncate">{u.company}</p>}
                   </div>
 
@@ -541,16 +523,13 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
                   >
                     {ASSIGNABLE_ROLES.map((r) => (
                       <option key={r} value={r}>
-                        {ROLE_LABELS[r]}
+                        {roleLabel(r)}
                       </option>
                     ))}
                   </select>
                 </div>
               ))}
-              <p className="text-xs text-ink-soft">
-                Khách chỉ xem, không ghi được nhật ký. Người dùng ghi nhật ký trên công trình được phân công. Quản trị
-                xem được mọi công trình, quản lý công trình/nhân sự, và mở khóa được nhật ký đã lưu kho.
-              </p>
+              <p className="text-xs text-ink-soft">{t('Khách chỉ xem, không ghi được nhật ký. Người dùng ghi nhật ký trên công trình được phân công. Quản trị xem được mọi công trình, quản lý công trình/nhân sự, và mở khóa được nhật ký đã lưu kho.')}</p>
             </div>
           )}
         </div>
@@ -563,31 +542,27 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
           <div className="w-full max-w-md max-h-[88vh] overflow-y-auto bg-card border border-border rounded-t-[20px] sm:rounded-[20px] p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-base font-bold text-ink">
-                {editing ? 'Sửa công trình' : 'Công trình mới'}
+                {editing ? t('Sửa công trình') : t('Công trình mới')}
               </h3>
-              <button onClick={() => setShowForm(false)} className="icon-btn" aria-label="Đóng">
+              <button onClick={() => setShowForm(false)} className="icon-btn" aria-label={t('Đóng')}>
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="space-y-3">
               <div>
-                <label htmlFor="p-name" className="block text-sm font-bold text-ink mb-1">
-                  Tên công trình *
-                </label>
+                <label htmlFor="p-name" className="block text-sm font-bold text-ink mb-1">{t('Tên công trình *')}</label>
                 <input
                   id="p-name"
                   value={form.name}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  placeholder="Nhà phố Vĩnh Hội"
+                  placeholder={t('Nhà phố Vĩnh Hội')}
                   className="field w-full px-3 py-2.5 text-sm"
                 />
               </div>
 
               <div>
-                <label htmlFor="p-code" className="block text-sm font-bold text-ink mb-1">
-                  Mã công trình
-                </label>
+                <label htmlFor="p-code" className="block text-sm font-bold text-ink mb-1">{t('Mã công trình')}</label>
                 <input
                   id="p-code"
                   value={form.code}
@@ -596,15 +571,11 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
                   maxLength={8}
                   className="field w-full px-3 py-2.5 text-sm font-mono uppercase"
                 />
-                <p className="text-xs text-ink-soft mt-1">
-                  Số hiệu nhật ký đánh theo từng công trình: VH-001, VH-002...
-                </p>
+                <p className="text-xs text-ink-soft mt-1">{t('Số hiệu nhật ký đánh theo từng công trình: VH-001, VH-002...')}</p>
               </div>
 
               <div>
-                <label htmlFor="p-addr" className="block text-sm font-bold text-ink mb-1">
-                  Địa chỉ
-                </label>
+                <label htmlFor="p-addr" className="block text-sm font-bold text-ink mb-1">{t('Địa chỉ')}</label>
                 <input
                   id="p-addr"
                   value={form.address}
@@ -614,9 +585,7 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
               </div>
 
               <div>
-                <label htmlFor="p-client" className="block text-sm font-bold text-ink mb-1">
-                  Chủ đầu tư
-                </label>
+                <label htmlFor="p-client" className="block text-sm font-bold text-ink mb-1">{t('Chủ đầu tư')}</label>
                 <input
                   id="p-client"
                   value={form.client_name}
@@ -627,39 +596,34 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
 
               <div className="space-y-2 p-3 rounded-card bg-card-alt border border-border">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-ink">Toạ độ công trình</span>
+                  <span className="text-sm font-bold text-ink">{t('Toạ độ công trình')}</span>
                   <Button
                     variant="secondary"
                     size="sm"
                     onClick={useCurrentLocation}
                     disabled={locating}
                     icon={locating ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Crosshair className="w-4 h-4" />}
-                  >
-                    Vị trí hiện tại
-                  </Button>
+                  >{t('Vị trí hiện tại')}</Button>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     value={form.latitude}
                     onChange={(e) => setForm((f) => ({ ...f, latitude: e.target.value }))}
-                    placeholder="Vĩ độ"
+                    placeholder={t('Vĩ độ')}
                     inputMode="decimal"
                     className="field w-full px-3 py-2.5 text-sm font-mono"
                   />
                   <input
                     value={form.longitude}
                     onChange={(e) => setForm((f) => ({ ...f, longitude: e.target.value }))}
-                    placeholder="Kinh độ"
+                    placeholder={t('Kinh độ')}
                     inputMode="decimal"
                     className="field w-full px-3 py-2.5 text-sm font-mono"
                   />
                 </div>
 
-                <p className="text-xs text-ink-soft">
-                  Dùng để tự động ghi thời tiết vào mỗi nhật ký — không ai phải gõ tay, nên nó luôn có mặt khi cần
-                  chứng minh ngày mưa ngừng việc.
-                </p>
+                <p className="text-xs text-ink-soft">{t('Dùng để tự động ghi thời tiết vào mỗi nhật ký — không ai phải gõ tay, nên nó luôn có mặt khi cần chứng minh ngày mưa ngừng việc.')}</p>
 
                 {weatherPreview && (
                   <p className="text-sm text-info flex items-center gap-1.5">
@@ -671,12 +635,10 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
             </div>
 
             <div className="flex items-center gap-2 pt-3 border-t border-border">
-              <Button variant="secondary" size="lg" onClick={() => setShowForm(false)} className="flex-1">
-                Hủy
-              </Button>
+              <Button variant="secondary" size="lg" onClick={() => setShowForm(false)} className="flex-1">{t('Hủy')}</Button>
               <button onClick={handleSave} disabled={saving} className="btn-block flex-1">
                 {saving ? <RefreshCw className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
-                <span>{saving ? 'Đang lưu...' : 'Lưu'}</span>
+                <span>{saving ? t('Đang lưu...') : t('Lưu')}</span>
               </button>
             </div>
           </div>

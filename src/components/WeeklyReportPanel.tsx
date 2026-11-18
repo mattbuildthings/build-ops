@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, AlertTriangle, TrendingDown, TrendingUp, Copy, Check } from 'lucide-react';
-import { CATEGORY_LABELS } from '../lib/expenseLabels';
+import { categoryLabel } from '../lib/expenseLabels';
 import { formatVnd, type CategoryBudgets, type Expense } from '../lib/expenses';
 import { buildWeeklyReport, shiftWeek, weekBoundsFor } from '../lib/expenseReport';
 import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
+import { t } from '../lib/i18n';
 
 /**
  * Báo cáo thứ Bảy — the weekly site report.
@@ -42,32 +43,32 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
   /** Plain text, for pasting into Zalo — where these reports actually get sent. */
   const asText = () => {
     const lines = [
-      `BÁO CÁO TUẦN — ${projectName}`,
+      `${t('BÁO CÁO TUẦN')} — ${projectName}`,
       report.week.label,
       '',
-      `Tổng chi: ${formatVnd(report.total)}  (${report.count} khoản)`,
+      `${t('Tổng chi')}: ${formatVnd(report.total)}  (${report.count} ${t('khoản')})`,
       report.changePct !== null
-        ? `So với tuần trước: ${report.changePct >= 0 ? '+' : ''}${report.changePct.toFixed(0)}%`
-        : 'Tuần trước: chưa có chi phí',
-      `Tiền mặt: ${formatVnd(report.byPaymentMethod.cash)} · Chuyển khoản: ${formatVnd(report.byPaymentMethod.transfer)}`,
-      report.manDays > 0 ? `Tổng công: ${report.manDays}` : '',
+        ? `${t('So với tuần trước')}: ${report.changePct >= 0 ? '+' : ''}${report.changePct.toFixed(0)}%`
+        : t('Tuần trước: chưa có chi phí'),
+      `${t('Tiền mặt')}: ${formatVnd(report.byPaymentMethod.cash)} · ${t('Chuyển khoản')}: ${formatVnd(report.byPaymentMethod.transfer)}`,
+      report.manDays > 0 ? `${t('Tổng công')}: ${report.manDays}` : '',
       '',
-      'THEO HẠNG MỤC',
+      t('THEO HẠNG MỤC'),
       ...report.categories.map(
-        (c) => `· ${CATEGORY_LABELS[c.category]}: ${formatVnd(c.total)} (${c.count} khoản)`
+        (c) => `· ${categoryLabel(c.category)}: ${formatVnd(c.total)} (${c.count} ${t('khoản')})`
       )
     ];
     if (report.overBudget.length) {
-      lines.push('', 'VƯỢT DỰ TOÁN');
+      lines.push('', t('VƯỢT DỰ TOÁN'));
       lines.push(
         ...report.overBudget.map(
           (c) =>
-            `· ${CATEGORY_LABELS[c.category]}: đã chi ${formatVnd(c.spentToDate)} / dự toán ${formatVnd(c.budget)} (vượt ${formatVnd(-c.remaining)})`
+            `· ${categoryLabel(c.category)}: ${t('đã chi')} ${formatVnd(c.spentToDate)} / ${t('dự toán')} ${formatVnd(c.budget)} (${t('vượt')} ${formatVnd(-c.remaining)})`
         )
       );
     }
     if (report.needsCheck.length) {
-      lines.push('', `CẦN KIỂM TRA: ${report.needsCheck.length} khoản`);
+      lines.push('', `${t('CẦN KIỂM TRA')}: ${report.needsCheck.length} ${t('khoản')}`);
     }
     return lines.filter((l) => l !== '' || true).join('\n');
   };
@@ -89,7 +90,7 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
         <button
           onClick={() => setWeek(shiftWeek(week, -1))}
           className="h-9 w-9 rounded-[8px] border-2 border-border-strong flex items-center justify-center text-ink-soft hover:text-ink transition"
-          aria-label="Tuần trước"
+          aria-label={t('Tuần trước')}
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
@@ -97,7 +98,7 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
         <div className="text-center min-w-0">
           <p className="text-sm font-bold text-ink truncate">{report.week.label}</p>
           <p className="text-xs text-ink-faint font-mono">
-            {isCurrentWeek ? 'Tuần này' : `Thứ Bảy ${report.week.saturday}`}
+            {isCurrentWeek ? t('Tuần này') : `${t('Thứ Bảy')} ${report.week.saturday}`}
           </p>
         </div>
 
@@ -105,7 +106,7 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
           onClick={() => setWeek(shiftWeek(week, 1))}
           disabled={isCurrentWeek}
           className="h-9 w-9 rounded-[8px] border-2 border-border-strong flex items-center justify-center text-ink-soft hover:text-ink transition disabled:opacity-30 disabled:cursor-not-allowed"
-          aria-label="Tuần sau"
+          aria-label={t('Tuần sau')}
         >
           <ChevronRight className="w-4 h-4" />
         </button>
@@ -113,13 +114,11 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
 
       {/* Headline ----------------------------------------------------------- */}
       <Card padding="p-4">
-        <span className="text-xs uppercase tracking-wider font-display text-ink-faint">
-          Tổng chi trong tuần
-        </span>
+        <span className="text-xs uppercase tracking-wider font-display text-ink-faint">{t('Tổng chi trong tuần')}</span>
         <p className="font-mono text-2xl text-ink tabular-nums mt-1">{formatVnd(report.total)}</p>
 
         <div className="flex items-center gap-2 mt-2 flex-wrap">
-          <span className="text-xs text-ink-faint font-mono">{report.count} khoản</span>
+          <span className="text-xs text-ink-faint font-mono">{report.count} {t('khoản')}</span>
           {report.changePct !== null && (
             <Badge tone={report.changePct > 0 ? 'warning' : 'success'}>
               {report.changePct > 0 ? (
@@ -138,13 +137,13 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
 
         <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-border">
           <div>
-            <p className="text-xs text-ink-faint">Tiền mặt</p>
+            <p className="text-xs text-ink-faint">{t('Tiền mặt')}</p>
             <p className="font-mono text-sm text-ink tabular-nums">
               {formatVnd(report.byPaymentMethod.cash)}
             </p>
           </div>
           <div>
-            <p className="text-xs text-ink-faint">Chuyển khoản</p>
+            <p className="text-xs text-ink-faint">{t('Chuyển khoản')}</p>
             <p className="font-mono text-sm text-ink tabular-nums">
               {formatVnd(report.byPaymentMethod.transfer)}
             </p>
@@ -164,16 +163,14 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
           <ul className="grid gap-1.5 mt-2">
             {report.overBudget.map((c) => (
               <li key={c.category} className="text-xs">
-                <span className="text-ink-soft">{CATEGORY_LABELS[c.category]}</span>
+                <span className="text-ink-soft">{categoryLabel(c.category)}</span>
                 <span className="float-right font-mono text-danger tabular-nums">
                   vượt {formatVnd(-c.remaining)}
                 </span>
               </li>
             ))}
           </ul>
-          <p className="text-xs text-ink-faint mt-2">
-            Tính trên tổng chi toàn công trình, không riêng tuần này.
-          </p>
+          <p className="text-xs text-ink-faint mt-2">{t('Tính trên tổng chi toàn công trình, không riêng tuần này.')}</p>
         </Card>
       )}
 
@@ -181,7 +178,7 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
       {report.needsCheck.length > 0 && (
         <Card padding="p-3">
           <span className="text-sm font-bold text-ink">
-            {report.needsCheck.length} khoản cần kiểm tra
+            {report.needsCheck.length} {t('khoản')} cần kiểm tra
           </span>
           <ul className="grid gap-1.5 mt-2">
             {report.needsCheck.slice(0, 5).map((e) => (
@@ -195,7 +192,7 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
           </ul>
           {report.needsCheck.length > 5 && (
             <p className="text-xs text-ink-faint mt-1.5">
-              …và {report.needsCheck.length - 5} khoản nữa trong tab Chi Phí.
+              …và {report.needsCheck.length - 5} {t('khoản')} nữa trong tab Chi Phí.
             </p>
           )}
         </Card>
@@ -204,15 +201,13 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
       {/* By category ---------------------------------------------------------- */}
       {report.categories.length > 0 ? (
         <Card padding="p-3">
-          <span className="text-xs uppercase tracking-wider font-display text-ink-faint">
-            Theo hạng mục
-          </span>
+          <span className="text-xs uppercase tracking-wider font-display text-ink-faint">{t('Theo hạng mục')}</span>
           <ul className="grid gap-2.5 mt-2">
             {report.categories.map((c) => (
               <li key={c.category}>
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-sm text-ink min-w-0 truncate">
-                    {CATEGORY_LABELS[c.category]}
+                    {categoryLabel(c.category)}
                   </span>
                   <span className="font-mono text-sm text-ink tabular-nums shrink-0">
                     {formatVnd(c.total)}
@@ -225,7 +220,7 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
                   />
                 </div>
                 <p className="text-xs text-ink-faint font-mono mt-1">
-                  {c.sharePct.toFixed(0)}% · {c.count} khoản
+                  {c.sharePct.toFixed(0)}% · {c.count} {t('khoản')}
                   {c.manDays > 0 ? ` · ${c.manDays} công` : ''}
                 </p>
               </li>
@@ -234,18 +229,14 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
         </Card>
       ) : (
         <Card padding="p-6">
-          <p className="text-sm text-ink-soft text-center">
-            Không có chi phí nào trong tuần này.
-          </p>
+          <p className="text-sm text-ink-soft text-center">{t('Không có chi phí nào trong tuần này.')}</p>
         </Card>
       )}
 
       {/* Biggest costs -------------------------------------------------------- */}
       {report.topExpenses.length > 0 && (
         <Card padding="p-3">
-          <span className="text-xs uppercase tracking-wider font-display text-ink-faint">
-            Khoản lớn nhất
-          </span>
+          <span className="text-xs uppercase tracking-wider font-display text-ink-faint">{t('Khoản lớn nhất')}</span>
           <ul className="grid gap-1.5 mt-2">
             {report.topExpenses.map((e) => (
               <li key={e.id} className="text-sm flex justify-between gap-2">
@@ -268,7 +259,7 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
         onClick={handleCopy}
         icon={copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
       >
-        {copied ? 'Đã chép báo cáo' : 'Chép báo cáo dạng văn bản'}
+        {copied ? t('Đã chép báo cáo') : t('Chép báo cáo dạng văn bản')}
       </Button>
     </div>
   );

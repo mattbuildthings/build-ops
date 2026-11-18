@@ -4,7 +4,7 @@ import {
   CalendarDays, FilePlus, Wallet, History, Printer, SlidersHorizontal
 } from 'lucide-react';
 import { Project, UserProfile } from '../lib/types';
-import { CATEGORY_LABELS } from '../lib/expenseLabels';
+import { categoryLabel } from '../lib/expenseLabels';
 import {
   fetchCapitalTransactions,
   fetchCategoryBudgets,
@@ -36,6 +36,7 @@ import { AuditLogPanel } from '../components/AuditLogPanel';
 import { BudgetEditorModal } from '../components/BudgetEditorModal';
 import { WeeklyReportPanel } from '../components/WeeklyReportPanel';
 import { QuotationFormModal } from '../components/QuotationFormModal';
+import { t } from '../lib/i18n';
 
 /**
  * Báo Cáo — budget vs actual, vendor balances, and export.
@@ -116,7 +117,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
   const grand = useMemo(
     () =>
       totals.reduce(
-        (acc, t) => ({ budget: acc.budget + t.budget, spent: acc.spent + t.total }),
+        (acc, row) => ({ budget: acc.budget + row.budget, spent: acc.spent + row.total }),
         { budget: 0, spent: 0 }
       ),
     [totals]
@@ -183,15 +184,9 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
     return (
       <div className="px-4 py-10 text-center">
         <PieChart className="w-10 h-10 mx-auto text-ink-faint" />
-        <h2 className="font-display text-xl uppercase tracking-wide text-ink mt-3">
-          Chưa chọn công trình
-        </h2>
-        <p className="text-sm text-ink-soft mt-1 mb-4">
-          Báo cáo được lập theo từng công trình.
-        </p>
-        <Button variant="primary" size="sm" onClick={onGoToProjects}>
-          Chọn công trình
-        </Button>
+        <h2 className="font-display text-xl uppercase tracking-wide text-ink mt-3">{t('Chưa chọn công trình')}</h2>
+        <p className="text-sm text-ink-soft mt-1 mb-4">{t('Báo cáo được lập theo từng công trình.')}</p>
+        <Button variant="primary" size="sm" onClick={onGoToProjects}>{t('Chọn công trình')}</Button>
       </div>
     );
   }
@@ -202,9 +197,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
     <div className="w-full max-w-lg lg:max-w-6xl mx-auto px-4 pb-24 lg:pb-10">
       {/* Project total ------------------------------------------------------ */}
       <Card padding="p-4" className="mt-3">
-        <span className="text-xs uppercase tracking-wider font-display text-ink-faint">
-          Toàn công trình
-        </span>
+        <span className="text-xs uppercase tracking-wider font-display text-ink-faint">{t('Toàn công trình')}</span>
         <p className="font-mono text-2xl text-ink tabular-nums mt-1">{formatVnd(grand.spent)}</p>
         {grand.budget > 0 ? (
           <>
@@ -227,20 +220,18 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
             </p>
           </>
         ) : (
-          <p className="text-xs text-ink-faint mt-2">
-            Chưa đặt dự toán — mọi hạng mục sẽ không báo vượt.
-          </p>
+          <p className="text-xs text-ink-faint mt-2">{t('Chưa đặt dự toán — mọi hạng mục sẽ không báo vượt.')}</p>
         )}
       </Card>
 
       {/* Tabs --------------------------------------------------------------- */}
       <div className="flex gap-1 mt-4 p-1 rounded-[8px] bg-card-alt">
         {([
-          { id: 'weekly' as const, label: 'Tuần', icon: CalendarDays },
-          { id: 'bva' as const, label: 'Dự toán', icon: PieChart },
-          { id: 'vendors' as const, label: 'Nhà cung cấp', icon: Users },
-          { id: 'cashflow' as const, label: 'Dòng tiền', icon: Wallet },
-          { id: 'history' as const, label: 'Lịch sử', icon: History }
+          { id: 'weekly' as const, label: t('Tuần'), icon: CalendarDays },
+          { id: 'bva' as const, label: t('Dự toán'), icon: PieChart },
+          { id: 'vendors' as const, label: t('Nhà cung cấp'), icon: Users },
+          { id: 'cashflow' as const, label: t('Dòng tiền'), icon: Wallet },
+          { id: 'history' as const, label: t('Lịch sử'), icon: History }
         ]).map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -262,63 +253,61 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
           className="w-full mt-3"
           onClick={() => setEditingBudgets(true)}
           icon={<SlidersHorizontal className="w-4 h-4" />}
-        >
-          Đặt dự toán theo hạng mục
-        </Button>
+        >{t('Đặt dự toán theo hạng mục')}</Button>
       )}
 
       {loading ? (
-        <p className="text-sm text-ink-faint py-8 text-center">Đang tải…</p>
+        <p className="text-sm text-ink-faint py-8 text-center">{t('Đang tải…')}</p>
       ) : tab === 'weekly' ? (
         <WeeklyReportPanel expenses={expenses} budgets={budgets} projectName={projectName} />
       ) : tab === 'bva' ? (
         <ul className="grid gap-2 mt-3">
           {totals.length === 0 && (
-            <p className="text-sm text-ink-soft py-8 text-center">Chưa có chi phí nào.</p>
+            <p className="text-sm text-ink-soft py-8 text-center">{t('Chưa có chi phí nào.')}</p>
           )}
-          {totals.map((t) => (
-            <li key={t.category}>
+          {totals.map((row) => (
+            <li key={row.category}>
               <Card padding="p-3">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-sm font-semibold text-ink min-w-0 truncate">
-                    {CATEGORY_LABELS[t.category]}
+                    {categoryLabel(row.category)}
                   </span>
                   <span className="font-mono text-sm text-ink tabular-nums shrink-0">
-                    {formatVnd(t.total)}
+                    {formatVnd(row.total)}
                   </span>
                 </div>
 
-                {t.budget > 0 ? (
+                {row.budget > 0 ? (
                   <>
                     <div className="h-1.5 rounded-full bg-card-alt overflow-hidden mt-2">
                       <div
                         className={`h-full rounded-full ${
-                          t.usedPct! > 100
+                          row.usedPct! > 100
                             ? 'bg-danger'
-                            : t.usedPct! > 85
+                            : row.usedPct! > 85
                               ? 'bg-warning'
                               : 'bg-positive'
                         }`}
-                        style={{ width: `${Math.min(100, t.usedPct!)}%` }}
+                        style={{ width: `${Math.min(100, row.usedPct!)}%` }}
                       />
                     </div>
                     <div className="flex items-center justify-between mt-1.5">
                       <span className="text-xs text-ink-faint font-mono tabular-nums">
-                        {t.count} khoản · {t.usedPct!.toFixed(0)}% của {formatVnd(t.budget)}
+                        {row.count} {t('khoản')} · {row.usedPct!.toFixed(0)}% của {formatVnd(row.budget)}
                       </span>
                       <span
                         className={`text-xs font-mono tabular-nums ${
-                          t.remaining < 0 ? 'text-danger' : 'text-ink-soft'
+                          row.remaining < 0 ? 'text-danger' : 'text-ink-soft'
                         }`}
                       >
-                        {t.remaining < 0 ? 'vượt ' : 'còn '}
-                        {formatVnd(Math.abs(t.remaining))}
+                        {row.remaining < 0 ? t('vượt ') : t('còn ')}
+                        {formatVnd(Math.abs(row.remaining))}
                       </span>
                     </div>
                   </>
                 ) : (
                   <p className="text-xs text-ink-faint mt-1.5 font-mono">
-                    {t.count} khoản · chưa đặt dự toán
+                    {row.count} {t('khoản · chưa đặt dự toán')}
                   </p>
                 )}
               </Card>
@@ -335,21 +324,16 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
               className="w-full"
               onClick={() => setAddingQuote(true)}
               icon={<FilePlus className="w-4 h-4" />}
-            >
-              Nhập hợp đồng / báo giá
-            </Button>
+            >{t('Nhập hợp đồng / báo giá')}</Button>
           )}
           {!hasContracts && vendorRows.length > 0 && (
-            <p className="text-xs text-ink-faint mt-2">
-              Chưa có hợp đồng nào, nên cột đối chiếu còn trống. Nhập hợp đồng để
-              so sánh giá trị đã ký với số tiền đã trả.
-            </p>
+            <p className="text-xs text-ink-faint mt-2">{t('Chưa có hợp đồng nào, nên cột đối chiếu còn trống. Nhập hợp đồng để so sánh giá trị đã ký với số tiền đã trả.')}</p>
           )}
         </div>
 
         <ul className="grid gap-2 mt-3">
           {vendorRows.length === 0 && (
-            <p className="text-sm text-ink-soft py-8 text-center">Chưa có nhà cung cấp nào.</p>
+            <p className="text-sm text-ink-soft py-8 text-center">{t('Chưa có nhà cung cấp nào.')}</p>
           )}
           {vendorRows.map((v) => (
             <li key={v.name}>
@@ -362,7 +346,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
                   disabled={!canWrite || !v.editable}
                   onClick={() => v.editable && setEditingQuote(v.editable)}
                   className="w-full text-left p-3 disabled:cursor-default"
-                  aria-label={canWrite && v.editable ? `Sửa hợp đồng ${v.name}` : undefined}
+                  aria-label={canWrite && v.editable ? `${t('Sửa hợp đồng')} ${v.name}` : undefined}
                 >
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-sm font-semibold text-ink min-w-0 truncate">{v.name}</span>
@@ -372,7 +356,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
                 </div>
                 <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                   <span className="text-xs text-ink-faint font-mono tabular-nums">
-                    {v.count} khoản
+                    {v.count} {t('khoản')}
                   </span>
                   {v.contracted > 0 && (
                     <>
@@ -380,7 +364,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
                         HĐ {formatVnd(v.contracted)}
                       </span>
                       <Badge tone={v.remaining < 0 ? 'danger' : 'neutral'}>
-                        {v.remaining < 0 ? 'Vượt HĐ' : `Còn ${formatVnd(v.remaining)}`}
+                        {v.remaining < 0 ? t('Vượt HĐ') : `${t('Còn')} ${formatVnd(v.remaining)}`}
                       </Badge>
                     </>
                   )}
@@ -418,9 +402,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
 
       {/* Export ------------------------------------------------------------- */}
       <div className="mt-6">
-        <span className="text-xs uppercase tracking-wider font-display text-ink-faint">
-          Xuất dữ liệu
-        </span>
+        <span className="text-xs uppercase tracking-wider font-display text-ink-faint">{t('Xuất dữ liệu')}</span>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-2">
           <Button
             variant="secondary"
@@ -428,7 +410,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
             onClick={handleCopy}
             icon={copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
           >
-            {copied ? 'Đã chép' : 'Sheets'}
+            {copied ? t('Đã chép') : 'Sheets'}
           </Button>
           <Button variant="secondary" size="sm" onClick={handleCsv} icon={<Download className="w-4 h-4" />}>
             CSV
@@ -456,9 +438,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
             In / PDF
           </Button>
         </div>
-        <p className="text-xs text-ink-faint mt-2">
-          Excel gồm 3 trang: Chi Phí, BVA, Nhà Cung Cấp.
-        </p>
+        <p className="text-xs text-ink-faint mt-2">{t('Excel gồm 3 trang: Chi Phí, BVA, Nhà Cung Cấp.')}</p>
       </div>
 
       {/* Digest ------------------------------------------------------------- */}
@@ -467,9 +447,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
         className="card p-4 w-full flex items-center justify-between gap-2 mt-4 hover:border-border-strong transition"
       >
         <span className="flex items-center gap-2 text-sm font-bold text-ink">
-          <Sparkles className="w-4 h-4 text-accent" />
-          Tổng hợp hằng ngày
-        </span>
+          <Sparkles className="w-4 h-4 text-accent" />{t('Tổng hợp hằng ngày')}</span>
         <span className="text-xs text-ink-faint">Xem →</span>
       </button>
 
@@ -508,9 +486,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
       )}
 
       {profile?.role === 'guest' && (
-        <p className="text-xs text-ink-faint mt-4 text-center">
-          Bạn đang ở chế độ chỉ xem.
-        </p>
+        <p className="text-xs text-ink-faint mt-4 text-center">{t('Bạn đang ở chế độ chỉ xem.')}</p>
       )}
     </div>
   );

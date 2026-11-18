@@ -42,6 +42,7 @@ import { Toast } from '../components/Toast';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { CollapsibleSection } from '../components/CollapsibleSection';
+import { t } from '../lib/i18n';
 
 interface CaptureRouteProps {
   isOnline: boolean;
@@ -51,12 +52,12 @@ interface CaptureRouteProps {
   onGoToProjects: () => void;
 }
 
-const CATEGORIES = ['Ép cọc', 'Bê tông', 'Thợ nề', 'Xây tô', 'Điện nước', 'Vật tư', 'An toàn', 'Khác'];
+const CATEGORIES = [t('Ép cọc'), t('Bê tông'), t('Thợ nề'), t('Xây tô'), t('Điện nước'), t('Vật tư'), t('An toàn'), t('Khác')];
 
 const MAX_PHOTOS = 10;
 
 const emptyExtraction = (): ExtractedData => ({
-  category: 'Khác',
+  category: t('Khác'),
   materials: [],
   labor: [],
   summary_bullet: '',
@@ -103,16 +104,14 @@ const ArrayRowsEditor: React.FC<{
           <button
             onClick={() => onRemove(idx)}
             className="icon-btn icon-btn-sm hover:text-danger shrink-0"
-            aria-label="Xóa dòng"
+            aria-label={t('Xóa dòng')}
           >
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
       ))
     )}
-    <Button variant="secondary" size="sm" onClick={onAdd} icon={<Plus className="w-4 h-4" />}>
-      Thêm
-    </Button>
+    <Button variant="secondary" size="sm" onClick={onAdd} icon={<Plus className="w-4 h-4" />}>{t('Thêm')}</Button>
   </div>
 );
 
@@ -197,7 +196,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
     const target = photos[index];
     if (!target) return;
     removePhoto(index);
-    setInvoiceCapture({ file: target.blob, title: 'Chuyển thành hóa đơn' });
+    setInvoiceCapture({ file: target.blob, title: t('Chuyển thành hóa đơn') });
   };
 
   // Log context
@@ -292,7 +291,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       timerRef.current = window.setInterval(() => setRecordingTime((prev) => prev + 1), 1000);
     } catch (err: any) {
       console.error('Microphone access error:', err);
-      showToast('Vui lòng cấp quyền truy cập Micro trên Safari/Chrome.', 'error');
+      showToast(t('Vui lòng cấp quyền truy cập Micro trên Safari/Chrome.'), 'error');
     }
   };
 
@@ -342,7 +341,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
 
     const room = MAX_PHOTOS - photos.length;
     if (room <= 0) {
-      showToast(`Tối đa ${MAX_PHOTOS} ảnh cho mỗi nhật ký.`, 'info');
+      showToast(`${t('Tối đa')} ${MAX_PHOTOS} ${t('ảnh cho mỗi nhật ký.')}`, 'info');
       return;
     }
 
@@ -362,7 +361,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
     setPhotos((prev) => [...prev, ...prepared]);
 
     if (files.length > room) {
-      showToast(`Chỉ thêm được ${room} ảnh nữa (tối đa ${MAX_PHOTOS}).`, 'info');
+      showToast(`${t('Chỉ thêm được')} ${room} ${t('ảnh nữa (tối đa')} ${MAX_PHOTOS}).`, 'info');
     }
   };
 
@@ -410,12 +409,12 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   // --- Step: analyse then review ------------------------------------------
   const handleAnalyze = async () => {
     if (!audioBlob && photos.length === 0) {
-      showToast('Vui lòng thu âm hoặc chọn ít nhất 1 ảnh trước khi tiếp tục.', 'info');
+      showToast(t('Vui lòng thu âm hoặc chọn ít nhất 1 ảnh trước khi tiếp tục.'), 'info');
       return;
     }
 
     if (!activeProject) {
-      showToast('Vui lòng chọn công trình ở thanh trên cùng trước khi lưu nhật ký.', 'info');
+      showToast(t('Vui lòng chọn công trình ở thanh trên cùng trước khi lưu nhật ký.'), 'info');
       return;
     }
 
@@ -447,7 +446,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       setPhase('review');
     } catch (err: any) {
       console.error('Analysis failed:', err);
-      showToast('Lỗi khi xử lý ghi âm: ' + (err.message || 'Thử lại'), 'error');
+      showToast(t('Lỗi khi xử lý ghi âm: ') + (err.message || t('Thử lại')), 'error');
     } finally {
       setIsAnalyzing(false);
     }
@@ -461,9 +460,9 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       const result = await extractFromText(transcript);
       if (result.error) throw new Error(result.error);
       setExtraction({ ...emptyExtraction(), ...(result.extracted_data || {}) });
-      showToast('Đã trích xuất lại theo văn bản đã sửa.', 'success');
+      showToast(t('Đã trích xuất lại theo văn bản đã sửa.'), 'success');
     } catch (err: any) {
-      showToast('Lỗi trích xuất lại: ' + (err.message || 'Thử lại'), 'error');
+      showToast(t('Lỗi trích xuất lại: ') + (err.message || t('Thử lại')), 'error');
     } finally {
       setIsReExtracting(false);
     }
@@ -488,14 +487,14 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
 
       showToast(
         originalsKept
-          ? 'Đã lưu vào máy — sẽ tự đồng bộ và chờ kiểm tra khi có mạng.'
-          : 'Đã lưu vào máy — sẽ tự đồng bộ khi có mạng. Ảnh gốc chưa được lưu vào thư viện.',
+          ? t('Đã lưu vào máy — sẽ tự đồng bộ và chờ kiểm tra khi có mạng.')
+          : t('Đã lưu vào máy — sẽ tự đồng bộ khi có mạng. Ảnh gốc chưa được lưu vào thư viện.'),
         'success'
       );
       resetAll();
       onEntrySaved();
     } catch (err: any) {
-      showToast(err.message || 'Không lưu được vào bộ nhớ máy.', 'error');
+      showToast(err.message || t('Không lưu được vào bộ nhớ máy.'), 'error');
     } finally {
       setIsSaving(false);
     }
@@ -503,12 +502,12 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
 
   const handleSave = async (fileAndLock: boolean) => {
     if (!activeProject) {
-      showToast('Vui lòng chọn công trình trước khi lưu.', 'info');
+      showToast(t('Vui lòng chọn công trình trước khi lưu.'), 'info');
       return;
     }
 
     if (fileAndLock && !signOffName.trim()) {
-      showToast('Vui lòng nhập tên người ký xác nhận trước khi lưu kho.', 'info');
+      showToast(t('Vui lòng nhập tên người ký xác nhận trước khi lưu kho.'), 'info');
       return;
     }
 
@@ -556,11 +555,11 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       // entry itself is the record and is saved either way, but finding out
       // later that an image is missing is worse than being told now.
       const missing: string[] = [];
-      if (audioBlob && !voiceUrl) missing.push('file ghi âm');
+      if (audioBlob && !voiceUrl) missing.push(t('file ghi âm'));
       if (unstoredPhotos > 0) missing.push(`${unstoredPhotos} ảnh`);
 
       if (missing.length > 0) {
-        showToast(`${saved} Nhưng chưa tải lên được ${missing.join(' và ')} — kiểm tra kết nối.`, 'info');
+        showToast(`${saved} Nhưng chưa tải lên được ${missing.join(t(' và '))} — kiểm tra kết nối.`, 'info');
       } else if (!originalsKept) {
         // They dismissed the share sheet. The entry is saved and photos[] is
         // about to be cleared, so the originals are gone -- say so plainly
@@ -574,7 +573,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       onEntrySaved();
     } catch (err: any) {
       console.error('Save error:', err);
-      showToast('Lỗi khi lưu: ' + (err.message || 'Thử lại'), 'error');
+      showToast(t('Lỗi khi lưu: ') + (err.message || t('Thử lại')), 'error');
     } finally {
       setIsSaving(false);
     }
@@ -630,10 +629,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       <div className="w-full max-w-md mx-auto px-4 py-8 pb-28">
         <div className="card p-6 text-center space-y-3">
           <AlertTriangle className="w-10 h-10 text-warning mx-auto" />
-          <h2 className="text-base font-bold text-ink">Tài khoản chỉ xem</h2>
-          <p className="text-sm text-ink-soft">
-            Vai trò của bạn chỉ được xem nhật ký, không ghi nhận mới. Liên hệ quản trị viên nếu bạn cần quyền ghi.
-          </p>
+          <h2 className="text-base font-bold text-ink">{t('Tài khoản chỉ xem')}</h2>
+          <p className="text-sm text-ink-soft">{t('Vai trò của bạn chỉ được xem nhật ký, không ghi nhận mới. Liên hệ quản trị viên nếu bạn cần quyền ghi.')}</p>
         </div>
       </div>
     );
@@ -652,8 +649,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       {phase === 'capture' && (
         <>
           <div className="text-center space-y-1">
-            <h2 className="text-xl font-bold text-ink tracking-tight">Ghi Nhận</h2>
-            <p className="text-sm text-ink-soft">Bạn muốn ghi nhận gì?</p>
+            <h2 className="text-xl font-bold text-ink tracking-tight">{t('Ghi Nhận')}</h2>
+            <p className="text-sm text-ink-soft">{t('Bạn muốn ghi nhận gì?')}</p>
           </div>
 
           {/* The one decision that matters, made before the camera opens.
@@ -663,8 +660,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
           <div className="grid grid-cols-2 gap-2">
             <div className="card p-3 border-2 border-accent flex flex-col items-center gap-1 text-center">
               <Mic className="w-5 h-5 text-accent" />
-              <span className="text-sm font-bold text-ink">Nhật ký</span>
-              <span className="text-xs text-ink-faint leading-tight">Thu âm &amp; ảnh hiện trường</span>
+              <span className="text-sm font-bold text-ink">{t('Nhật ký')}</span>
+              <span className="text-xs text-ink-faint leading-tight">{t('Thu âm & ảnh hiện trường')}</span>
             </div>
             <button
               onClick={() => activeProject && setInvoiceCapture({})}
@@ -672,8 +669,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
               className="card p-3 flex flex-col items-center gap-1 text-center hover:border-cta transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Receipt className="w-5 h-5 text-cta" />
-              <span className="text-sm font-bold text-ink">Hóa đơn</span>
-              <span className="text-xs text-ink-faint leading-tight">Chụp để vào sổ chi phí</span>
+              <span className="text-sm font-bold text-ink">{t('Hóa đơn')}</span>
+              <span className="text-xs text-ink-faint leading-tight">{t('Chụp để vào sổ chi phí')}</span>
             </button>
           </div>
 
@@ -683,15 +680,13 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
               <div className="flex items-start gap-2.5">
                 <AlertTriangle className="w-5 h-5 text-warning shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <p className="text-sm font-bold text-ink">Chưa chọn công trình</p>
-                  <p className="text-sm text-ink-soft">
-                    Mỗi nhật ký phải thuộc về một công trình. Chọn ở thanh trên cùng, hoặc tạo công trình mới.
-                  </p>
+                  <p className="text-sm font-bold text-ink">{t('Chưa chọn công trình')}</p>
+                  <p className="text-sm text-ink-soft">{t('Mỗi nhật ký phải thuộc về một công trình. Chọn ở thanh trên cùng, hoặc tạo công trình mới.')}</p>
                 </div>
               </div>
               <button onClick={onGoToProjects} className="btn-block">
                 <Plus className="w-5 h-5" />
-                <span>Tạo công trình</span>
+                <span>{t('Tạo công trình')}</span>
               </button>
             </div>
           ) : (
@@ -705,9 +700,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
               </div>
 
               <div className="flex items-center justify-between gap-3">
-                <label htmlFor="work-date" className="text-sm font-bold text-ink-soft shrink-0">
-                  Ngày thi công
-                </label>
+                <label htmlFor="work-date" className="text-sm font-bold text-ink-soft shrink-0">{t('Ngày thi công')}</label>
                 <input
                   id="work-date"
                   type="date"
@@ -717,9 +710,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                   className="field px-3 py-2 text-sm font-bold"
                 />
               </div>
-              <p className="text-xs text-ink-soft">
-                Ghi lúc 5 giờ chiều về việc sáng nay? Chọn đúng ngày việc đã xảy ra.
-              </p>
+              <p className="text-xs text-ink-soft">{t('Ghi lúc 5 giờ chiều về việc sáng nay? Chọn đúng ngày việc đã xảy ra.')}</p>
 
               {/* Weather stamp */}
               <div className="flex items-center justify-between gap-2 pt-3 border-t border-border">
@@ -730,13 +721,13 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-ink truncate">
                       {weatherLoading
-                        ? 'Đang lấy thời tiết...'
-                        : weatherLine || 'Không có toạ độ công trình'}
+                        ? t('Đang lấy thời tiết...')
+                        : weatherLine || t('Không có toạ độ công trình')}
                     </p>
                     <p className="text-xs text-ink-soft">
                       {weatherLine
-                        ? 'Tự động ghi kèm nhật ký'
-                        : 'Thêm toạ độ ở tab Công Trình để tự ghi thời tiết'}
+                        ? t('Tự động ghi kèm nhật ký')
+                        : t('Thêm toạ độ ở tab Công Trình để tự ghi thời tiết')}
                     </p>
                   </div>
                 </div>
@@ -744,8 +735,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                   <button
                     onClick={loadWeather}
                     className="icon-btn icon-btn-sm border border-border"
-                    aria-label="Lấy lại thời tiết"
-                    title="Lấy lại thời tiết"
+                    aria-label={t('Lấy lại thời tiết')}
+                    title={t('Lấy lại thời tiết')}
                   >
                     <RefreshCw className={`w-4 h-4 ${weatherLoading ? 'animate-spin' : ''}`} />
                   </button>
@@ -755,7 +746,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
               {isAdverseWeather(weather) && (
                 <div className="flex items-start gap-2 p-2.5 rounded-[12px] bg-warning/12 border border-warning/40 text-sm text-warning">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>Thời tiết xấu — nhớ ghi rõ hạng mục bị gián đoạn và thời gian dừng việc.</span>
+                  <span>{t('Thời tiết xấu — nhớ ghi rõ hạng mục bị gián đoạn và thời gian dừng việc.')}</span>
                 </div>
               )}
             </div>
@@ -768,9 +759,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                 <span className="flex items-center gap-2 text-sm font-bold text-ink">
                   <span className="w-6 h-6 rounded-full bg-card-alt text-accent flex items-center justify-center text-xs font-bold border border-border">
                     1
-                  </span>
-                  Thu Âm Giọng Nói
-                </span>
+                  </span>{t('Thu Âm Giọng Nói')}</span>
                 <Badge tone="primary" className="font-mono text-sm normal-case tracking-normal h-auto px-2.5 py-1">
                   {formatTime(recordingTime)}
                 </Badge>
@@ -780,8 +769,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                   better extraction out. */}
               {!audioUrl && !isRecording && (
                 <div className="p-3 rounded-[12px] bg-card-alt border border-border text-sm text-ink-soft space-y-1">
-                  <p className="font-bold text-ink">Nói theo thứ tự này:</p>
-                  <p>Hạng mục → số thợ và giờ công → việc đã xong → vật tư nhận → sự cố / chậm trễ.</p>
+                  <p className="font-bold text-ink">{t('Nói theo thứ tự này:')}</p>
+                  <p>{t('Hạng mục → số thợ và giờ công → việc đã xong → vật tư nhận → sự cố / chậm trễ.')}</p>
                 </div>
               )}
 
@@ -792,7 +781,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                     onClick={startRecording}
                     disabled={isAnalyzing || isSaving}
                     className="group relative w-28 h-28 rounded-full bg-danger hover:bg-danger-hover flex items-center justify-center hover:scale-105 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
-                    aria-label="Bắt đầu thu âm"
+                    aria-label={t('Bắt đầu thu âm')}
                   >
                     <Mic className="w-12 h-12 text-white" />
                   </button>
@@ -801,11 +790,11 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                     type="button"
                     onClick={stopRecording}
                     className="relative w-28 h-28 rounded-full bg-danger flex items-center justify-center active-pulse active:scale-95 transition-all cursor-pointer"
-                    aria-label="Dừng thu âm"
+                    aria-label={t('Dừng thu âm')}
                   >
                     <div className="w-full h-full rounded-full flex flex-col items-center justify-center gap-1">
                       <Square className="w-9 h-9 text-white fill-white" />
-                      <span className="text-xs font-black text-white tracking-wider">DỪNG THU</span>
+                      <span className="text-xs font-black text-white tracking-wider">{t('DỪNG THU')}</span>
                     </div>
                   </button>
                 )}
@@ -816,7 +805,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                   <button
                     onClick={togglePlayAudio}
                     className="w-11 h-11 rounded-[0.7rem] bg-accent text-accent-ink flex items-center justify-center shrink-0 font-bold hover:bg-accent-hover transition cursor-pointer"
-                    aria-label={isPlayingAudio ? 'Tạm dừng' : 'Nghe lại'}
+                    aria-label={isPlayingAudio ? t('Tạm dừng') : t('Nghe lại')}
                   >
                     {isPlayingAudio ? (
                       <Pause className="w-5 h-5 fill-current" />
@@ -825,10 +814,10 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                     )}
                   </button>
                   <div className="flex-1 text-left">
-                    <p className="text-sm font-bold text-ink">Bản ghi sẵn sàng</p>
+                    <p className="text-sm font-bold text-ink">{t('Bản ghi sẵn sàng')}</p>
                     <p className="text-xs text-ink-soft">Thời lượng: {formatTime(recordingTime)}</p>
                   </div>
-                  <button onClick={clearAudio} className="icon-btn hover:text-danger" title="Xóa ghi âm">
+                  <button onClick={clearAudio} className="icon-btn hover:text-danger" title={t('Xóa ghi âm')}>
                     <Trash2 className="w-5 h-5" />
                   </button>
                   <audio
@@ -847,9 +836,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                 <span className="flex items-center gap-2 text-sm font-bold text-ink">
                   <span className="w-6 h-6 rounded-full bg-card-alt text-accent flex items-center justify-center text-xs font-bold border border-border">
                     2
-                  </span>
-                  Ảnh Hiện Trường
-                </span>
+                  </span>{t('Ảnh Hiện Trường')}</span>
                 <Badge
                   tone={photos.length >= MAX_PHOTOS ? 'warning' : 'neutral'}
                   className="!h-auto !px-2.5 !py-1 !normal-case !tracking-normal"
@@ -862,16 +849,14 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                 <div className="grid grid-cols-3 gap-2">
                   {photos.map((p, idx) => (
                     <div key={p.url} className="relative rounded-[12px] overflow-hidden border border-border">
-                      <img src={p.url} alt={`Ảnh ${idx + 1}`} className="w-full h-24 object-cover" />
+                      <img src={p.url} alt={`${t('Ảnh')} ${idx + 1}`} className="w-full h-24 object-cover" />
                       {idx === 0 && (
-                        <span className="absolute bottom-1 left-1 pill px-1.5 py-0 bg-accent text-accent-ink text-xs">
-                          Ảnh bìa
-                        </span>
+                        <span className="absolute bottom-1 left-1 pill px-1.5 py-0 bg-accent text-accent-ink text-xs">{t('Ảnh bìa')}</span>
                       )}
                       <button
                         onClick={() => removePhoto(idx)}
                         className="absolute top-1 right-1 w-8 h-8 rounded-[8px] bg-card/90 border border-border text-danger flex items-center justify-center hover:bg-danger hover:text-white transition cursor-pointer"
-                        aria-label={`Xóa ảnh ${idx + 1}`}
+                        aria-label={`${t('Xóa ảnh')} ${idx + 1}`}
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -882,8 +867,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                       <button
                         onClick={() => convertPhotoToInvoice(idx)}
                         className="absolute top-1 left-1 w-8 h-8 rounded-[8px] bg-card/90 border border-border text-cta flex items-center justify-center hover:bg-cta hover:text-cta-ink transition cursor-pointer"
-                        aria-label={`Ảnh ${idx + 1} là hóa đơn`}
-                        title="Đây là hóa đơn"
+                        aria-label={`${t('Ảnh')} ${idx + 1} ${t('là hóa đơn')}`}
+                        title={t('Đây là hóa đơn')}
                       >
                         <Receipt className="w-4 h-4" />
                       </button>
@@ -912,8 +897,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                       className="h-24 rounded-card border border-dashed border-border-subtle hover:border-accent bg-card-alt hover:bg-paper-soft flex flex-col items-center justify-center gap-1 transition cursor-pointer disabled:opacity-50"
                     >
                       <Camera className="w-6 h-6 text-ink" />
-                      <span className="text-sm text-ink font-bold">Chụp ảnh</span>
-                      <span className="text-xs text-ink-faint">Mở camera</span>
+                      <span className="text-sm text-ink font-bold">{t('Chụp ảnh')}</span>
+                      <span className="text-xs text-ink-faint">{t('Mở camera')}</span>
                     </button>
                     <button
                       onClick={() => libraryInputRef.current?.click()}
@@ -921,8 +906,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                       className="h-24 rounded-card border border-dashed border-border-subtle hover:border-accent bg-card-alt hover:bg-paper-soft flex flex-col items-center justify-center gap-1 transition cursor-pointer disabled:opacity-50"
                     >
                       <ImageIcon className="w-6 h-6 text-ink" />
-                      <span className="text-sm text-ink font-bold">Thư viện</span>
-                      <span className="text-xs text-ink-faint">Chọn nhiều ảnh</span>
+                      <span className="text-sm text-ink font-bold">{t('Thư viện')}</span>
+                      <span className="text-xs text-ink-faint">{t('Chọn nhiều ảnh')}</span>
                     </button>
                   </div>
                   <p className="text-xs text-ink-faint text-center">
@@ -955,8 +940,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                     <span className="block text-ink-faint mt-0.5">
                       Nhật ký chỉ giữ ảnh đã nén ({PHOTO_MAX_EDGE}px) để tiết kiệm dung lượng.
                       {canShareFiles(cameraShots.map((p) => p.original))
-                        ? ' Khi lưu, chọn “Lưu ảnh” trong bảng chia sẻ của máy.'
-                        : ' Ảnh gốc sẽ được tải về máy khi lưu.'}
+                        ? t(' Khi lưu, chọn “Lưu ảnh” trong bảng chia sẻ của máy.')
+                        : t(' Ảnh gốc sẽ được tải về máy khi lưu.')}
                     </span>
                   </span>
                 </label>
@@ -989,9 +974,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
               <div className="flex items-center gap-2 text-sm font-bold text-ink mb-1">
                 <span className="w-6 h-6 rounded-full bg-accent text-accent-ink flex items-center justify-center text-xs font-bold">
                   3
-                </span>
-                Kiểm Tra &amp; Lưu
-              </div>
+                </span>{t('Kiểm Tra & Lưu')}</div>
 
               <button
                 type="button"
@@ -1002,25 +985,25 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                 {isAnalyzing || isSaving ? (
                   <>
                     <RefreshCw className="w-5 h-5 animate-spin" />
-                    <span>{isAnalyzing ? 'Đang nghe & trích xuất...' : 'Đang lưu...'}</span>
+                    <span>{isAnalyzing ? t('Đang nghe & trích xuất...') : t('Đang lưu...')}</span>
                   </>
                 ) : isOnline ? (
                   <>
                     <Sparkles className="w-5 h-5" />
-                    <span>Xử lý AI &amp; Kiểm tra</span>
+                    <span>{t('Xử lý AI & Kiểm tra')}</span>
                   </>
                 ) : (
                   <>
                     <Save className="w-5 h-5" />
-                    <span>Lưu vào máy (offline)</span>
+                    <span>{t('Lưu vào máy (offline)')}</span>
                   </>
                 )}
               </button>
 
               <p className="text-xs text-ink-soft text-center">
                 {isOnline
-                  ? 'Bạn sẽ được xem và sửa nội dung AI trích xuất trước khi nhật ký được lưu.'
-                  : 'Không có mạng — nhật ký lưu trên máy và sẽ được xử lý khi kết nối lại.'}
+                  ? t('Bạn sẽ được xem và sửa nội dung AI trích xuất trước khi nhật ký được lưu.')
+                  : t('Không có mạng — nhật ký lưu trên máy và sẽ được xử lý khi kết nối lại.')}
               </p>
             </div>
           </div>
@@ -1031,14 +1014,12 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       {phase === 'review' && (
         <>
           <div className="flex items-center gap-2">
-            <button onClick={() => setPhase('capture')} className="icon-btn border border-border" aria-label="Quay lại">
+            <button onClick={() => setPhase('capture')} className="icon-btn border border-border" aria-label={t('Quay lại')}>
               <ArrowLeft className="w-5 h-5" />
             </button>
             <div className="min-w-0">
-              <h2 className="text-xl font-bold text-ink tracking-tight">Kiểm Tra Trước Khi Lưu</h2>
-              <p className="text-sm text-ink-soft truncate">
-                Sửa những gì AI nghe sai — bản lưu kho không sửa lại được.
-              </p>
+              <h2 className="text-xl font-bold text-ink tracking-tight">{t('Kiểm Tra Trước Khi Lưu')}</h2>
+              <p className="text-sm text-ink-soft truncate">{t('Sửa những gì AI nghe sai — bản lưu kho không sửa lại được.')}</p>
             </div>
           </div>
 
@@ -1066,42 +1047,34 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
           {/* Transcript */}
           <div className="card p-4 space-y-2">
             <div className="flex items-center justify-between border-b border-border pb-2">
-              <h3 className="text-sm font-bold text-ink">Văn bản ghi âm</h3>
+              <h3 className="text-sm font-bold text-ink">{t('Văn bản ghi âm')}</h3>
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={handleReExtract}
                 disabled={isReExtracting || !transcript.trim()}
                 icon={<RefreshCw className={`w-4 h-4 ${isReExtracting ? 'animate-spin' : ''}`} />}
-              >
-                Trích xuất lại
-              </Button>
+              >{t('Trích xuất lại')}</Button>
             </div>
             <textarea
               value={transcript}
               onChange={(e) => setTranscript(e.target.value)}
               rows={6}
-              placeholder="Không có ghi âm — bạn có thể gõ nội dung nhật ký ở đây."
+              placeholder={t('Không có ghi âm — bạn có thể gõ nội dung nhật ký ở đây.')}
               className="field w-full px-3 py-2.5 text-sm leading-relaxed resize-y"
             />
-            <p className="text-xs text-ink-soft">
-              Sửa tên vật tư, số lượng hoặc tên thợ nếu AI nghe nhầm, rồi bấm "Trích xuất lại".
-            </p>
+            <p className="text-xs text-ink-soft">{t('Sửa tên vật tư, số lượng hoặc tên thợ nếu AI nghe nhầm, rồi bấm "Trích xuất lại".')}</p>
           </div>
 
           {/* Structured extraction — editable */}
           <div className="card p-4 space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-2">
               <h3 className="text-sm font-bold text-ink flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-accent" />
-                AI đề xuất — bạn xác nhận
-              </h3>
+                <Sparkles className="w-4 h-4 text-accent" />{t('AI đề xuất — bạn xác nhận')}</h3>
             </div>
 
             <div>
-              <label htmlFor="cat" className="block text-sm font-bold text-ink mb-1">
-                Hạng mục
-              </label>
+              <label htmlFor="cat" className="block text-sm font-bold text-ink mb-1">{t('Hạng mục')}</label>
               <select
                 id="cat"
                 value={extraction.category}
@@ -1127,13 +1100,11 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                     setExtraction((p) => ({ ...p, materials: [...p.materials, { item: '', quantity: '', unit: '' }] }))
                   }
                   icon={<Plus className="w-4 h-4" />}
-                >
-                  Thêm
-                </Button>
+                >{t('Thêm')}</Button>
               </div>
 
               {extraction.materials.length === 0 ? (
-                <p className="text-sm text-ink-soft">Không có vật tư nào được nhận diện.</p>
+                <p className="text-sm text-ink-soft">{t('Không có vật tư nào được nhận diện.')}</p>
               ) : (
                 extraction.materials.map((m, idx) => (
                   <div key={idx} className="flex items-start gap-2">
@@ -1141,7 +1112,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                       <input
                         value={m.item || ''}
                         onChange={(e) => updateMaterial(idx, 'item', e.target.value)}
-                        placeholder="Vật tư"
+                        placeholder={t('Vật tư')}
                         className="field col-span-3 px-2.5 py-2 text-sm"
                       />
                       <input
@@ -1153,7 +1124,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                       <input
                         value={m.unit || ''}
                         onChange={(e) => updateMaterial(idx, 'unit', e.target.value)}
-                        placeholder="ĐV"
+                        placeholder={t('ĐV')}
                         className="field col-span-1 px-2 py-2 text-sm"
                       />
                     </div>
@@ -1162,7 +1133,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                         setExtraction((p) => ({ ...p, materials: p.materials.filter((_, i) => i !== idx) }))
                       }
                       className="icon-btn icon-btn-sm hover:text-danger shrink-0"
-                      aria-label="Xóa dòng vật tư"
+                      aria-label={t('Xóa dòng vật tư')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -1180,13 +1151,11 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                   size="sm"
                   onClick={() => setExtraction((p) => ({ ...p, labor: [...p.labor, { role: '', count: 1, hours: '' }] }))}
                   icon={<Plus className="w-4 h-4" />}
-                >
-                  Thêm
-                </Button>
+                >{t('Thêm')}</Button>
               </div>
 
               {extraction.labor.length === 0 ? (
-                <p className="text-sm text-ink-soft">Không có nhân công nào được nhận diện.</p>
+                <p className="text-sm text-ink-soft">{t('Không có nhân công nào được nhận diện.')}</p>
               ) : (
                 extraction.labor.map((l, idx) => (
                   <div key={idx} className="flex items-start gap-2">
@@ -1194,7 +1163,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                       <input
                         value={l.role || ''}
                         onChange={(e) => updateLabor(idx, 'role', e.target.value)}
-                        placeholder="Vị trí thợ"
+                        placeholder={t('Vị trí thợ')}
                         className="field col-span-3 px-2.5 py-2 text-sm"
                       />
                       <input
@@ -1202,20 +1171,20 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                         min={0}
                         value={l.count ?? ''}
                         onChange={(e) => updateLabor(idx, 'count', e.target.value)}
-                        placeholder="Số"
+                        placeholder={t('Số')}
                         className="field col-span-1 px-2 py-2 text-sm"
                       />
                       <input
                         value={l.hours || ''}
                         onChange={(e) => updateLabor(idx, 'hours', e.target.value)}
-                        placeholder="Giờ công"
+                        placeholder={t('Giờ công')}
                         className="field col-span-2 px-2.5 py-2 text-sm"
                       />
                     </div>
                     <button
                       onClick={() => setExtraction((p) => ({ ...p, labor: p.labor.filter((_, i) => i !== idx) }))}
                       className="icon-btn icon-btn-sm hover:text-danger shrink-0"
-                      aria-label="Xóa dòng nhân công"
+                      aria-label={t('Xóa dòng nhân công')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -1227,7 +1196,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             {/* Content fields — collapsed by default; opens itself when the
                 AI already found something so it isn't missed on review. */}
             <CollapsibleSection
-              title="Chậm trễ / Sự cố"
+              title={t('Chậm trễ / Sự cố')}
               count={extraction.delays?.length || 0}
               tone="danger"
               defaultOpen={(extraction.delays?.length || 0) > 0}
@@ -1235,8 +1204,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
               <ArrayRowsEditor
                 items={extraction.delays || []}
                 fields={[
-                  { key: 'cause', placeholder: 'Nguyên nhân chậm trễ / sự cố', span: 4 },
-                  { key: 'duration', placeholder: 'Thời gian dừng', span: 2 }
+                  { key: 'cause', placeholder: t('Nguyên nhân chậm trễ / sự cố'), span: 4 },
+                  { key: 'duration', placeholder: t('Thời gian dừng'), span: 2 }
                 ]}
                 emptyLabel="Không có chậm trễ hoặc sự cố nào."
                 onAdd={() => addArrayRow('delays', { cause: '', duration: '' })}
@@ -1246,16 +1215,16 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             </CollapsibleSection>
 
             <CollapsibleSection
-              title="Vật tư nhận về"
+              title={t('Vật tư nhận về')}
               count={extraction.deliveries?.length || 0}
               defaultOpen={(extraction.deliveries?.length || 0) > 0}
             >
               <ArrayRowsEditor
                 items={extraction.deliveries || []}
                 fields={[
-                  { key: 'item', placeholder: 'Vật tư nhận về', span: 3 },
-                  { key: 'quantity', placeholder: 'Số lượng', span: 2 },
-                  { key: 'supplier', placeholder: 'Nhà cung cấp', span: 1 }
+                  { key: 'item', placeholder: t('Vật tư nhận về'), span: 3 },
+                  { key: 'quantity', placeholder: t('Số lượng'), span: 2 },
+                  { key: 'supplier', placeholder: t('Nhà cung cấp'), span: 1 }
                 ]}
                 emptyLabel="Không có vật tư nào được giao trong ngày."
                 onAdd={() => addArrayRow('deliveries', { item: '', quantity: '', supplier: '' })}
@@ -1265,16 +1234,16 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             </CollapsibleSection>
 
             <CollapsibleSection
-              title="Thiết bị / Máy móc"
+              title={t('Thiết bị / Máy móc')}
               count={extraction.equipment?.length || 0}
               defaultOpen={(extraction.equipment?.length || 0) > 0}
             >
               <ArrayRowsEditor
                 items={extraction.equipment || []}
                 fields={[
-                  { key: 'name', placeholder: 'Tên thiết bị', span: 3 },
-                  { key: 'hours_used', placeholder: 'Giờ hoạt động', span: 2 },
-                  { key: 'idle_hours', placeholder: 'Giờ chờ', span: 1 }
+                  { key: 'name', placeholder: t('Tên thiết bị'), span: 3 },
+                  { key: 'hours_used', placeholder: t('Giờ hoạt động'), span: 2 },
+                  { key: 'idle_hours', placeholder: t('Giờ chờ'), span: 1 }
                 ]}
                 emptyLabel="Không có thiết bị nào được ghi nhận."
                 onAdd={() => addArrayRow('equipment', { name: '', hours_used: '', idle_hours: '' })}
@@ -1284,16 +1253,16 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             </CollapsibleSection>
 
             <CollapsibleSection
-              title="Khách đến công trình"
+              title={t('Khách đến công trình')}
               count={extraction.visitors?.length || 0}
               defaultOpen={(extraction.visitors?.length || 0) > 0}
             >
               <ArrayRowsEditor
                 items={extraction.visitors || []}
                 fields={[
-                  { key: 'name', placeholder: 'Tên khách', span: 3 },
-                  { key: 'role', placeholder: 'Vai trò', span: 1 },
-                  { key: 'purpose', placeholder: 'Mục đích đến', span: 2 }
+                  { key: 'name', placeholder: t('Tên khách'), span: 3 },
+                  { key: 'role', placeholder: t('Vai trò'), span: 1 },
+                  { key: 'purpose', placeholder: t('Mục đích đến'), span: 2 }
                 ]}
                 emptyLabel="Không có khách nào đến công trình."
                 onAdd={() => addArrayRow('visitors', { name: '', role: '', purpose: '' })}
@@ -1303,14 +1272,14 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             </CollapsibleSection>
 
             <CollapsibleSection
-              title="An toàn lao động"
+              title={t('An toàn lao động')}
               defaultOpen={Boolean(
                 extraction.safety?.toolbox_talk || extraction.safety?.observations || extraction.safety?.incidents
               )}
             >
               <div className="space-y-2">
                 <div>
-                  <label className="block text-xs font-bold text-ink-soft mb-1">Họp an toàn đầu giờ</label>
+                  <label className="block text-xs font-bold text-ink-soft mb-1">{t('Họp an toàn đầu giờ')}</label>
                   <textarea
                     value={extraction.safety?.toolbox_talk || ''}
                     onChange={(e) => updateSafety('toolbox_talk', e.target.value)}
@@ -1319,7 +1288,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-ink-soft mb-1">Quan sát an toàn</label>
+                  <label className="block text-xs font-bold text-ink-soft mb-1">{t('Quan sát an toàn')}</label>
                   <textarea
                     value={extraction.safety?.observations || ''}
                     onChange={(e) => updateSafety('observations', e.target.value)}
@@ -1328,7 +1297,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-danger mb-1">Sự cố / tai nạn</label>
+                  <label className="block text-xs font-bold text-danger mb-1">{t('Sự cố / tai nạn')}</label>
                   <textarea
                     value={extraction.safety?.incidents || ''}
                     onChange={(e) => updateSafety('incidents', e.target.value)}
@@ -1340,17 +1309,17 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             </CollapsibleSection>
 
             <CollapsibleSection
-              title="Khối lượng thi công (Kế hoạch / Thực tế)"
+              title={t('Khối lượng thi công (Kế hoạch / Thực tế)')}
               count={extraction.quantities?.length || 0}
               defaultOpen={(extraction.quantities?.length || 0) > 0}
             >
               <ArrayRowsEditor
                 items={extraction.quantities || []}
                 fields={[
-                  { key: 'item', placeholder: 'Hạng mục', span: 3 },
-                  { key: 'planned', placeholder: 'Kế hoạch', span: 1 },
-                  { key: 'installed', placeholder: 'Thực tế', span: 1 },
-                  { key: 'unit', placeholder: 'ĐV', span: 1 }
+                  { key: 'item', placeholder: t('Hạng mục'), span: 3 },
+                  { key: 'planned', placeholder: t('Kế hoạch'), span: 1 },
+                  { key: 'installed', placeholder: t('Thực tế'), span: 1 },
+                  { key: 'unit', placeholder: t('ĐV'), span: 1 }
                 ]}
                 emptyLabel="Không có khối lượng thi công nào được ghi nhận."
                 onAdd={() => addArrayRow('quantities', { item: '', planned: '', installed: '', unit: '' })}
@@ -1370,38 +1339,32 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             >
               <Flag className={`w-5 h-5 shrink-0 ${extraction.is_flagged ? 'fill-current' : ''}`} />
               <span className="text-sm font-bold text-left">
-                {extraction.is_flagged ? 'Đã gắn cờ Cần Chú Ý' : 'Gắn cờ Cần Chú Ý'}
+                {extraction.is_flagged ? t('Đã gắn cờ Cần Chú Ý') : t('Gắn cờ Cần Chú Ý')}
               </span>
             </button>
-            <p className="text-xs text-ink-soft -mt-2">
-              Mục gắn cờ sẽ tự vào danh sách To-Do tuần và phần "Cần chú ý" của báo cáo ngày.
-            </p>
+            <p className="text-xs text-ink-soft -mt-2">{t('Mục gắn cờ sẽ tự vào danh sách To-Do tuần và phần "Cần chú ý" của báo cáo ngày.')}</p>
           </div>
 
           {/* Sign-off — a deliberate act, not just whoever happened to be
               logged in. Only required when filing (locking); a draft can
               still be handed off to someone else to review and sign later. */}
           <div className="card p-4 space-y-2">
-            <label htmlFor="signoff" className="block text-sm font-bold text-ink">
-              Người ký xác nhận
-            </label>
+            <label htmlFor="signoff" className="block text-sm font-bold text-ink">{t('Người ký xác nhận')}</label>
             <input
               id="signoff"
               value={signOffName}
               onChange={(e) => setSignOffName(e.target.value)}
-              placeholder="Họ tên người xác nhận"
+              placeholder={t('Họ tên người xác nhận')}
               className="field w-full px-3 py-2.5 text-sm font-bold"
             />
-            <p className="text-xs text-ink-soft">
-              Tên này được ghi lại cùng thời gian khi lưu kho, xác nhận nội dung nhật ký là đúng sự thật.
-            </p>
+            <p className="text-xs text-ink-soft">{t('Tên này được ghi lại cùng thời gian khi lưu kho, xác nhận nội dung nhật ký là đúng sự thật.')}</p>
           </div>
 
           {/* Save actions */}
           <div className="space-y-2">
             <button onClick={() => handleSave(true)} disabled={isSaving} className="btn-block">
               {isSaving ? <RefreshCw className="w-5 h-5 animate-spin" /> : <Lock className="w-5 h-5" />}
-              <span>{isSaving ? 'Đang lưu...' : 'Xác nhận, Lưu Kho & Khóa'}</span>
+              <span>{isSaving ? t('Đang lưu...') : t('Xác nhận, Lưu Kho & Khóa')}</span>
             </button>
 
             <button
@@ -1410,12 +1373,10 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
               className="w-full min-h-[48px] flex items-center justify-center gap-2 px-4 py-3 rounded-card bg-card-alt text-ink border border-border-subtle font-bold text-sm hover:border-border-strong transition cursor-pointer disabled:opacity-50"
             >
               <Save className="w-5 h-5" />
-              <span>Lưu nháp (còn sửa được)</span>
+              <span>{t('Lưu nháp (còn sửa được)')}</span>
             </button>
 
-            <p className="text-xs text-ink-soft text-center px-2">
-              Lưu kho sẽ khóa nhật ký lại: giữ nguyên nội dung, thời gian và người ghi. Chỉ quản trị viên mở khóa được.
-            </p>
+            <p className="text-xs text-ink-soft text-center px-2">{t('Lưu kho sẽ khóa nhật ký lại: giữ nguyên nội dung, thời gian và người ghi. Chỉ quản trị viên mở khóa được.')}</p>
           </div>
         </>
       )}
@@ -1448,7 +1409,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
           onClose={() => setExpenseForm(null)}
           onSaved={() => {
             setExpenseForm(null);
-            showToast('Đã thêm vào sổ chi phí.', 'success');
+            showToast(t('Đã thêm vào sổ chi phí.'), 'success');
           }}
         />
       )}

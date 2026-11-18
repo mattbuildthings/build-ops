@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import clsx from 'clsx';
+import { t } from '../../lib/i18n';
 
 /** Ported from .claude/skills/site-ops-design/components/overlay/Dialog.jsx. */
 export interface DialogProps {
@@ -63,7 +64,7 @@ export const Dialog: React.FC<DialogProps> = ({
           <button
             onClick={onClose}
             className="text-ink-soft hover:text-ink text-2xl leading-none cursor-pointer px-1"
-            aria-label="Đóng"
+            aria-label={t('Đóng')}
           >
             ×
           </button>

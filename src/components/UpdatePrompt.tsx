@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { registerSW } from 'virtual:pwa-register';
 import { Button } from './ui/Button';
+import { t } from '../lib/i18n';
 
 /**
  * Tells the user when a new version of the app is available, and reloads on
@@ -85,13 +86,11 @@ export const UpdatePrompt: React.FC = () => {
       role="status"
     >
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold text-ink">Đã có bản cập nhật</p>
-        <p className="text-xs text-ink-soft">Tải lại để dùng bản mới nhất.</p>
+        <p className="text-sm font-bold text-ink">{t('Đã có bản cập nhật')}</p>
+        <p className="text-xs text-ink-soft">{t('Tải lại để dùng bản mới nhất.')}</p>
       </div>
 
-      <Button size="sm" onClick={() => updateSWRef.current?.(true)} icon={<RefreshCw className="w-4 h-4" />}>
-        Tải lại
-      </Button>
+      <Button size="sm" onClick={() => updateSWRef.current?.(true)} icon={<RefreshCw className="w-4 h-4" />}>{t('Tải lại')}</Button>
     </div>
   );
 };

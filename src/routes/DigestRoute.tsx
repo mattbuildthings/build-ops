@@ -25,6 +25,7 @@ import { TodoItemRow } from '../components/TodoItemRow';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { getAccessToken } from '../lib/session';
+import { t } from '../lib/i18n';
 
 // --- Date helpers (local calendar, matching the existing date-input convention in this file) ---
 
@@ -179,7 +180,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
         .map((e: any, idx: number) => ({
           entry_id: e.id,
           week_start: weekStartStr,
-          text: flagsByEntryId[e.id]?.summary_bullet || e.transcription || 'Nhật ký cần chú ý',
+          text: flagsByEntryId[e.id]?.summary_bullet || e.transcription || t('Nhật ký cần chú ý'),
           sort_order: maxSortOrder + 1 + idx,
           is_done: false
         }));
@@ -301,7 +302,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
 
     const { error } = await supabase.from('todo_items').update({ is_done: newDone }).eq('id', item.id);
     if (error) {
-      setToast({ message: 'Lỗi cập nhật to-do: ' + error.message, type: 'error', open: true });
+      setToast({ message: t('Lỗi cập nhật to-do: ') + error.message, type: 'error', open: true });
       setTodoItems((prev) => sortTodoItems(prev.map((t) => (t.id === item.id ? { ...t, is_done: item.is_done } : t))));
     }
   };
@@ -312,7 +313,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
 
     const { error } = await supabase.from('todo_items').update({ due_date: newDue }).eq('id', item.id);
     if (error) {
-      setToast({ message: 'Lỗi cập nhật hạn chót: ' + error.message, type: 'error', open: true });
+      setToast({ message: t('Lỗi cập nhật hạn chót: ') + error.message, type: 'error', open: true });
     }
   };
 
@@ -321,7 +322,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
 
     const { error } = await supabase.from('todo_items').update({ text }).eq('id', item.id);
     if (error) {
-      setToast({ message: 'Lỗi cập nhật nội dung: ' + error.message, type: 'error', open: true });
+      setToast({ message: t('Lỗi cập nhật nội dung: ') + error.message, type: 'error', open: true });
       setTodoItems((prev) => prev.map((t) => (t.id === item.id ? { ...t, text: item.text } : t)));
     }
   };
@@ -331,7 +332,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
 
     const { error } = await supabase.from('todo_items').update({ assignee_id: userId }).eq('id', item.id);
     if (error) {
-      setToast({ message: 'Lỗi cập nhật người phụ trách: ' + error.message, type: 'error', open: true });
+      setToast({ message: t('Lỗi cập nhật người phụ trách: ') + error.message, type: 'error', open: true });
       setTodoItems((prev) => prev.map((t) => (t.id === item.id ? { ...t, assignee_id: item.assignee_id } : t)));
     }
   };
@@ -341,7 +342,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
 
     const { error } = await supabase.from('todo_items').update({ priority }).eq('id', item.id);
     if (error) {
-      setToast({ message: 'Lỗi cập nhật mức ưu tiên: ' + error.message, type: 'error', open: true });
+      setToast({ message: t('Lỗi cập nhật mức ưu tiên: ') + error.message, type: 'error', open: true });
       setTodoItems((prev) => prev.map((t) => (t.id === item.id ? { ...t, priority: item.priority } : t)));
     }
   };
@@ -354,7 +355,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
 
     const { error } = await supabase.from('todo_items').update({ dismissed: true }).eq('id', item.id);
     if (error) {
-      setToast({ message: 'Lỗi xóa mục: ' + error.message, type: 'error', open: true });
+      setToast({ message: t('Lỗi xóa mục: ') + error.message, type: 'error', open: true });
       fetchAndPopulateTodos(weekStart);
     }
   };
@@ -390,7 +391,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
     setGenerating(true);
     if (!silent) {
       setToast({
-        message: 'Đang kết nối Gemini AI để tổng hợp báo cáo ngày...',
+        message: t('Đang kết nối Gemini AI để tổng hợp báo cáo ngày...'),
         type: 'info',
         open: true
       });
@@ -418,7 +419,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
       setDigest(digestPayload);
       if (!silent) {
         setToast({
-          message: 'Tạo tổng hợp báo cáo ngày thành công!',
+          message: t('Tạo tổng hợp báo cáo ngày thành công!'),
           type: 'success',
           open: true
         });
@@ -430,7 +431,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
       // ask for is always shown.
       if (!silent) {
         setToast({
-          message: 'Lỗi khi tạo tổng hợp: ' + (err.message || 'Thử lại'),
+          message: t('Lỗi khi tạo tổng hợp: ') + (err.message || t('Thử lại')),
           type: 'error',
           open: true
         });
@@ -453,9 +454,9 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-xl font-bold text-ink tracking-tight">Tổng Hợp Ngày</h2>
+            <h2 className="text-xl font-bold text-ink tracking-tight">{t('Tổng Hợp Ngày')}</h2>
             <p className="text-xs text-ink-soft">
-              {activeProject ? activeProject.name : 'Tất cả công trình'} · tiến độ &amp; cần chú ý
+              {activeProject ? activeProject.name : t('Tất cả công trình')} · tiến độ &amp; cần chú ý
             </p>
           </div>
 
@@ -464,9 +465,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
             onClick={() => generateDigest()}
             disabled={generating}
             icon={generating ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-          >
-            Tạo Tổng Hợp
-          </Button>
+          >{t('Tạo Tổng Hợp')}</Button>
         </div>
 
         {/* Date Selector Banner */}
@@ -500,7 +499,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
       {loading ? (
         <div className="py-12 text-center text-xs text-ink-soft space-y-2">
           <RefreshCw className="w-6 h-6 animate-spin mx-auto text-accent" />
-          <p>Đang tải dữ liệu tổng hợp...</p>
+          <p>{t('Đang tải dữ liệu tổng hợp...')}</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -508,16 +507,12 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
           <div className="card-alt rounded-card p-5 space-y-3 relative overflow-hidden">
             <div className="flex items-center justify-between border-b border-border pb-2">
               <h3 className="text-sm font-bold text-ink flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-warning" />
-                Section 1: ⚠️ Cần Chú Ý (Agenda)
-              </h3>
-              <Badge tone="warning" className="!h-auto !px-2.5 !py-0.5 !normal-case !tracking-normal">
-                To-Do Ngày Mai
-              </Badge>
+                <AlertTriangle className="w-4 h-4 text-warning" />{t('Section 1: ⚠️ Cần Chú Ý (Agenda)')}</h3>
+              <Badge tone="warning" className="!h-auto !px-2.5 !py-0.5 !normal-case !tracking-normal">{t('To-Do Ngày Mai')}</Badge>
             </div>
 
             <div className="text-xs text-ink leading-relaxed whitespace-pre-wrap font-sans">
-              {digest?.agenda_text || 'Chưa có tổng hợp agenda cần chú ý. Chạm nút "Tạo Tổng Hợp" để Gemini AI phân tích.'}
+              {digest?.agenda_text || t('Chưa có tổng hợp agenda cần chú ý. Chạm nút "Tạo Tổng Hợp" để Gemini AI phân tích.')}
             </div>
           </div>
 
@@ -525,16 +520,12 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
           <div className="card p-5 space-y-3">
             <div className="flex items-center justify-between border-b border-border pb-2">
               <h3 className="text-sm font-bold text-ink flex items-center gap-2">
-                <FileCheck2 className="w-4 h-4 text-info" />
-                Section 2: 📋 Tóm Tắt (Summary)
-              </h3>
-              <Badge tone="info" className="!h-auto !px-2 !py-0.5 !normal-case !tracking-normal">
-                Tiến Độ Tổng Quan
-              </Badge>
+                <FileCheck2 className="w-4 h-4 text-info" />{t('Section 2: 📋 Tóm Tắt (Summary)')}</h3>
+              <Badge tone="info" className="!h-auto !px-2 !py-0.5 !normal-case !tracking-normal">{t('Tiến Độ Tổng Quan')}</Badge>
             </div>
 
             <div className="text-xs text-ink leading-relaxed whitespace-pre-wrap font-sans">
-              {digest?.summary_text || 'Chưa có tóm tắt tổng quan. Chạm nút "Tạo Tổng Hợp" để Gemini AI tổng hợp tiến độ.'}
+              {digest?.summary_text || t('Chưa có tóm tắt tổng quan. Chạm nút "Tạo Tổng Hợp" để Gemini AI tổng hợp tiến độ.')}
             </div>
           </div>
 
@@ -569,9 +560,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
                 <RefreshCw className="w-5 h-5 animate-spin mx-auto text-ink" />
               </div>
             ) : todoItems.length === 0 ? (
-              <p className="text-xs text-ink-soft py-3 text-center">
-                Không có nhật ký nào bị gắn cờ chú ý trong tuần này.
-              </p>
+              <p className="text-xs text-ink-soft py-3 text-center">{t('Không có nhật ký nào bị gắn cờ chú ý trong tuần này.')}</p>
             ) : (
               <div className="space-y-3">
                 <DndContext sensors={dndSensors} collisionDetection={closestCenter} onDragEnd={handleTodoDragEnd}>
@@ -603,7 +592,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
 
                 {todoItems.some((t) => t.is_done) && (
                   <div className="pt-2 border-t border-ink/15 space-y-2">
-                    <p className="label-micro text-ink-soft">Đã hoàn thành</p>
+                    <p className="label-micro text-ink-soft">{t('Đã hoàn thành')}</p>
                     {todoItems
                       .filter((t) => t.is_done)
                       .map((item) => (

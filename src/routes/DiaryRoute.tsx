@@ -39,6 +39,7 @@ import { resolveDiaryMedia, storagePathFor, useSignedDiaryMedia } from '../lib/d
 import { ReceiptCaptureModal } from '../components/ReceiptCaptureModal';
 import { ExpenseFormModal, type ExpenseDraft, type ExpenseFormMode } from '../components/ExpenseFormModal';
 import { formatWeather } from '../lib/weather';
+import { t } from '../lib/i18n';
 
 interface DiaryRouteProps {
   entries: DiaryEntry[];
@@ -249,12 +250,12 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
       );
       if (metaErr) throw metaErr;
 
-      showToast('Đã lưu kho & khóa nhật ký. Bản ghi này không sửa được nữa.', 'success');
+      showToast(t('Đã lưu kho & khóa nhật ký. Bản ghi này không sửa được nữa.'), 'success');
       setActiveEntry(null);
       setFileTarget(null);
       onRefresh();
     } catch (err: any) {
-      showToast('Lỗi khi lưu kho: ' + (err.message || 'Thử lại'), 'error');
+      showToast(t('Lỗi khi lưu kho: ') + (err.message || t('Thử lại')), 'error');
     }
   };
 
@@ -272,11 +273,11 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
       const { error } = await supabase.from('diary_entries').update({ status: 'draft' }).eq('id', entry.id);
       if (error) throw error;
 
-      showToast('Đã mở khóa. Việc mở khóa này được ghi vào lịch sử thay đổi.', 'info');
+      showToast(t('Đã mở khóa. Việc mở khóa này được ghi vào lịch sử thay đổi.'), 'info');
       setActiveEntry(null);
       onRefresh();
     } catch (err: any) {
-      showToast('Không mở khóa được: ' + (err.message || 'Chỉ quản lý mới mở khóa được'), 'error');
+      showToast(t('Không mở khóa được: ') + (err.message || t('Chỉ quản lý mới mở khóa được')), 'error');
     }
   };
 
@@ -297,7 +298,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
         // The stored value is a storage path on a private bucket, so it has
         // to be signed before anything can fetch it.
         const src = media[entry.voice_url] ?? (await resolveDiaryMedia(entry.voice_url));
-        if (!src) throw new Error('Không tìm được file ghi âm trong kho lưu trữ');
+        if (!src) throw new Error(t('Không tìm được file ghi âm trong kho lưu trữ'));
         const res = await fetch(src);
         if (!res.ok) throw new Error(`Không tải được file ghi âm để thử lại (HTTP ${res.status})`);
         const blob = await res.blob();
@@ -320,10 +321,10 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
         );
       }
 
-      showToast('Đã thử lại chuyển văn bản thành công!', 'success');
+      showToast(t('Đã thử lại chuyển văn bản thành công!'), 'success');
       onRefresh();
     } catch (err: any) {
-      showToast('Lỗi khi thử lại chuyển văn bản: ' + (err.message || 'Vui lòng thử lại sau'), 'error');
+      showToast(t('Lỗi khi thử lại chuyển văn bản: ') + (err.message || t('Vui lòng thử lại sau')), 'error');
     } finally {
       setRetryingEntryId(null);
     }
@@ -345,19 +346,19 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
     // land on the entry's own project rather than whatever is selected now.
     const projectId = entry.entry_meta?.project_id || activeProject?.id || null;
     if (!projectId) {
-      showToast('Nhật ký này chưa gắn công trình. Chọn công trình trước đã.', 'error');
+      showToast(t('Nhật ký này chưa gắn công trình. Chọn công trình trước đã.'), 'error');
       return;
     }
 
     setFetchingPhoto(photoRef);
     try {
       const src = media[photoRef] ?? (await resolveDiaryMedia(photoRef));
-      if (!src) throw new Error('không tìm được ảnh trong kho lưu trữ');
+      if (!src) throw new Error(t('không tìm được ảnh trong kho lưu trữ'));
       const res = await fetch(src);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setInvoiceCapture({ file: await res.blob(), projectId });
     } catch (err: any) {
-      showToast('Không tải được ảnh: ' + (err.message || 'vui lòng thử lại'), 'error');
+      showToast(t('Không tải được ảnh: ') + (err.message || t('vui lòng thử lại')), 'error');
     } finally {
       setFetchingPhoto(null);
     }
@@ -387,7 +388,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
         try {
           await supabase.storage.from('diary-assets').remove(paths);
         } catch (err) {
-          console.warn('Không thể xóa tệp storage liên quan:', err);
+          console.warn(t('Không thể xóa tệp storage liên quan:'), err);
         }
       }
 
@@ -397,20 +398,20 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
       if (entryToDelete.id.startsWith('offline_')) await removeFromOfflineQueue(entryToDelete.id);
       if (activeEntry?.id === entryToDelete.id) setActiveEntry(null);
 
-      showToast('Đã xóa nhật ký', 'success');
+      showToast(t('Đã xóa nhật ký'), 'success');
       setEntryToDelete(null);
       onRefresh();
     } catch (err: any) {
-      showToast('Lỗi khi xóa nhật ký: ' + (err.message || 'Vui lòng thử lại sau'), 'error');
+      showToast(t('Lỗi khi xóa nhật ký: ') + (err.message || t('Vui lòng thử lại sau')), 'error');
     } finally {
       setIsDeleting(false);
     }
   };
 
   const STATUS_FILTERS: Array<{ id: string; label: string }> = [
-    { id: 'all', label: 'Tất cả' },
-    { id: 'draft', label: 'Bản nháp' },
-    { id: 'filed', label: 'Đã lưu kho' }
+    { id: 'all', label: t('Tất cả') },
+    { id: 'draft', label: t('Bản nháp') },
+    { id: 'filed', label: t('Đã lưu kho') }
   ];
 
   const formatDayLabel = (dateStr: string) => {
@@ -423,8 +424,8 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
     const isYesterday = date.toDateString() === yesterday.toDateString();
 
     const base = date.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' });
-    if (isToday) return `Hôm nay · ${base}`;
-    if (isYesterday) return `Hôm qua · ${base}`;
+    if (isToday) return `${t('Hôm nay')} · ${base}`;
+    if (isYesterday) return `${t('Hôm qua')} · ${base}`;
     return base;
   };
 
@@ -439,10 +440,10 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-xl font-bold text-ink tracking-tight">Nhật Ký Công Trình</h2>
+          <h2 className="text-xl font-bold text-ink tracking-tight">{t('Nhật Ký Công Trình')}</h2>
           <p className="text-sm text-ink-soft">
             {filteredEntries.length} nhật ký
-            {scopeToActiveProject && activeProject ? ` · ${activeProject.name}` : ' · tất cả công trình'}
+            {scopeToActiveProject && activeProject ? ` · ${activeProject.name}` : t(' · tất cả công trình')}
           </p>
         </div>
 
@@ -455,14 +456,14 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Tìm từ khóa, thợ nề, xi măng, tên người ghi..."
+          placeholder={t('Tìm từ khóa, thợ nề, xi măng, tên người ghi...')}
           className="field w-full pl-10 pr-11 py-2.5 text-sm"
         />
         {searchQuery && (
           <button
             onClick={() => setSearchQuery('')}
             className="absolute right-1 top-1/2 -translate-y-1/2 icon-btn icon-btn-sm"
-            aria-label="Xóa tìm kiếm"
+            aria-label={t('Xóa tìm kiếm')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -493,8 +494,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                 : 'bg-card text-ink-soft border-border-subtle hover:text-ink'
             }`}
           >
-            <Flag className="w-4 h-4" /> Cần chú ý
-          </button>
+            <Flag className="w-4 h-4" />{t('Cần chú ý')}</button>
 
           {STATUS_FILTERS.map((s) => (
             <button
@@ -519,9 +519,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                 ? 'bg-accent text-accent-ink border-accent'
                 : 'bg-card text-ink-soft border-border-subtle hover:text-ink'
             }`}
-          >
-            Tất cả hạng mục
-          </button>
+          >{t('Tất cả hạng mục')}</button>
 
           {availableCategories.map((cat) => (
             <button
@@ -540,7 +538,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="block text-xs font-bold text-ink-soft mb-1">Từ ngày</label>
+            <label className="block text-xs font-bold text-ink-soft mb-1">{t('Từ ngày')}</label>
             <input
               type="date"
               value={startDate}
@@ -549,7 +547,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-ink-soft mb-1">Đến ngày</label>
+            <label className="block text-xs font-bold text-ink-soft mb-1">{t('Đến ngày')}</label>
             <input
               type="date"
               value={endDate}
@@ -564,10 +562,8 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
       {filteredEntries.length === 0 ? (
         <div className="card p-8 text-center space-y-3 my-4">
           <FileText className="w-10 h-10 text-ink-faint mx-auto" />
-          <p className="text-base font-bold text-ink">Chưa tìm thấy nhật ký nào</p>
-          <p className="text-sm text-ink-soft">
-            Thử đổi bộ lọc, hoặc qua tab Ghi Nhận để tạo nhật ký mới cho công trình này.
-          </p>
+          <p className="text-base font-bold text-ink">{t('Chưa tìm thấy nhật ký nào')}</p>
+          <p className="text-sm text-ink-soft">{t('Thử đổi bộ lọc, hoặc qua tab Ghi Nhận để tạo nhật ký mới cho công trình này.')}</p>
         </div>
       ) : (
         <div className="space-y-5">
@@ -581,7 +577,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
               {group.items.map((entry) => {
                 const ext = entry.extracted_data;
-                const category = ext?.category || 'Chưa phân loại';
+                const category = ext?.category || t('Chưa phân loại');
                 const meta = entry.entry_meta;
                 const locked = isEntryLocked(entry);
                 const author = profiles[entry.created_by || ''];
@@ -604,7 +600,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                 const snippet =
                   entry.transcription && entry.transcription.length > 110
                     ? entry.transcription.substring(0, 110) + '...'
-                    : entry.transcription || 'Chưa có ghi chép văn bản...';
+                    : entry.transcription || t('Chưa có ghi chép văn bản...');
 
                 const needsRetry = !!entry.voice_url && !entry.transcription;
                 const isRetrying = retryingEntryId === entry.id;
@@ -635,7 +631,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                         {isFlagged && (
                           <Badge tone="warning" className="gap-1 !h-auto !px-2 !py-0.5 !normal-case !tracking-normal">
                             <Flag className="w-3.5 h-3.5 fill-current" />
-                            <span className="hidden xs:inline">Chú ý</span>
+                            <span className="hidden xs:inline">{t('Chú ý')}</span>
                           </Badge>
                         )}
 
@@ -645,12 +641,10 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                             className="gap-1 !h-auto !px-2.5 !py-1 !normal-case !tracking-normal"
                             title={`Đã khóa lúc ${new Date(meta!.locked_at!).toLocaleString('vi-VN')}`}
                           >
-                            <Lock className="w-3.5 h-3.5" /> Đã khóa
-                          </Badge>
+                            <Lock className="w-3.5 h-3.5" />{t('Đã khóa')}</Badge>
                         ) : (
                           <Badge tone="warning" className="gap-1 !h-auto !px-2.5 !py-1 !normal-case !tracking-normal">
-                            <Clock className="w-3.5 h-3.5" /> Nháp
-                          </Badge>
+                            <Clock className="w-3.5 h-3.5" />{t('Nháp')}</Badge>
                         )}
                       </div>
                     </div>
@@ -698,7 +692,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                               disabled={retryingEntryId !== null}
                               icon={isRetrying ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <AlertCircle className="w-3.5 h-3.5" />}
                             >
-                              {isRetrying ? 'Đang thử lại...' : 'Chưa có văn bản'}
+                              {isRetrying ? t('Đang thử lại...') : t('Chưa có văn bản')}
                             </Button>
                           )}
                         </div>
@@ -747,7 +741,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                 <div className="flex items-start justify-between border-b border-border pb-3 gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-base font-bold text-ink">Chi Tiết Nhật Ký</h3>
+                      <h3 className="text-base font-bold text-ink">{t('Chi Tiết Nhật Ký')}</h3>
                       {meta?.log_number && (
                         <span className="font-mono text-sm font-bold text-accent bg-accent/12 px-2 py-0.5 rounded-[6px] border border-accent/30">
                           {meta.log_number}
@@ -755,8 +749,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                       )}
                       {locked && (
                         <Badge tone="primary" className="gap-1 !h-auto !px-2 !py-0.5 !normal-case !tracking-normal">
-                          <Lock className="w-3.5 h-3.5" /> Đã khóa
-                        </Badge>
+                          <Lock className="w-3.5 h-3.5" />{t('Đã khóa')}</Badge>
                       )}
                     </div>
                     <p className="text-sm text-ink-soft mt-1">
@@ -765,7 +758,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                   </div>
                   <button
                     onClick={() => setActiveEntry(null)}
-                    aria-label="Đóng"
+                    aria-label={t('Đóng')}
                     className="icon-btn shrink-0"
                   >
                     <X className="w-5 h-5" />
@@ -841,8 +834,8 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                           {/* A receipt photographed into the diary by mistake. */}
                           <button
                             type="button"
-                            title="Ảnh này là hóa đơn — chuyển vào sổ chi phí"
-                            aria-label="Chuyển ảnh này thành hóa đơn"
+                            title={t('Ảnh này là hóa đơn — chuyển vào sổ chi phí')}
+                            aria-label={t('Chuyển ảnh này thành hóa đơn')}
                             disabled={fetchingPhoto !== null || !media[p.photo_url]}
                             onClick={() => convertPhotoToInvoice(activeEntry, p.photo_url)}
                             className="absolute top-1 left-1 w-7 h-7 grid place-items-center rounded-[8px] bg-card/90 border border-border text-cta disabled:opacity-40"
@@ -856,30 +849,25 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                         </div>
                       ))}
                     </div>
-                    <p className="text-xs text-ink-faint">
-                      Chụp nhầm hóa đơn vào nhật ký? Nhấn
-                      <Receipt className="w-3 h-3 inline mx-1 text-cta" />
-                      để đọc và thêm vào sổ chi phí. Ảnh vẫn giữ trong nhật ký.
-                    </p>
+                    <p className="text-xs text-ink-faint">{t('Chụp nhầm hóa đơn vào nhật ký? Nhấn')}<Receipt className="w-3 h-3 inline mx-1 text-cta" />{t('để đọc và thêm vào sổ chi phí. Ảnh vẫn giữ trong nhật ký.')}</p>
                   </div>
                 )}
 
                 {activeEntry.voice_url && (
                   <div className="p-3 rounded-[14px] bg-surface border border-border space-y-1">
                     <div className="flex items-center gap-2 text-sm text-ink font-bold">
-                      <Volume2 className="w-4 h-4 text-accent" /> File ghi âm gốc
-                    </div>
+                      <Volume2 className="w-4 h-4 text-accent" />{t('File ghi âm gốc')}</div>
                     {media[activeEntry.voice_url] ? (
                       <audio controls src={media[activeEntry.voice_url]} className="w-full mt-1" />
                     ) : (
-                      <p className="text-xs text-ink-faint mt-1">Đang mở file ghi âm…</p>
+                      <p className="text-xs text-ink-faint mt-1">{t('Đang mở file ghi âm…')}</p>
                     )}
                   </div>
                 )}
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="label-micro">Văn bản ghi chép</span>
+                    <span className="label-micro">{t('Văn bản ghi chép')}</span>
                     {activeEntry.voice_url && !activeEntry.transcription && (
                       <Button
                         variant="danger"
@@ -888,19 +876,19 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                         disabled={retryingEntryId !== null}
                         icon={<RefreshCw className={`w-4 h-4 ${retryingEntryId === activeEntry.id ? 'animate-spin' : ''}`} />}
                       >
-                        {retryingEntryId === activeEntry.id ? 'Đang thử lại...' : 'Thử lại'}
+                        {retryingEntryId === activeEntry.id ? t('Đang thử lại...') : t('Thử lại')}
                       </Button>
                     )}
                   </div>
                   <p className="p-3 rounded-[14px] bg-surface border border-border text-sm text-ink leading-relaxed whitespace-pre-wrap">
-                    {activeEntry.transcription || 'Chưa có ghi chép văn bản.'}
+                    {activeEntry.transcription || t('Chưa có ghi chép văn bản.')}
                   </p>
                 </div>
 
                 {activeEntry.extracted_data && (
                   <div className="space-y-3 p-4 rounded-[14px] bg-surface border border-border">
                     <div className="flex items-center justify-between text-sm font-bold">
-                      <span className="text-ink">Hạng mục</span>
+                      <span className="text-ink">{t('Hạng mục')}</span>
                       <Badge tone="neutral" className="!h-auto !px-2.5 !py-0.5 !normal-case !tracking-normal">
                         {activeEntry.extracted_data.category}
                       </Badge>
@@ -908,7 +896,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
                     {(activeEntry.extracted_data.materials?.length || 0) > 0 && (
                       <div className="text-sm space-y-1">
-                        <span className="font-bold text-warning">Vật tư:</span>
+                        <span className="font-bold text-warning">{t('Vật tư:')}</span>
                         <ul className="list-disc pl-5 space-y-0.5 text-ink">
                           {activeEntry.extracted_data.materials.map((m, idx) => (
                             <li key={idx}>
@@ -921,7 +909,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
                     {(activeEntry.extracted_data.labor?.length || 0) > 0 && (
                       <div className="text-sm space-y-1">
-                        <span className="font-bold text-accent">Nhân công:</span>
+                        <span className="font-bold text-accent">{t('Nhân công:')}</span>
                         <ul className="list-disc pl-5 space-y-0.5 text-ink">
                           {activeEntry.extracted_data.labor.map((l, idx) => (
                             <li key={idx}>
@@ -936,8 +924,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                     {(activeEntry.extracted_data.delays?.length || 0) > 0 && (
                       <div className="text-sm space-y-1">
                         <span className="font-bold text-danger flex items-center gap-1.5">
-                          <AlertCircle className="w-3.5 h-3.5" /> Chậm trễ / Sự cố:
-                        </span>
+                          <AlertCircle className="w-3.5 h-3.5" />{t('Chậm trễ / Sự cố:')}</span>
                         <ul className="list-disc pl-5 space-y-0.5 text-ink">
                           {activeEntry.extracted_data.delays!.map((d, idx) => (
                             <li key={idx}>
@@ -953,8 +940,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                     {(activeEntry.extracted_data.deliveries?.length || 0) > 0 && (
                       <div className="text-sm space-y-1">
                         <span className="font-bold text-ink flex items-center gap-1.5">
-                          <Truck className="w-3.5 h-3.5" /> Vật tư nhận về:
-                        </span>
+                          <Truck className="w-3.5 h-3.5" />{t('Vật tư nhận về:')}</span>
                         <ul className="list-disc pl-5 space-y-0.5 text-ink">
                           {activeEntry.extracted_data.deliveries!.map((d, idx) => (
                             <li key={idx}>
@@ -968,8 +954,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                     {(activeEntry.extracted_data.equipment?.length || 0) > 0 && (
                       <div className="text-sm space-y-1">
                         <span className="font-bold text-ink flex items-center gap-1.5">
-                          <Wrench className="w-3.5 h-3.5" /> Thiết bị / Máy móc:
-                        </span>
+                          <Wrench className="w-3.5 h-3.5" />{t('Thiết bị / Máy móc:')}</span>
                         <ul className="list-disc pl-5 space-y-0.5 text-ink">
                           {activeEntry.extracted_data.equipment!.map((eq, idx) => (
                             <li key={idx}>
@@ -985,8 +970,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                     {(activeEntry.extracted_data.visitors?.length || 0) > 0 && (
                       <div className="text-sm space-y-1">
                         <span className="font-bold text-ink flex items-center gap-1.5">
-                          <Users className="w-3.5 h-3.5" /> Khách đến công trình:
-                        </span>
+                          <Users className="w-3.5 h-3.5" />{t('Khách đến công trình:')}</span>
                         <ul className="list-disc pl-5 space-y-0.5 text-ink">
                           {activeEntry.extracted_data.visitors!.map((v, idx) => (
                             <li key={idx}>
@@ -1005,8 +989,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                         activeEntry.extracted_data.safety.incidents) && (
                         <div className="text-sm space-y-1">
                           <span className="font-bold text-ink flex items-center gap-1.5">
-                            <ShieldAlert className="w-3.5 h-3.5" /> An toàn:
-                          </span>
+                            <ShieldAlert className="w-3.5 h-3.5" />{t('An toàn:')}</span>
                           <ul className="list-disc pl-5 space-y-0.5 text-ink">
                             {activeEntry.extracted_data.safety.toolbox_talk && (
                               <li>Họp đầu giờ: {activeEntry.extracted_data.safety.toolbox_talk}</li>
@@ -1026,8 +1009,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                     {(activeEntry.extracted_data.quantities?.length || 0) > 0 && (
                       <div className="text-sm space-y-1">
                         <span className="font-bold text-info flex items-center gap-1.5">
-                          <Ruler className="w-3.5 h-3.5" /> Khối lượng (Kế hoạch / Thực tế):
-                        </span>
+                          <Ruler className="w-3.5 h-3.5" />{t('Khối lượng (Kế hoạch / Thực tế):')}</span>
                         <ul className="list-disc pl-5 space-y-0.5 text-ink">
                           {activeEntry.extracted_data.quantities!.map((q, idx) => (
                             <li key={idx}>
@@ -1040,9 +1022,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
                     {meta?.reviewed_at && (
                       <p className="text-xs text-ink-soft flex items-center gap-1.5 pt-1 border-t border-border">
-                        <CheckCircle className="w-3.5 h-3.5 text-accent shrink-0" />
-                        Đã được người ghi kiểm tra trước khi lưu
-                      </p>
+                        <CheckCircle className="w-3.5 h-3.5 text-accent shrink-0" />{t('Đã được người ghi kiểm tra trước khi lưu')}</p>
                     )}
                   </div>
                 )}
@@ -1058,7 +1038,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                       className="btn-block"
                     >
                       <Lock className="w-5 h-5" />
-                      <span>Lưu kho &amp; khóa nhật ký</span>
+                      <span>{t('Lưu kho & khóa nhật ký')}</span>
                     </button>
                   )}
 
@@ -1068,7 +1048,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                       className="w-full min-h-[48px] flex items-center justify-center gap-2 px-4 py-3 rounded-card bg-card-alt text-ink border border-border-subtle font-bold text-sm hover:border-border-strong transition cursor-pointer"
                     >
                       <Unlock className="w-5 h-5" />
-                      <span>Mở khóa (ghi vào lịch sử)</span>
+                      <span>{t('Mở khóa (ghi vào lịch sử)')}</span>
                     </button>
                   )}
 
@@ -1079,14 +1059,12 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                       className="w-full min-h-[48px] flex items-center justify-center gap-2 px-4 py-3 rounded-card bg-danger/12 text-danger border border-danger/40 hover:bg-danger hover:text-white font-bold text-sm transition cursor-pointer"
                     >
                       <Trash2 className="w-5 h-5" />
-                      <span>Xóa nhật ký này</span>
+                      <span>{t('Xóa nhật ký này')}</span>
                     </button>
                   )}
 
                   {locked && !canUnlockEntry(profile) && (
-                    <p className="text-xs text-ink-soft text-center">
-                      Nhật ký đã lưu kho là bản ghi chính thức — chỉ quản trị viên mới sửa được.
-                    </p>
+                    <p className="text-xs text-ink-soft text-center">{t('Nhật ký đã lưu kho là bản ghi chính thức — chỉ quản trị viên mới sửa được.')}</p>
                   )}
                 </div>
               </div>
@@ -1104,17 +1082,11 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
         >
           <div className="w-full max-w-sm bg-card border border-border rounded-[20px] p-5 space-y-4 shadow-2xl">
             <div className="space-y-1">
-              <h3 id="signoff-dialog-title" className="text-base font-bold text-ink">
-                Xác nhận &amp; Lưu kho
-              </h3>
-              <p className="text-sm text-ink-soft">
-                Ký xác nhận nội dung nhật ký đúng sự thật trước khi khóa lại. Sau khi lưu kho, chỉ quản trị viên mới mở khóa được.
-              </p>
+              <h3 id="signoff-dialog-title" className="text-base font-bold text-ink">{t('Xác nhận & Lưu kho')}</h3>
+              <p className="text-sm text-ink-soft">{t('Ký xác nhận nội dung nhật ký đúng sự thật trước khi khóa lại. Sau khi lưu kho, chỉ quản trị viên mới mở khóa được.')}</p>
             </div>
             <div>
-              <label htmlFor="diary-signoff" className="block text-sm font-bold text-ink mb-1">
-                Người ký xác nhận
-              </label>
+              <label htmlFor="diary-signoff" className="block text-sm font-bold text-ink mb-1">{t('Người ký xác nhận')}</label>
               <input
                 id="diary-signoff"
                 value={signOffName}
@@ -1123,9 +1095,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
               />
             </div>
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-              <Button variant="secondary" onClick={() => setFileTarget(null)}>
-                Hủy
-              </Button>
+              <Button variant="secondary" onClick={() => setFileTarget(null)}>{t('Hủy')}</Button>
               <Button
                 onClick={(e) => {
                   if (!signOffName.trim()) return;
@@ -1133,9 +1103,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                 }}
                 disabled={!signOffName.trim()}
                 icon={<Lock className="w-4 h-4" />}
-              >
-                Lưu kho &amp; khóa
-              </Button>
+              >{t('Lưu kho & khóa')}</Button>
             </div>
           </div>
         </div>
@@ -1147,7 +1115,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
         <ReceiptCaptureModal
           projectId={invoiceCapture.projectId}
           initialFile={invoiceCapture.file}
-          title="Chuyển ảnh thành hóa đơn"
+          title={t('Chuyển ảnh thành hóa đơn')}
           onClose={() => setInvoiceCapture(null)}
           onParsed={({ draft, ocr, imagePath }) => {
             setExpenseForm({ mode: 'review', projectId: invoiceCapture.projectId, initial: draft, ocr, imagePath });
@@ -1170,7 +1138,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
           onClose={() => setExpenseForm(null)}
           onSaved={() => {
             setExpenseForm(null);
-            showToast('Đã thêm vào sổ chi phí.', 'success');
+            showToast(t('Đã thêm vào sổ chi phí.'), 'success');
           }}
         />
       )}
@@ -1185,7 +1153,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
           <button
             onClick={() => setLightbox(null)}
             className="absolute top-4 right-4 icon-btn bg-card border border-border"
-            aria-label="Đóng ảnh"
+            aria-label={t('Đóng ảnh')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -1206,12 +1174,10 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                 <Trash2 className="w-5 h-5" />
               </div>
               <div className="space-y-1">
-                <h3 id="delete-entry-dialog-title" className="text-base font-bold text-ink">
-                  Xác nhận xóa nhật ký?
-                </h3>
+                <h3 id="delete-entry-dialog-title" className="text-base font-bold text-ink">{t('Xác nhận xóa nhật ký?')}</h3>
                 <p className="text-sm text-ink-soft leading-relaxed">
                   Nhật ký{' '}
-                  <strong className="text-ink">{entryToDelete.entry_meta?.log_number || ''}</strong> ghi lúc{' '}
+                  <strong className="text-ink">{entryToDelete.entry_meta?.log_number || ''}</strong> {t('ghi lúc')}{' '}
                   <strong className="text-ink">
                     {new Date(entryToDelete.created_at).toLocaleString('vi-VN')}
                   </strong>{' '}
@@ -1221,16 +1187,14 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-              <Button variant="secondary" onClick={() => setEntryToDelete(null)} disabled={isDeleting}>
-                Hủy
-              </Button>
+              <Button variant="secondary" onClick={() => setEntryToDelete(null)} disabled={isDeleting}>{t('Hủy')}</Button>
               <Button
                 variant="danger"
                 onClick={handleConfirmDelete}
                 disabled={isDeleting}
                 icon={isDeleting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
               >
-                {isDeleting ? 'Đang xóa...' : 'Xóa'}
+                {isDeleting ? t('Đang xóa...') : t('Xóa')}
               </Button>
             </div>
           </div>

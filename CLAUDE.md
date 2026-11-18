@@ -83,9 +83,38 @@ to an `<img>`. Receipts have their own equivalent in `expenseMedia.ts`.
 
 ## Language
 
-Vietnamese is the default; English is secondary behind a toggle. Default locale
-is `vi` with **no browser-language sniffing** — a Vietnamese phone and an
-English phone should both open in Vietnamese. All AI prompts are Vietnamese.
+Vietnamese is the default; English is secondary behind a toggle in the navbar.
+Default locale is `vi` with **no browser-language sniffing** — a Vietnamese
+phone and an English phone should both open in Vietnamese. All AI prompts are
+Vietnamese.
+
+**The Vietnamese text is the translation key.** `t('Thêm chi phí')` returns the
+English when the language is English and otherwise returns its own argument,
+so `src/lib/i18n.tsx` stores only English overrides. A key missing from that
+table renders as correct Vietnamese — chosen deliberately over a semantic key
+union, where a typo renders `expenses.ledger.empty` at a user.
+
+`t` is a plain module function, not a hook, so `src/lib/*.ts` can translate
+too. React does not re-render on a module variable changing, so
+`LanguageProvider` remounts its subtree when the language changes; switching
+language therefore clears transient state, including an unsaved capture form.
+That is the trade for every file being able to call `t`.
+
+Two things are deliberately NOT translated. Vietnamese **sample data in form
+placeholders** — vendor names, material examples — because someone using the
+English UI still types Vietnamese vendor names. And the **language toggle's own
+tooltip**, which names the language you would switch *to*.
+
+`categoryLabel()` and `roleLabel()` pick from paired maps keyed by the
+taxonomy/role code rather than going through `t()`: the code is the stable
+identifier, and routing them through Vietnamese text would make a label depend
+on a string that is itself a translation. `categoryLabel` previously defaulted
+to `'vi'` and every call site took the default, which is why
+`CATEGORY_LABELS_EN` sat unused for so long.
+
+Coverage is ~96% of component and route strings. What remains is template
+literals that interpolate a value mid-sentence; they fall back to Vietnamese,
+which is why the fallback design matters.
 
 The nine-code construction expense taxonomy (`phần_thô_vật_tư`,
 `hoàn_thiện_nhân_công`, …) is the shared vocabulary for both expenses and

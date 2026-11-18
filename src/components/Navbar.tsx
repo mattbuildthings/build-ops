@@ -13,11 +13,12 @@ import {
   ChevronDown,
   MapPin
 } from 'lucide-react';
-import { Project, ROLE_LABELS, UserProfile } from '../lib/types';
+import { Project, roleLabel, UserProfile } from '../lib/types';
 import { initials } from '../lib/session';
 import { OfflineQueueItem } from '../lib/offlineDb';
 import { Badge } from './ui/Badge';
 import { OfflineQueuePanel } from './OfflineQueuePanel';
+import { t, useLanguage } from '../lib/i18n';
 
 export type RouteId = 'capture' | 'diary' | 'expenses' | 'reports' | 'projects';
 
@@ -50,11 +51,11 @@ interface NavbarProps {
 // separate destination. Google Drive sync was retired in favour of in-app
 // export, which lives under Báo Cáo.
 const TABS: Array<{ id: RouteId; label: string; icon: React.ElementType }> = [
-  { id: 'capture', label: 'Ghi Nhận', icon: Mic },
-  { id: 'diary', label: 'Nhật Ký', icon: BookOpen },
-  { id: 'expenses', label: 'Chi Phí', icon: Receipt },
-  { id: 'reports', label: 'Báo Cáo', icon: PieChart },
-  { id: 'projects', label: 'Công Trình', icon: Building2 }
+  { id: 'capture', label: t('Ghi Nhận'), icon: Mic },
+  { id: 'diary', label: t('Nhật Ký'), icon: BookOpen },
+  { id: 'expenses', label: t('Chi Phí'), icon: Receipt },
+  { id: 'reports', label: t('Báo Cáo'), icon: PieChart },
+  { id: 'projects', label: t('Công Trình'), icon: Building2 }
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -72,6 +73,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectProject
 }) => {
   const [showQueue, setShowQueue] = useState(false);
+  const { language, setLanguage } = useLanguage();
   const offlineCount = offlineQueue.length;
 
   return (
@@ -86,8 +88,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {profile && (
-              <Badge tone="neutral" className="gap-1" title={`Vai trò: ${ROLE_LABELS[profile.role]}`}>
-                {ROLE_LABELS[profile.role]}
+              <Badge tone="neutral" className="gap-1" title={`${t('Vai trò')}: ${roleLabel(profile.role)}`}>
+                {roleLabel(profile.role)}
               </Badge>
             )}
           </div>
@@ -100,8 +102,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onClick={() => setShowQueue((v) => !v)}
                 className="pill gap-1.5 h-auto px-2.5 py-1 bg-warning-soft text-warning border border-warning/40 font-semibold text-xs cursor-pointer"
                 aria-expanded={showQueue}
-                aria-label="Xem hàng chờ đồng bộ"
-                title="Xem hàng chờ đồng bộ"
+                aria-label={t('Xem hàng chờ đồng bộ')}
+                title={t('Xem hàng chờ đồng bộ')}
               >
                 {isOnline ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
                 <span className="hidden xs:inline">{isOnline ? 'Online' : 'Offline'}</span>
@@ -113,7 +115,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <Badge
                 tone={isOnline ? 'primary' : 'warning'}
                 className="gap-1.5 h-auto px-2.5 py-1 normal-case tracking-normal text-xs"
-                title={isOnline ? 'Đã kết nối' : 'Mất kết nối — nhật ký lưu trên máy'}
+                title={isOnline ? t('Đã kết nối') : t('Mất kết nối — nhật ký lưu trên máy')}
               >
                 {isOnline ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
                 <span className="hidden xs:inline">{isOnline ? 'Online' : 'Offline'}</span>
@@ -131,10 +133,19 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
 
             <button
+              onClick={() => setLanguage(language === 'vi' ? 'en' : 'vi')}
+              className="icon-btn icon-btn-sm border border-border px-2 text-xs font-bold uppercase tracking-wide"
+              title={language === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
+              aria-label={language === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
+            >
+              {language === 'vi' ? 'VI' : 'EN'}
+            </button>
+
+            <button
               onClick={onToggleTheme}
               className="icon-btn icon-btn-sm border border-border"
-              title={theme === 'dark' ? 'Chuyển sang nền sáng (dùng ngoài trời)' : 'Chuyển sang nền tối'}
-              aria-label="Đổi giao diện sáng/tối"
+              title={theme === 'dark' ? t('Chuyển sang nền sáng (dùng ngoài trời)') : t('Chuyển sang nền tối')}
+              aria-label={t('Đổi giao diện sáng/tối')}
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -143,8 +154,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 onClick={onSignOut}
                 className="icon-btn icon-btn-sm border border-border gap-1.5 px-2"
-                title={`${profile.display_name || ''} — Đăng xuất`}
-                aria-label="Đăng xuất"
+                title={`${profile.display_name || ''} — ${t('Đăng xuất')}`}
+                aria-label={t('Đăng xuất')}
               >
                 <span className="w-6 h-6 rounded-full bg-accent text-accent-ink text-xs font-bold flex items-center justify-center shrink-0">
                   {initials(profile)}
@@ -167,11 +178,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             <select
               value={activeProject?.id || ''}
               onChange={(e) => onSelectProject(e.target.value || null)}
-              aria-label="Chọn công trình"
+              aria-label={t('Chọn công trình')}
               className="field w-full appearance-none pl-9 pr-9 py-2 text-sm font-bold cursor-pointer"
             >
               <option value="">
-                {projects.length === 0 ? '— Chưa có công trình nào —' : '— Chọn công trình —'}
+                {projects.length === 0 ? t('— Chưa có công trình nào —') : t('— Chọn công trình —')}
               </option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -193,7 +204,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           different affordance. */}
       <nav
         className="hidden lg:block sticky top-[57px] z-30 w-full bg-paper/95 backdrop-blur-md border-b border-border"
-        aria-label="Điều hướng chính"
+        aria-label={t('Điều hướng chính')}
       >
         <div className="mx-auto w-full max-w-[1400px] px-4 flex gap-1">
           {TABS.map(({ id, label, icon: Icon }) => {
@@ -220,7 +231,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Mobile navigation */}
       <nav
         className="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-md bg-card border border-border rounded-[20px] p-1.5 shadow-lg"
-        aria-label="Điều hướng chính"
+        aria-label={t('Điều hướng chính')}
       >
         <div className="grid grid-cols-5 gap-1">
           {TABS.map(({ id, label, icon: Icon }) => {

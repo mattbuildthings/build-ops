@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from '../lib/expenseTypes';
-import { CATEGORY_LABELS } from '../lib/expenseLabels';
+import { categoryLabel } from '../lib/expenseLabels';
 import {
   deleteVendorQuotation,
   formatVnd,
@@ -14,6 +14,7 @@ import { Button } from './ui/Button';
 import { Dialog } from './ui/Dialog';
 import { Input } from './ui/Input';
 import { Select } from './ui/Select';
+import { t } from '../lib/i18n';
 
 /**
  * Record a vendor contract or quotation.
@@ -116,7 +117,7 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
 
     const payload = {
       vendorName: trimmed,
-      title: title.trim() || `Hợp đồng ${trimmed}`,
+      title: title.trim() || `${t('Hợp đồng')} ${trimmed}`,
       category,
       subCategory: subCategory.trim() || undefined,
       amount,
@@ -134,7 +135,7 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
       onSaved();
       onClose();
     } else {
-      setError('Không lưu được. Kiểm tra kết nối và quyền ghi, rồi thử lại.');
+      setError(t('Không lưu được. Kiểm tra kết nối và quyền ghi, rồi thử lại.'));
     }
   };
 
@@ -148,13 +149,13 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
       onSaved();
       onClose();
     } else {
-      setError('Không xóa được. Kiểm tra quyền ghi, rồi thử lại.');
+      setError(t('Không xóa được. Kiểm tra quyền ghi, rồi thử lại.'));
     }
   };
 
   return (
     <Dialog
-      title={existing ? 'Sửa hợp đồng / báo giá' : 'Nhập hợp đồng / báo giá'}
+      title={existing ? t('Sửa hợp đồng / báo giá') : t('Nhập hợp đồng / báo giá')}
       onClose={onClose}
       size="lg"
       footer={
@@ -165,15 +166,11 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
               onClick={() => setConfirmingDelete(true)}
               disabled={saving}
               className="mr-auto"
-            >
-              Xóa
-            </Button>
+            >{t('Xóa')}</Button>
           )}
-          <Button variant="ghost" onClick={onClose} disabled={saving}>
-            Hủy
-          </Button>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>{t('Hủy')}</Button>
           <Button variant="primary" onClick={handleSave} disabled={!valid || saving}>
-            {saving ? 'Đang lưu…' : 'Lưu hợp đồng'}
+            {saving ? t('Đang lưu…') : t('Lưu hợp đồng')}
           </Button>
         </>
       }
@@ -181,10 +178,10 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
       <div className="grid gap-3 pb-1">
         <div>
           <Input
-            label="Nhà cung cấp *"
+            label={t('Nhà cung cấp *')}
             value={vendorName}
             onChange={(e) => setVendorName(e.target.value)}
-            placeholder="CTY CP SẮT THÉP NAM VIỆT"
+            placeholder={t('CTY CP SẮT THÉP NAM VIỆT')}
             list="known-vendors"
           />
           <datalist id="known-vendors">
@@ -205,38 +202,29 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
         {trimmed !== '' && !exactMatch && nearMatch && (
           <div className="flex items-start gap-2 rounded-[8px] bg-warning-soft p-2.5 -mt-1">
             <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
-            <div className="text-xs text-ink-soft">
-              Gần giống <strong>{nearMatch}</strong> đã có trong sổ.
-              <button
+            <div className="text-xs text-ink-soft">{t('Gần giống')}<strong>{nearMatch}</strong>{t('đã có trong sổ.')}<button
                 type="button"
                 onClick={() => setVendorName(nearMatch)}
                 className="ml-1 underline text-accent"
-              >
-                Dùng tên đó
-              </button>
-              <span className="block text-ink-faint mt-0.5">
-                Tên phải trùng khớp thì hợp đồng mới đối chiếu được với chi phí đã trả.
-              </span>
+              >{t('Dùng tên đó')}</button>
+              <span className="block text-ink-faint mt-0.5">{t('Tên phải trùng khớp thì hợp đồng mới đối chiếu được với chi phí đã trả.')}</span>
             </div>
           </div>
         )}
 
         {trimmed !== '' && !exactMatch && !nearMatch && knownVendors.length > 0 && (
-          <p className="text-xs text-ink-faint -mt-1">
-            Nhà cung cấp mới — chưa có chi phí nào mang tên này. Bình thường nếu hợp
-            đồng ký trước hóa đơn đầu tiên.
-          </p>
+          <p className="text-xs text-ink-faint -mt-1">{t('Nhà cung cấp mới — chưa có chi phí nào mang tên này. Bình thường nếu hợp đồng ký trước hóa đơn đầu tiên.')}</p>
         )}
 
         <Input
-          label="Tên hợp đồng"
+          label={t('Tên hợp đồng')}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder={trimmed ? `Hợp đồng ${trimmed}` : 'Hợp đồng cung cấp vật tư'}
+          placeholder={trimmed ? `${t('Hợp đồng')} ${trimmed}` : t('Hợp đồng cung cấp vật tư')}
         />
 
         <Input
-          label="Giá trị hợp đồng (VND) *"
+          label={t('Giá trị hợp đồng (VND) *')}
           inputMode="numeric"
           value={amountStr}
           onChange={(e) => setAmountStr(e.target.value)}
@@ -248,44 +236,41 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
         )}
 
         <Select
-          label="Hạng mục *"
+          label={t('Hạng mục *')}
           value={category}
           onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
-          options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))}
+          options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: categoryLabel(c) }))}
         />
 
         <Input
-          label="Hạng mục phụ"
+          label={t('Hạng mục phụ')}
           value={subCategory}
           onChange={(e) => setSubCategory(e.target.value)}
-          placeholder="Sắt thép D10–D25"
+          placeholder={t('Sắt thép D10–D25')}
         />
 
         <div className="grid grid-cols-2 gap-2">
           <Select
-            label="Trạng thái"
+            label={t('Trạng thái')}
             value={status}
             onChange={(e) => setStatus(e.target.value as 'signed' | 'draft')}
             options={[
-              { value: 'signed', label: 'Đã ký' },
-              { value: 'draft', label: 'Báo giá' }
+              { value: 'signed', label: t('Đã ký') },
+              { value: 'draft', label: t('Báo giá') }
             ]}
           />
-          <Input label="Ngày *" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Input label={t('Ngày *')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
 
         {/* Only signed contracts count toward the balance, so say so here
             rather than letting someone wonder why a quote changed nothing. */}
-        <p className="text-xs text-ink-faint -mt-1">
-          Chỉ hợp đồng <strong>đã ký</strong> được tính vào số dư đối chiếu. Báo giá
-          chỉ để tham khảo.
-        </p>
+        <p className="text-xs text-ink-faint -mt-1">{t('Chỉ hợp đồng')}<strong>{t('đã ký')}</strong>{t('được tính vào số dư đối chiếu. Báo giá chỉ để tham khảo.')}</p>
 
         <Input
-          label="Ghi chú"
+          label={t('Ghi chú')}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Thanh toán 3 đợt, bảo hành 12 tháng"
+          placeholder={t('Thanh toán 3 đợt, bảo hành 12 tháng')}
         />
 
         {confirmingDelete && existing && (
@@ -297,17 +282,15 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
             </p>
             <div className="flex gap-2">
               <Button variant="danger" size="sm" onClick={handleDelete} disabled={saving}>
-                {saving ? 'Đang xóa…' : 'Xóa hẳn'}
+                {saving ? t('Đang xóa…') : t('Xóa hẳn')}
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => setConfirmingDelete(false)}>
-                Giữ lại
-              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setConfirmingDelete(false)}>{t('Giữ lại')}</Button>
             </div>
           </div>
         )}
 
         {!valid && (
-          <p className="text-xs text-ink-faint">Cần có nhà cung cấp, giá trị và ngày.</p>
+          <p className="text-xs text-ink-faint">{t('Cần có nhà cung cấp, giá trị và ngày.')}</p>
         )}
         {error && <p className="text-xs text-danger">{error}</p>}
       </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Sparkles } from 'lucide-react';
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from '../lib/expenseTypes';
-import { CATEGORY_LABELS } from '../lib/expenseLabels';
+import { categoryLabel } from '../lib/expenseLabels';
 import { createExpense, formatVnd, updateExpense, type Expense } from '../lib/expenses';
 import { signedReceiptUrl } from '../lib/expenseMedia';
 import { Badge } from './ui/Badge';
@@ -9,6 +9,7 @@ import { Button } from './ui/Button';
 import { Dialog } from './ui/Dialog';
 import { Input } from './ui/Input';
 import { Select } from './ui/Select';
+import { t } from '../lib/i18n';
 
 /**
  * One form for every way an expense is created or changed.
@@ -162,12 +163,12 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
       onSaved();
       onClose();
     } else {
-      setError('Không lưu được. Kiểm tra kết nối rồi thử lại.');
+      setError(t('Không lưu được. Kiểm tra kết nối rồi thử lại.'));
     }
   };
 
   const title =
-    mode === 'review' ? 'Kiểm tra hóa đơn' : mode === 'edit' ? 'Sửa chi phí' : 'Nhập chi phí';
+    mode === 'review' ? t('Kiểm tra hóa đơn') : mode === 'edit' ? t('Sửa chi phí') : t('Nhập chi phí');
 
   return (
     <Dialog
@@ -176,11 +177,9 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
       size="lg"
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} disabled={saving}>
-            Hủy
-          </Button>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>{t('Hủy')}</Button>
           <Button variant="primary" onClick={handleSave} disabled={!valid || saving}>
-            {saving ? 'Đang lưu…' : mode === 'edit' ? 'Lưu' : 'Thêm vào sổ'}
+            {saving ? t('Đang lưu…') : mode === 'edit' ? t('Lưu') : t('Thêm vào sổ')}
           </Button>
         </>
       }
@@ -191,7 +190,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
           <div className="rounded-[8px] bg-card-alt p-3">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-accent shrink-0" />
-              <span className="text-xs font-semibold text-ink">AI đã đọc hóa đơn</span>
+              <span className="text-xs font-semibold text-ink">{t('AI đã đọc hóa đơn')}</span>
               {ocr.confidenceScore != null && (
                 <Badge
                   tone={
@@ -209,10 +208,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
             {ocr.aiReasoning && <p className="text-xs text-ink-soft mt-1.5">{ocr.aiReasoning}</p>}
             {/* Said plainly, because the predecessor auto-filed high scores as
                 verified and that is exactly how invented numbers got in. */}
-            <p className="text-xs text-ink-faint mt-1.5">
-              Hãy đối chiếu với hóa đơn trước khi lưu. Mọi khoản đều ở trạng thái
-              “cần kiểm tra” cho đến khi bạn xác minh.
-            </p>
+            <p className="text-xs text-ink-faint mt-1.5">{t('Hãy đối chiếu với hóa đơn trước khi lưu. Mọi khoản đều ở trạng thái “cần kiểm tra” cho đến khi bạn xác minh.')}</p>
           </div>
         )}
 
@@ -220,7 +216,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
           <a href={receiptUrl} target="_blank" rel="noreferrer" className="block">
             <img
               src={receiptUrl}
-              alt="Hóa đơn"
+              alt={t('Hóa đơn')}
               className="w-full max-h-52 object-contain rounded-[8px] border-2 border-border bg-card-alt"
             />
           </a>
@@ -228,7 +224,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
 
         {/* Amount — the field that matters most, so it leads and is biggest */}
         <Input
-          label="Số tiền (VND) *"
+          label={t('Số tiền (VND) *')}
           inputMode="numeric"
           value={draft.amount}
           onChange={(e) => set('amount', e.target.value)}
@@ -242,55 +238,47 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
         {mismatch && (
           <div className="flex items-start gap-2 rounded-[8px] bg-warning-soft p-2.5">
             <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
-            <div className="text-xs text-ink-soft">
-              Số lượng × đơn giá = <strong className="font-mono">{formatVnd(derived!)}</strong>,
-              khác với tổng đã nhập.
-              <button
+            <div className="text-xs text-ink-soft">{t('Số lượng × đơn giá =')}<strong className="font-mono">{formatVnd(derived!)}</strong>{t(', khác với tổng đã nhập.')}<button
                 type="button"
                 onClick={() => set('amount', String(derived))}
                 className="ml-1 underline text-accent"
-              >
-                Dùng số này
-              </button>
-              <span className="block text-ink-faint mt-0.5">
-                Tổng trên hóa đơn luôn được ưu tiên — chênh lệch thường do VAT hoặc
-                làm tròn.
-              </span>
+              >{t('Dùng số này')}</button>
+              <span className="block text-ink-faint mt-0.5">{t('Tổng trên hóa đơn luôn được ưu tiên — chênh lệch thường do VAT hoặc làm tròn.')}</span>
             </div>
           </div>
         )}
 
         <Input
-          label="Nhà cung cấp *"
+          label={t('Nhà cung cấp *')}
           value={draft.merchant}
           onChange={(e) => set('merchant', e.target.value)}
-          placeholder="ĐẠI LÝ XI MĂNG MINH ĐỨC"
+          placeholder={t('ĐẠI LÝ XI MĂNG MINH ĐỨC')}
         />
 
         <Select
-          label="Hạng mục *"
+          label={t('Hạng mục *')}
           value={draft.category}
           onChange={(e) => set('category', e.target.value as ExpenseCategory)}
-          options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))}
+          options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: categoryLabel(c) }))}
         />
 
         <Input
-          label="Hạng mục phụ"
+          label={t('Hạng mục phụ')}
           value={draft.subCategory}
           onChange={(e) => set('subCategory', e.target.value)}
-          placeholder="Xi Măng Holcim & Gạch Ống"
+          placeholder={t('Xi Măng Holcim & Gạch Ống')}
         />
 
         <div className="grid grid-cols-3 gap-2">
           <Input
-            label="Số lượng"
+            label={t('Số lượng')}
             inputMode="decimal"
             value={draft.quantity}
             onChange={(e) => set('quantity', e.target.value)}
           />
-          <Input label="Đơn vị" value={draft.unit} onChange={(e) => set('unit', e.target.value)} placeholder="bao" />
+          <Input label={t('Đơn vị')} value={draft.unit} onChange={(e) => set('unit', e.target.value)} placeholder="bao" />
           <Input
-            label="Đơn giá"
+            label={t('Đơn giá')}
             inputMode="numeric"
             value={draft.unitCost}
             onChange={(e) => set('unitCost', e.target.value)}
@@ -299,13 +287,13 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
 
         <div className="grid grid-cols-2 gap-2">
           <Input
-            label="Ngày *"
+            label={t('Ngày *')}
             type="date"
             value={draft.date}
             onChange={(e) => set('date', e.target.value)}
           />
           <Input
-            label="Công"
+            label={t('Công')}
             inputMode="decimal"
             value={draft.manDays}
             onChange={(e) => set('manDays', e.target.value)}
@@ -313,26 +301,24 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
         </div>
 
         <Select
-          label="Thanh toán"
+          label={t('Thanh toán')}
           value={draft.paymentMethod}
           onChange={(e) => set('paymentMethod', e.target.value as ExpenseDraft['paymentMethod'])}
           options={[
-            { value: 'tiền_mặt', label: 'Tiền mặt' },
-            { value: 'chuyển_khoản', label: 'Chuyển khoản' }
+            { value: 'tiền_mặt', label: t('Tiền mặt') },
+            { value: 'chuyển_khoản', label: t('Chuyển khoản') }
           ]}
         />
 
         <Input
-          label="Ghi chú"
+          label={t('Ghi chú')}
           value={draft.note}
           onChange={(e) => set('note', e.target.value)}
-          placeholder="Xi Măng Holcim, Gạch Ống, D8 142"
+          placeholder={t('Xi Măng Holcim, Gạch Ống, D8 142')}
         />
 
         {!valid && (
-          <p className="text-xs text-ink-faint">
-            Cần có số tiền, nhà cung cấp và ngày.
-          </p>
+          <p className="text-xs text-ink-faint">{t('Cần có số tiền, nhà cung cấp và ngày.')}</p>
         )}
         {error && <p className="text-xs text-danger">{error}</p>}
       </div>

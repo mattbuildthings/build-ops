@@ -1,6 +1,6 @@
 import type { Expense, VendorQuotation } from './expenses';
 import type { CategoryTotal } from './expenseMath';
-import { CATEGORY_LABELS } from './expenseLabels';
+import { categoryLabel } from './expenseLabels';
 
 /**
  * Export the ledger and the BVA as tabular data.
@@ -52,7 +52,7 @@ export function buildLedgerSheet(expenses: Expense[]): Sheet {
       .map((e) => [
         e.date,
         e.merchant,
-        CATEGORY_LABELS[e.category],
+        categoryLabel(e.category),
         e.subCategory ?? '',
         money(e.amount),
         e.quantity != null ? String(e.quantity) : '',
@@ -71,7 +71,7 @@ export function buildBvaSheet(totals: CategoryTotal[]): Sheet {
     name: 'BVA',
     headers: ['Hạng mục', 'Dự toán (VND)', 'Thực chi (VND)', 'Còn lại (VND)', '% Đã dùng', 'Số khoản'],
     rows: totals.map((t) => [
-      CATEGORY_LABELS[t.category],
+      categoryLabel(t.category),
       money(t.budget),
       money(t.total),
       money(t.remaining),

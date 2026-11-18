@@ -1,3 +1,4 @@
+import { t } from './i18n';
 export interface ExtractedData {
   job_number?: string;
   category: string;
@@ -71,12 +72,19 @@ export type EntryStatus = 'draft' | 'filed' | 'archived' | 'error';
 //           than becoming an unlabelled role if one ever turns up.
 export type UserRole = 'admin' | 'user' | 'guest' | 'pending';
 
-export const ROLE_LABELS: Record<UserRole, string> = {
-  admin: 'Quản trị',
-  user: 'Người dùng',
-  guest: 'Khách (chỉ xem)',
-  pending: 'Chờ duyệt'
-};
+/**
+ * Rendered as a badge and inside prose, so it is UI chrome rather than data
+ * and follows the language toggle. A function, not a constant: a module-level
+ * object would capture whichever language was active when the module first
+ * evaluated and then never change.
+ */
+export const roleLabel = (r: UserRole): string =>
+  ({
+    admin: t('Quản trị'),
+    user: t('Người dùng'),
+    guest: t('Khách (chỉ xem)'),
+    pending: t('Chờ duyệt')
+  })[r];
 
 /** Roles an admin can assign from the team panel. `pending` is a state an
  *  account arrives in, not a role you hand someone, so it is not offered. */

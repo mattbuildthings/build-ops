@@ -1,4 +1,5 @@
 import type { ExpenseCategory } from './expenseTypes';
+import { getLanguage } from './i18n';
 
 /**
  * Display metadata for the nine construction cost categories.
@@ -49,6 +50,21 @@ export const CATEGORY_ICONS: Record<ExpenseCategory, string> = {
   chi_phí_khác: 'HelpCircle'
 };
 
-export function categoryLabel(c: ExpenseCategory, language: 'vi' | 'en' = 'vi'): string {
+/**
+ * The category name in the current language.
+ *
+ * This used to default to `'vi'` and every call site took the default, so
+ * CATEGORY_LABELS_EN sat unused and the nine categories stayed Vietnamese
+ * with the app in English -- on every chip, every ledger row and every budget
+ * line, which is most of the words on the expense screens.
+ *
+ * Not routed through `t()`: both maps are keyed by the taxonomy code, which
+ * is the stable identifier. Going via the Vietnamese text would make the
+ * label depend on a string that is itself a translation.
+ */
+export function categoryLabel(
+  c: ExpenseCategory,
+  language: 'vi' | 'en' = getLanguage()
+): string {
   return language === 'en' ? CATEGORY_LABELS_EN[c] : CATEGORY_LABELS[c];
 }

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from '../lib/expenseTypes';
-import { CATEGORY_LABELS } from '../lib/expenseLabels';
+import { categoryLabel } from '../lib/expenseLabels';
 import { formatVnd, setCategoryBudget, type CategoryBudgets } from '../lib/expenses';
 import { Button } from './ui/Button';
 import { Dialog } from './ui/Dialog';
 import { Input } from './ui/Input';
+import { t } from '../lib/i18n';
 
 /**
  * Set the nine category budgets.
@@ -70,37 +71,33 @@ export const BudgetEditorModal: React.FC<BudgetEditorModalProps> = ({
       onSaved();
       onClose();
     } else {
-      setError('Một số hạng mục không lưu được. Chỉ quản lý mới đặt được dự toán.');
+      setError(t('Một số hạng mục không lưu được. Chỉ quản lý mới đặt được dự toán.'));
     }
   };
 
   return (
     <Dialog
-      title="Đặt dự toán theo hạng mục"
+      title={t('Đặt dự toán theo hạng mục')}
       onClose={onClose}
       size="lg"
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} disabled={saving}>
-            Hủy
-          </Button>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>{t('Hủy')}</Button>
           <Button variant="primary" onClick={handleSave} disabled={saving}>
-            {saving ? 'Đang lưu…' : 'Lưu dự toán'}
+            {saving ? t('Đang lưu…') : t('Lưu dự toán')}
           </Button>
         </>
       }
     >
       <div className="grid gap-2.5 pb-1">
-        <p className="text-xs text-ink-faint">
-          Để trống nghĩa là chưa đặt dự toán — hạng mục đó sẽ không báo vượt.
-        </p>
+        <p className="text-xs text-ink-faint">{t('Để trống nghĩa là chưa đặt dự toán — hạng mục đó sẽ không báo vượt.')}</p>
 
         {EXPENSE_CATEGORIES.map((c) => {
           const v = parseVnd(draft[c] ?? '');
           return (
             <div key={c}>
               <Input
-                label={CATEGORY_LABELS[c as ExpenseCategory]}
+                label={categoryLabel(c as ExpenseCategory)}
                 inputMode="numeric"
                 value={draft[c] ?? ''}
                 onChange={(e) => setDraft((d) => ({ ...d, [c]: e.target.value }))}
@@ -115,7 +112,7 @@ export const BudgetEditorModal: React.FC<BudgetEditorModalProps> = ({
         })}
 
         <div className="flex items-baseline justify-between gap-2 border-t border-border pt-2.5 mt-1">
-          <span className="text-sm font-bold text-ink">Tổng dự toán</span>
+          <span className="text-sm font-bold text-ink">{t('Tổng dự toán')}</span>
           <span className="font-mono text-base text-ink tabular-nums">{formatVnd(total)}</span>
         </div>
 

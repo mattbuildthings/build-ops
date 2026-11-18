@@ -5,6 +5,7 @@ import { GripVertical, CheckCircle2, Circle, Trash2, Calendar, Pencil, ExternalL
 import { TodoItem, TodoPriority, UserProfile } from '../lib/types';
 import { displayName } from '../lib/session';
 import { Badge } from './ui/Badge';
+import { t } from '../lib/i18n';
 
 interface TodoItemRowProps {
   item: TodoItem;
@@ -22,7 +23,7 @@ interface TodoItemRowProps {
 }
 
 const PRIORITY_ORDER: TodoPriority[] = ['low', 'normal', 'high'];
-const PRIORITY_LABEL: Record<TodoPriority, string> = { low: 'Thấp', normal: 'Vừa', high: 'Cao' };
+const PRIORITY_LABEL: Record<TodoPriority, string> = { low: t('Thấp'), normal: t('Vừa'), high: 'Cao' };
 const PRIORITY_TONE: Record<TodoPriority, 'neutral' | 'info' | 'danger'> = {
   low: 'neutral',
   normal: 'info',
@@ -100,7 +101,7 @@ export const TodoItemRow: React.FC<TodoItemRowProps> = ({
             {...attributes}
             {...listeners}
             className="icon-btn icon-btn-sm text-ink-soft hover:text-ink cursor-grab active:cursor-grabbing shrink-0 touch-none"
-            aria-label="Kéo để sắp xếp"
+            aria-label={t('Kéo để sắp xếp')}
           >
             <GripVertical className="w-4 h-4" />
           </button>
@@ -111,7 +112,7 @@ export const TodoItemRow: React.FC<TodoItemRowProps> = ({
         <button
           onClick={() => onToggleDone(item)}
           className="shrink-0 text-ink-soft hover:text-accent transition cursor-pointer"
-          aria-label={item.is_done ? 'Đánh dấu chưa xong' : 'Đánh dấu đã xong'}
+          aria-label={item.is_done ? t('Đánh dấu chưa xong') : t('Đánh dấu đã xong')}
         >
           {item.is_done ? (
             <CheckCircle2 className="w-4.5 h-4.5 text-accent" />
@@ -152,7 +153,7 @@ export const TodoItemRow: React.FC<TodoItemRowProps> = ({
           <button
             onClick={() => setIsEditing(true)}
             className="shrink-0 icon-btn icon-btn-sm text-ink-soft hover:text-ink transition cursor-pointer"
-            aria-label="Sửa nội dung"
+            aria-label={t('Sửa nội dung')}
           >
             <Pencil className="w-3.5 h-3.5" />
           </button>
@@ -162,8 +163,8 @@ export const TodoItemRow: React.FC<TodoItemRowProps> = ({
           <button
             onClick={() => onOpenEntry(item.entry_id!)}
             className="shrink-0 icon-btn icon-btn-sm text-ink-soft hover:text-accent transition cursor-pointer"
-            aria-label="Xem nhật ký gốc"
-            title="Xem nhật ký gốc"
+            aria-label={t('Xem nhật ký gốc')}
+            title={t('Xem nhật ký gốc')}
           >
             <ExternalLink className="w-3.5 h-3.5" />
           </button>
@@ -172,7 +173,7 @@ export const TodoItemRow: React.FC<TodoItemRowProps> = ({
         <button
           onClick={() => onDelete(item)}
           className="shrink-0 icon-btn icon-btn-sm text-ink-soft hover:text-danger transition cursor-pointer"
-          aria-label="Xóa mục"
+          aria-label={t('Xóa mục')}
         >
           <Trash2 className="w-3.5 h-3.5" />
         </button>
@@ -182,8 +183,7 @@ export const TodoItemRow: React.FC<TodoItemRowProps> = ({
       {carriedOver && (
         <div className="pl-8">
           <Badge tone="warning" className="gap-1 !h-auto !px-2 !py-0.5 !normal-case !tracking-normal">
-            <History className="w-3 h-3" /> Mang từ tuần trước
-          </Badge>
+            <History className="w-3 h-3" />{t('Mang từ tuần trước')}</Badge>
         </div>
       )}
 
@@ -198,7 +198,7 @@ export const TodoItemRow: React.FC<TodoItemRowProps> = ({
           />
         </div>
 
-        <button onClick={cyclePriority} className="cursor-pointer" title="Đổi mức độ ưu tiên">
+        <button onClick={cyclePriority} className="cursor-pointer" title={t('Đổi mức độ ưu tiên')}>
           <Badge tone={PRIORITY_TONE[priority]} className="!h-auto !px-2 !py-0.5 !normal-case !tracking-normal">
             {PRIORITY_LABEL[priority]}
           </Badge>
@@ -208,9 +208,9 @@ export const TodoItemRow: React.FC<TodoItemRowProps> = ({
           value={item.assignee_id || ''}
           onChange={(e) => onAssigneeChange(item, e.target.value || null)}
           className="bg-transparent text-xs text-ink-soft focus:outline-none cursor-pointer max-w-[110px]"
-          title="Người phụ trách"
+          title={t('Người phụ trách')}
         >
-          <option value="">Chưa giao</option>
+          <option value="">{t('Chưa giao')}</option>
           {teamList.map((p) => (
             <option key={p.user_id} value={p.user_id}>
               {displayName(p)}
@@ -222,7 +222,7 @@ export const TodoItemRow: React.FC<TodoItemRowProps> = ({
           <Badge
             tone="primary"
             className="!h-auto !px-2 !py-0.5 font-mono !normal-case tracking-wider shrink-0 ml-auto"
-            title="Mã công việc"
+            title={t('Mã công việc')}
           >
             {item.job_number}
           </Badge>

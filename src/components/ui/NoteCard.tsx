@@ -1,5 +1,6 @@
 import React from 'react';
 import { Camera, Mic } from 'lucide-react';
+import { t } from '../../lib/i18n';
 
 /** Ported from .claude/skills/site-ops-design/components/notes/NoteCard.jsx. */
 export interface NoteCardProps {
@@ -36,7 +37,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
       </div>
     </div>
     <div className={'text-[11px] font-semibold self-start shrink-0 ' + (synced ? 'text-positive' : 'text-warning')}>
-      {synced ? 'ĐÃ ĐỒNG BỘ' : 'CHỜ ĐỒNG BỘ'}
+      {synced ? t('ĐÃ ĐỒNG BỘ') : t('CHỜ ĐỒNG BỘ')}
     </div>
   </div>
 );

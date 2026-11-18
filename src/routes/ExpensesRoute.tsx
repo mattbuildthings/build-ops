@@ -12,7 +12,7 @@ import {
   X
 } from 'lucide-react';
 import { Project, UserProfile } from '../lib/types';
-import { CATEGORY_LABELS } from '../lib/expenseLabels';
+import { categoryLabel } from '../lib/expenseLabels';
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from '../lib/expenseTypes';
 import {
   cashPosition,
@@ -33,6 +33,7 @@ import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { ExpenseFormModal, type ExpenseDraft, type ExpenseFormMode } from '../components/ExpenseFormModal';
 import { ReceiptCaptureModal } from '../components/ReceiptCaptureModal';
+import { t } from '../lib/i18n';
 
 /**
  * Chi Phí — the expense ledger and cash position for the active project.
@@ -196,15 +197,9 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
     return (
       <div className="px-4 py-10 text-center">
         <Receipt className="w-10 h-10 mx-auto text-ink-faint" />
-        <h2 className="font-display text-xl uppercase tracking-wide text-ink mt-3">
-          Chưa chọn công trình
-        </h2>
-        <p className="text-sm text-ink-soft mt-1 mb-4">
-          Chi phí được ghi theo từng công trình. Hãy chọn một công trình trước.
-        </p>
-        <Button variant="primary" size="sm" onClick={onGoToProjects}>
-          Chọn công trình
-        </Button>
+        <h2 className="font-display text-xl uppercase tracking-wide text-ink mt-3">{t('Chưa chọn công trình')}</h2>
+        <p className="text-sm text-ink-soft mt-1 mb-4">{t('Chi phí được ghi theo từng công trình. Hãy chọn một công trình trước.')}</p>
+        <Button variant="primary" size="sm" onClick={onGoToProjects}>{t('Chọn công trình')}</Button>
       </div>
     );
   }
@@ -216,7 +211,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
         <Card padding="p-3">
           <div className="flex items-center gap-1.5 text-ink-faint">
             <Banknote className="w-4 h-4" />
-            <span className="text-xs uppercase tracking-wider font-display">Ngân hàng</span>
+            <span className="text-xs uppercase tracking-wider font-display">{t('Ngân hàng')}</span>
           </div>
           <p
             className={`font-mono text-base mt-1 tabular-nums ${
@@ -229,7 +224,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
         <Card padding="p-3">
           <div className="flex items-center gap-1.5 text-ink-faint">
             <Wallet className="w-4 h-4" />
-            <span className="text-xs uppercase tracking-wider font-display">Tiền mặt</span>
+            <span className="text-xs uppercase tracking-wider font-display">{t('Tiền mặt')}</span>
           </div>
           <p
             className={`font-mono text-base mt-1 tabular-nums ${
@@ -245,7 +240,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
         <Card padding="p-3" className="hidden lg:block">
           <div className="flex items-center gap-1.5 text-ink-faint">
             <Wallet className="w-4 h-4" />
-            <span className="text-xs uppercase tracking-wider font-display">Tổng khả dụng</span>
+            <span className="text-xs uppercase tracking-wider font-display">{t('Tổng khả dụng')}</span>
           </div>
           <p className="font-mono text-base mt-1 tabular-nums text-ink">
             {formatVnd(position.bank + position.cash)}
@@ -254,14 +249,14 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
         <Card padding="p-3" className="hidden lg:block">
           <div className="flex items-center gap-1.5 text-ink-faint">
             <AlertTriangle className="w-4 h-4" />
-            <span className="text-xs uppercase tracking-wider font-display">Cần kiểm tra</span>
+            <span className="text-xs uppercase tracking-wider font-display">{t('Cần kiểm tra')}</span>
           </div>
           <p
             className={`font-mono text-base mt-1 tabular-nums ${
               needsCheck > 0 ? 'text-warning' : 'text-ink'
             }`}
           >
-            {needsCheck} khoản
+            {needsCheck} {t('khoản')}
           </p>
         </Card>
       </div>
@@ -273,8 +268,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
         >
           <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
           <span className="text-sm text-ink-soft">
-            <strong className="text-ink">{needsCheck}</strong> khoản cần kiểm tra
-          </span>
+            <strong className="text-ink">{needsCheck}</strong>{t('khoản cần kiểm tra')}</span>
         </button>
       )}
 
@@ -285,10 +279,10 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
           <Input
             value={search}
             onChange={(ev) => setSearch(ev.target.value)}
-            placeholder="Tìm nhà cung cấp, ghi chú…"
+            placeholder={t('Tìm nhà cung cấp, ghi chú…')}
             className="pl-9"
             wrapperClassName="w-full"
-            aria-label="Tìm chi phí"
+            aria-label={t('Tìm chi phí')}
           />
         </div>
         <Button
@@ -297,10 +291,8 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
           onClick={() => setShowFilters((v) => !v)}
           icon={<Filter className="w-4 h-4" />}
           className="shrink-0 lg:hidden"
-          aria-label="Bộ lọc"
-        >
-          Lọc
-        </Button>
+          aria-label={t('Bộ lọc')}
+        >{t('Lọc')}</Button>
 
         {/* At desk width the filters are always on screen. Hiding two selects
             behind a toggle saves vertical space a phone needs and a monitor
@@ -309,25 +301,23 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
           <Select
             value={status}
             onChange={(ev) => setStatus(ev.target.value as StatusFilter)}
-            aria-label="Trạng thái"
+            aria-label={t('Trạng thái')}
             options={[
-              { value: 'all', label: 'Mọi trạng thái' },
-              { value: 'cần_kiểm_tra', label: 'Cần kiểm tra' },
-              { value: 'đã_xác_minh', label: 'Đã xác minh' }
+              { value: 'all', label: t('Mọi trạng thái') },
+              { value: 'cần_kiểm_tra', label: t('Cần kiểm tra') },
+              { value: 'đã_xác_minh', label: t('Đã xác minh') }
             ]}
           />
           {filtersActive && (
-            <Button variant="ghost" size="sm" onClick={clearFilters} icon={<X className="w-4 h-4" />}>
-              Xóa lọc
-            </Button>
+            <Button variant="ghost" size="sm" onClick={clearFilters} icon={<X className="w-4 h-4" />}>{t('Xóa lọc')}</Button>
           )}
         </div>
       </div>
 
       {/* Category chips, desk only. The same state the mobile Select writes. */}
       <div className="hidden lg:flex flex-wrap gap-1.5 mt-3">
-        {([{ value: 'all' as const, label: `Tất cả (${live.length})` }].concat(
-          EXPENSE_CATEGORIES.map((c) => ({ value: c as never, label: CATEGORY_LABELS[c] }))
+        {([{ value: 'all' as const, label: `${t('Tất cả')} (${live.length})` }].concat(
+          EXPENSE_CATEGORIES.map((c) => ({ value: c as never, label: categoryLabel(c) }))
         )).map(({ value, label }) => (
           <button
             key={value}
@@ -348,26 +338,24 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
           <Select
             value={category}
             onChange={(ev) => setCategory(ev.target.value as ExpenseCategory | 'all')}
-            aria-label="Hạng mục"
+            aria-label={t('Hạng mục')}
             options={[
-              { value: 'all', label: 'Tất cả hạng mục' },
-              ...EXPENSE_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))
+              { value: 'all', label: t('Tất cả hạng mục') },
+              ...EXPENSE_CATEGORIES.map((c) => ({ value: c, label: categoryLabel(c) }))
             ]}
           />
           <Select
             value={status}
             onChange={(ev) => setStatus(ev.target.value as StatusFilter)}
-            aria-label="Trạng thái"
+            aria-label={t('Trạng thái')}
             options={[
-              { value: 'all', label: 'Mọi trạng thái' },
-              { value: 'cần_kiểm_tra', label: 'Cần kiểm tra' },
-              { value: 'đã_xác_minh', label: 'Đã xác minh' }
+              { value: 'all', label: t('Mọi trạng thái') },
+              { value: 'cần_kiểm_tra', label: t('Cần kiểm tra') },
+              { value: 'đã_xác_minh', label: t('Đã xác minh') }
             ]}
           />
           {filtersActive && (
-            <Button variant="ghost" size="sm" onClick={clearFilters} icon={<X className="w-4 h-4" />}>
-              Xóa bộ lọc
-            </Button>
+            <Button variant="ghost" size="sm" onClick={clearFilters} icon={<X className="w-4 h-4" />}>{t('Xóa bộ lọc')}</Button>
           )}
         </Card>
       )}
@@ -375,23 +363,23 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
       {/* Result summary ----------------------------------------------------- */}
       <div className="flex items-baseline justify-between mt-4 mb-2">
         <span className="text-xs uppercase tracking-wider font-display text-ink-faint">
-          {showBin ? 'Đã xóa' : 'Sổ chi phí'} · {visible.length}
+          {showBin ? t('Đã xóa') : t('Sổ chi phí')} · {visible.length}
         </span>
         <span className="font-mono text-sm text-ink tabular-nums">{formatVnd(visibleTotal)}</span>
       </div>
 
       {/* Ledger ------------------------------------------------------------- */}
       {loading ? (
-        <p className="text-sm text-ink-faint py-8 text-center">Đang tải…</p>
+        <p className="text-sm text-ink-faint py-8 text-center">{t('Đang tải…')}</p>
       ) : visible.length === 0 ? (
         <div className="py-10 text-center">
           <Receipt className="w-8 h-8 mx-auto text-ink-faint" />
           <p className="text-sm text-ink-soft mt-2">
             {showBin
-              ? 'Thùng rác trống.'
+              ? t('Thùng rác trống.')
               : filtersActive
-                ? 'Không có khoản nào khớp bộ lọc.'
-                : 'Chưa có chi phí nào. Chụp hóa đơn ở tab Ghi Nhận.'}
+                ? t('Không có khoản nào khớp bộ lọc.')
+                : t('Chưa có chi phí nào. Chụp hóa đơn ở tab Ghi Nhận.')}
           </p>
         </div>
       ) : (
@@ -415,11 +403,11 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
                       <p className="text-sm text-ink-soft mt-1 line-clamp-2">{e.note}</p>
                     )}
                     <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                      <Badge tone="neutral">{CATEGORY_LABELS[e.category]}</Badge>
+                      <Badge tone="neutral">{categoryLabel(e.category)}</Badge>
                       <Badge tone={e.paymentMethod === 'tiền_mặt' ? 'neutral' : 'info'}>
-                        {e.paymentMethod === 'tiền_mặt' ? 'Tiền mặt' : 'Chuyển khoản'}
+                        {e.paymentMethod === 'tiền_mặt' ? t('Tiền mặt') : t('Chuyển khoản')}
                       </Badge>
-                      {e.status === 'cần_kiểm_tra' && <Badge tone="warning">Cần kiểm tra</Badge>}
+                      {e.status === 'cần_kiểm_tra' && <Badge tone="warning">{t('Cần kiểm tra')}</Badge>}
                     </div>
                   </button>
 
@@ -429,8 +417,8 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
                       <button
                         onClick={() => (showBin ? handleRestore(e) : handleDelete(e))}
                         className="mt-2 p-1.5 rounded text-ink-faint hover:text-ink hover:bg-paper-soft transition"
-                        aria-label={showBin ? 'Khôi phục' : 'Xóa'}
-                        title={showBin ? 'Khôi phục' : 'Xóa'}
+                        aria-label={showBin ? t('Khôi phục') : t('Xóa')}
+                        title={showBin ? t('Khôi phục') : t('Xóa')}
                       >
                         {showBin ? (
                           <RotateCcw className="w-4 h-4" />
@@ -453,12 +441,12 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
           <table className="w-full border-collapse bg-surface border border-border rounded-[12px] overflow-hidden">
             <thead>
               <tr className="bg-card-alt">
-                {['Ngày', 'Nhà cung cấp', 'Hạng mục', 'Số lượng', 'Số tiền', 'Thanh toán', 'Trạng thái', ''].map(
+                {[t('Ngày'), t('Nhà cung cấp'), t('Hạng mục'), t('Số lượng'), t('Số tiền'), t('Thanh toán'), t('Trạng thái'), ''].map(
                   (h, i) => (
                     <th
                       key={h || i}
                       className={`text-xs uppercase tracking-wider font-display text-ink-faint px-3 py-2 border-b border-border ${
-                        h === 'Số tiền' || h === 'Số lượng' ? 'text-right' : 'text-left'
+                        h === t('Số tiền') || h === t('Số lượng') ? 'text-right' : 'text-left'
                       }`}
                     >
                       {h}
@@ -484,7 +472,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
                     {e.note && <p className="text-xs text-ink-soft mt-0.5 line-clamp-1">{e.note}</p>}
                   </td>
                   <td className="px-3 py-2 text-sm text-ink-soft align-top">
-                    {CATEGORY_LABELS[e.category]}
+                    {categoryLabel(e.category)}
                     {e.subCategory && (
                       <span className="block text-xs text-ink-faint">{e.subCategory}</span>
                     )}
@@ -497,14 +485,14 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
                   </td>
                   <td className="px-3 py-2 align-top">
                     <Badge tone={e.paymentMethod === 'tiền_mặt' ? 'neutral' : 'info'}>
-                      {e.paymentMethod === 'tiền_mặt' ? 'Tiền mặt' : 'Chuyển khoản'}
+                      {e.paymentMethod === 'tiền_mặt' ? t('Tiền mặt') : t('Chuyển khoản')}
                     </Badge>
                   </td>
                   <td className="px-3 py-2 align-top">
                     {e.status === 'cần_kiểm_tra' ? (
-                      <Badge tone="warning">Cần kiểm tra</Badge>
+                      <Badge tone="warning">{t('Cần kiểm tra')}</Badge>
                     ) : (
-                      <Badge tone="success">Đã xác minh</Badge>
+                      <Badge tone="success">{t('Đã xác minh')}</Badge>
                     )}
                   </td>
                   <td className="px-3 py-2 align-top text-right">
@@ -517,8 +505,8 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
                           void (showBin ? handleRestore(e) : handleDelete(e));
                         }}
                         className="p-1.5 rounded text-ink-faint hover:text-ink hover:bg-paper-soft transition"
-                        aria-label={showBin ? 'Khôi phục' : 'Xóa'}
-                        title={showBin ? 'Khôi phục' : 'Xóa'}
+                        aria-label={showBin ? t('Khôi phục') : t('Xóa')}
+                        title={showBin ? t('Khôi phục') : t('Xóa')}
                       >
                         {showBin ? <RotateCcw className="w-4 h-4" /> : <Trash2 className="w-4 h-4" />}
                       </button>
@@ -539,7 +527,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
           className="mt-4 w-full"
           onClick={() => setShowBin((v) => !v)}
         >
-          {showBin ? 'Quay lại sổ chi phí' : `Thùng rác (${binned.length})`}
+          {showBin ? t('Quay lại sổ chi phí') : `${t('Thùng rác')} (${binned.length})`}
         </Button>
       )}
 
@@ -551,7 +539,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
         <button
           onClick={() => setCapturing(true)}
           className="fixed right-4 bottom-24 lg:bottom-8 lg:right-8 z-30 h-14 w-14 rounded-full bg-cta text-cta-ink shadow-lg flex items-center justify-center hover:bg-cta-hover active:bg-cta-active transition"
-          aria-label="Thêm chi phí"
+          aria-label={t('Thêm chi phí')}
         >
           <Plus className="w-6 h-6" />
         </button>

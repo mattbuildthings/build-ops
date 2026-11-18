@@ -6,6 +6,7 @@ import { sanitizeCategory } from '../lib/expenseTypes';
 import { Button } from './ui/Button';
 import { Dialog } from './ui/Dialog';
 import type { ExpenseDraft } from './ExpenseFormModal';
+import { t } from '../lib/i18n';
 
 /**
  * Photograph a receipt, read it with /api/ocr, hand the result to the review
@@ -51,7 +52,7 @@ export const ReceiptCaptureModal: React.FC<ReceiptCaptureModalProps> = ({
   onParsed,
   onManualEntry,
   initialFile,
-  title = 'Chụp hóa đơn'
+  title = t('Chụp hóa đơn')
 }) => {
   const [phase, setPhase] = useState<Phase>(initialFile ? 'working' : 'choose');
   const [status, setStatus] = useState('');
@@ -80,12 +81,12 @@ export const ReceiptCaptureModal: React.FC<ReceiptCaptureModalProps> = ({
     setError(null);
 
     try {
-      setStatus('Đang xử lý ảnh…');
+      setStatus(t('Đang xử lý ảnh…'));
       const { blob, dataUrl } = await downscaleImage(file);
 
       // Upload and OCR run together: the image is not needed to read the
       // receipt, and on a site connection the upload is the slow half.
-      setStatus('Đang đọc hóa đơn…');
+      setStatus(t('Đang đọc hóa đơn…'));
       const [imagePath, parsed] = await Promise.all([
         uploadReceipt(projectId, blob, (file as File).name || 'receipt.jpg'),
         callOcr(dataUrl)
@@ -113,7 +114,7 @@ export const ReceiptCaptureModal: React.FC<ReceiptCaptureModalProps> = ({
         imagePath
       });
     } catch (err: any) {
-      setError(err?.message || 'Không đọc được hóa đơn.');
+      setError(err?.message || t('Không đọc được hóa đơn.'));
       setPhase('error');
     }
   };
@@ -218,16 +219,16 @@ async function callOcr(imageDataUrl: string): Promise<Record<string, any>> {
       body: JSON.stringify({ imageBase64: imageDataUrl })
     });
   } catch {
-    throw new Error('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
+    throw new Error(t('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'));
   }
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     if (res.status === 429) {
-      throw new Error('Đã đạt giới hạn AI trong ngày cho tài khoản này.');
+      throw new Error(t('Đã đạt giới hạn AI trong ngày cho tài khoản này.'));
     }
     if (res.status === 401) {
-      throw new Error('Phiên đăng nhập đã hết hạn. Đăng nhập lại rồi thử lại.');
+      throw new Error(t('Phiên đăng nhập đã hết hạn. Đăng nhập lại rồi thử lại.'));
     }
     throw new Error(body.error || `Máy chủ trả về lỗi ${res.status}.`);
   }
