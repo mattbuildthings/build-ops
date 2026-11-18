@@ -14,6 +14,12 @@ not catch.
 - Build: `npm run build` (`tsc --noEmit && vite build`)
 - Types only: `npm run typecheck`
 - Lint: `npm run lint` (oxlint)
+- Test: `npm test` (vitest, `src/**/*.test.ts`). Config is `vitest.config.ts`,
+  deliberately separate from `vite.config.ts` so tests do not load the PWA
+  plugin. Only pure modules are tested; keep them pure — `expenseMath.ts`
+  imports from `expenses.ts` with `import type` only, so no Supabase client is
+  constructed at import time, and `expenseExport.ts` touches `document` only
+  inside the two functions no test calls.
 - Install: **`npm ci`**, never `npm install` — `install` re-resolves and
   produces lockfile churn that shows up as a spurious diff on the other machine
 
