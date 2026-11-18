@@ -11,6 +11,8 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 
 export type Language = 'en' | 'vi';
 
+// Keeps the siteop_ prefix on purpose: renaming the key would silently
+// reset the chosen language for everyone who already has one stored.
 const LANGUAGE_KEY = 'siteop_lang_v1';
 // Vietnamese, not English, and deliberately NOT sniffed from
 // navigator.language. The crew is Vietnamese; a phone set to English -- which
@@ -39,7 +41,7 @@ type TranslationKey =
 
 const translations: Record<Language, Record<TranslationKey, string>> = {
   en: {
-    'auth.brandTagline': 'siteop',
+    'auth.brandTagline': 'buildops',
     'auth.loginTitle': 'Sign in to the site diary',
     'auth.signupTitle': 'Create an account',
     'auth.loginSubtitle': 'Every log needs an author. Sign in to write and view logs for the project you cover.',
@@ -56,7 +58,7 @@ const translations: Record<Language, Record<TranslationKey, string>> = {
     'auth.switchToLogin': 'Already have an account? Sign in'
   },
   vi: {
-    'auth.brandTagline': 'siteop',
+    'auth.brandTagline': 'buildops',
     'auth.loginTitle': 'Đăng nhập nhật ký công trình',
     'auth.signupTitle': 'Tạo tài khoản',
     'auth.loginSubtitle': 'Mỗi nhật ký cần có người ghi nhận. Đăng nhập để ghi và xem nhật ký của công trình bạn phụ trách.',

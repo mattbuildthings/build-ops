@@ -21,6 +21,8 @@ import {
 import { User } from '@supabase/supabase-js';
 
 const ROUTES: RouteId[] = ['capture', 'diary', 'expenses', 'reports', 'projects'];
+// Keeps the siteop_ prefix on purpose: renaming the key would silently
+// reset the theme for everyone who already has one stored.
 const THEME_KEY = 'siteop_theme_v1';
 
 /**

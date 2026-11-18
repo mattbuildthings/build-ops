@@ -22,7 +22,8 @@ import {
   Wrench,
   Users,
   ShieldAlert,
-  Ruler
+  Ruler,
+  Receipt
 } from 'lucide-react';
 import { DiaryEntry, EntryFlag, Project, UserProfile } from '../lib/types';
 import { supabase } from '../lib/supabase';
@@ -34,6 +35,9 @@ import { processAudioWithGemini } from '../lib/geminiFallback';
 import { blobToBase64 } from '../lib/offlineStore';
 import { removeFromOfflineQueue } from '../lib/offlineDb';
 import { canDeleteEntry, canUnlockEntry, displayName, isEntryLocked } from '../lib/session';
+import { resolveDiaryMedia, storagePathFor, useSignedDiaryMedia } from '../lib/diaryMedia';
+import { ReceiptCaptureModal } from '../components/ReceiptCaptureModal';
+import { ExpenseFormModal, type ExpenseDraft, type ExpenseFormMode } from '../components/ExpenseFormModal';
 import { formatWeather } from '../lib/weather';
 
 interface DiaryRouteProps {
@@ -73,6 +77,23 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
   const [isDeleting, setIsDeleting] = useState(false);
   const [retryingEntryId, setRetryingEntryId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<string | null>(null);
+
+  // "This photo is actually an invoice", on an entry that is already saved.
+  // Capture-time conversion lives in CaptureRoute; this is the same journey
+  // for a photo someone only recognises as a receipt later, looking back
+  // through the week's entries.
+  const [invoiceCapture, setInvoiceCapture] = useState<{
+    file: Blob;
+    projectId: string;
+  } | null>(null);
+  const [expenseForm, setExpenseForm] = useState<{
+    mode: ExpenseFormMode;
+    projectId: string;
+    initial?: Partial<ExpenseDraft>;
+    ocr?: { confidenceScore?: number; aiReasoning?: string; imageType?: string };
+    imagePath?: string | null;
+  } | null>(null);
+  const [fetchingPhoto, setFetchingPhoto] = useState<string | null>(null);
 
   // File/lock sign-off dialog
   const [fileTarget, setFileTarget] = useState<DiaryEntry | null>(null);
@@ -159,6 +180,30 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
     return groups;
   }, [filteredEntries]);
+
+  /**
+   * Loadable URLs for everything on screen.
+   *
+   * `diary-assets` is private, so what the database holds is a storage path
+   * and `media[ref]` is its signed URL. A reference that is missing from the
+   * map either failed to sign or is not ours; every render site below treats
+   * an absent key as "no image", which is also what it does for the legacy
+   * rows written while the bucket was public.
+   */
+  const mediaRefs = useMemo(() => {
+    const refs: Array<string | null | undefined> = [];
+    for (const e of filteredEntries) {
+      refs.push(e.photo_url, e.voice_url);
+      for (const p of e.entry_photos ?? []) refs.push(p.photo_url);
+    }
+    if (activeEntry) {
+      refs.push(activeEntry.photo_url, activeEntry.voice_url);
+      for (const p of activeEntry.entry_photos ?? []) refs.push(p.photo_url);
+    }
+    return refs;
+  }, [filteredEntries, activeEntry]);
+
+  const media = useSignedDiaryMedia(mediaRefs);
 
   // Jump-to-entry from the weekly to-do list. Runs once entries has loaded
   // the target; if the id never shows up (still fetching, or stale) this is
@@ -249,7 +294,11 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
         const match = entry.voice_url.match(/^data:([^;]+);base64,/);
         if (match) mimeType = match[1];
       } else {
-        const res = await fetch(entry.voice_url);
+        // The stored value is a storage path on a private bucket, so it has
+        // to be signed before anything can fetch it.
+        const src = media[entry.voice_url] ?? (await resolveDiaryMedia(entry.voice_url));
+        if (!src) throw new Error('Không tìm được file ghi âm trong kho lưu trữ');
+        const res = await fetch(src);
         if (!res.ok) throw new Error(`Không tải được file ghi âm để thử lại (HTTP ${res.status})`);
         const blob = await res.blob();
         mimeType = blob.type || mimeType;
@@ -280,12 +329,44 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
     }
   };
 
-  const extractStoragePath = (url: string | null | undefined): string | null => {
-    if (!url) return null;
-    const marker = '/diary-assets/';
-    const idx = url.indexOf(marker);
-    return idx !== -1 ? decodeURIComponent(url.substring(idx + marker.length)) : null;
+  /**
+   * Turn a site photo on a saved entry into an invoice.
+   *
+   * The photo is COPIED into the expense flow, not moved: it stays on the
+   * diary entry, because it is still a record of what happened that day, and
+   * because a locked entry must not change. The receipt image the ledger
+   * keeps is uploaded separately by the capture modal.
+   *
+   * Reachable on a locked entry for the same reason -- nothing here writes to
+   * the diary.
+   */
+  const convertPhotoToInvoice = async (entry: DiaryEntry, photoRef: string) => {
+    // Expenses are project-scoped and RLS enforces it, so the expense has to
+    // land on the entry's own project rather than whatever is selected now.
+    const projectId = entry.entry_meta?.project_id || activeProject?.id || null;
+    if (!projectId) {
+      showToast('Nhật ký này chưa gắn công trình. Chọn công trình trước đã.', 'error');
+      return;
+    }
+
+    setFetchingPhoto(photoRef);
+    try {
+      const src = media[photoRef] ?? (await resolveDiaryMedia(photoRef));
+      if (!src) throw new Error('không tìm được ảnh trong kho lưu trữ');
+      const res = await fetch(src);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setInvoiceCapture({ file: await res.blob(), projectId });
+    } catch (err: any) {
+      showToast('Không tải được ảnh: ' + (err.message || 'vui lòng thử lại'), 'error');
+    } finally {
+      setFetchingPhoto(null);
+    }
   };
+
+  // Stored references are storage paths now, but legacy rows hold full public
+  // URLs; storagePathFor() handles both, and returns null for inline data
+  // URLs, which have no file to delete.
+  const extractStoragePath = storagePathFor;
 
   const handleConfirmDelete = async () => {
     if (!entryToDelete) return;
@@ -575,10 +656,10 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                     </div>
 
                     <div className="flex gap-3">
-                      {entry.photo_url && (
+                      {entry.photo_url && media[entry.photo_url] && (
                         <div className="relative shrink-0">
                           <img
-                            src={entry.photo_url}
+                            src={media[entry.photo_url]}
                             alt=""
                             onError={(e) => {
                               e.currentTarget.style.display = 'none';
@@ -742,22 +823,44 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                     <span className="label-micro">Ảnh hiện trường ({photos.length})</span>
                     <div className="grid grid-cols-3 gap-2">
                       {photos.map((p) => (
-                        <button
-                          key={p.id}
-                          onClick={() => setLightbox(p.photo_url)}
-                          className="rounded-[12px] overflow-hidden border border-border cursor-pointer"
-                        >
-                          <img
-                            src={p.photo_url}
-                            alt=""
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none';
-                            }}
-                            className="w-full h-24 object-cover"
-                          />
-                        </button>
+                        <div key={p.id} className="relative">
+                          <button
+                            onClick={() => setLightbox(media[p.photo_url] ?? null)}
+                            className="block w-full rounded-[12px] overflow-hidden border border-border cursor-pointer"
+                          >
+                            <img
+                              src={media[p.photo_url]}
+                              alt=""
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                              className="w-full h-24 object-cover"
+                            />
+                          </button>
+
+                          {/* A receipt photographed into the diary by mistake. */}
+                          <button
+                            type="button"
+                            title="Ảnh này là hóa đơn — chuyển vào sổ chi phí"
+                            aria-label="Chuyển ảnh này thành hóa đơn"
+                            disabled={fetchingPhoto !== null || !media[p.photo_url]}
+                            onClick={() => convertPhotoToInvoice(activeEntry, p.photo_url)}
+                            className="absolute top-1 left-1 w-7 h-7 grid place-items-center rounded-[8px] bg-card/90 border border-border text-cta disabled:opacity-40"
+                          >
+                            {fetchingPhoto === p.photo_url ? (
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Receipt className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
                       ))}
                     </div>
+                    <p className="text-xs text-ink-faint">
+                      Chụp nhầm hóa đơn vào nhật ký? Nhấn
+                      <Receipt className="w-3 h-3 inline mx-1 text-cta" />
+                      để đọc và thêm vào sổ chi phí. Ảnh vẫn giữ trong nhật ký.
+                    </p>
                   </div>
                 )}
 
@@ -766,7 +869,11 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                     <div className="flex items-center gap-2 text-sm text-ink font-bold">
                       <Volume2 className="w-4 h-4 text-accent" /> File ghi âm gốc
                     </div>
-                    <audio controls src={activeEntry.voice_url} className="w-full mt-1" />
+                    {media[activeEntry.voice_url] ? (
+                      <audio controls src={media[activeEntry.voice_url]} className="w-full mt-1" />
+                    ) : (
+                      <p className="text-xs text-ink-faint mt-1">Đang mở file ghi âm…</p>
+                    )}
                   </div>
                 )}
 
@@ -1032,6 +1139,40 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Converting a diary photo into a ledger row. Same two steps as the
+          capture flow: read it, then let a person check the numbers. */}
+      {invoiceCapture && (
+        <ReceiptCaptureModal
+          projectId={invoiceCapture.projectId}
+          initialFile={invoiceCapture.file}
+          title="Chuyển ảnh thành hóa đơn"
+          onClose={() => setInvoiceCapture(null)}
+          onParsed={({ draft, ocr, imagePath }) => {
+            setExpenseForm({ mode: 'review', projectId: invoiceCapture.projectId, initial: draft, ocr, imagePath });
+            setInvoiceCapture(null);
+          }}
+          onManualEntry={() => {
+            setExpenseForm({ mode: 'create', projectId: invoiceCapture.projectId });
+            setInvoiceCapture(null);
+          }}
+        />
+      )}
+
+      {expenseForm && (
+        <ExpenseFormModal
+          mode={expenseForm.mode}
+          projectId={expenseForm.projectId}
+          initial={expenseForm.initial}
+          ocr={expenseForm.ocr}
+          imagePath={expenseForm.imagePath}
+          onClose={() => setExpenseForm(null)}
+          onSaved={() => {
+            setExpenseForm(null);
+            showToast('Đã thêm vào sổ chi phí.', 'success');
+          }}
+        />
       )}
 
       {/* Photo lightbox */}

@@ -159,6 +159,7 @@ src/
     expenseMath.ts        pure derivations (totals, cash position)
     expenseExport.ts      CSV / TSV / XLSX, replaces Drive sync
     expenseMedia.ts       receipt upload + signed URLs
+    diaryMedia.ts         voice/photo signed URLs (the bucket is private)
     offlineDb.ts          IndexedDB offline queue
     types.ts              shared domain types
 supabase/migrations/      additive-only, applied in filename order
@@ -176,4 +177,9 @@ Phases 1–4 of the merge are done:
 3. Six project-scoped expense tables with row-level security
 4. Expense UI — ledger, BVA, vendor balances, export, and receipt capture
 
-Remaining: converting a photo to an invoice on an already-saved diary entry.
+5. Signed URLs for diary media, and converting a site photo on a saved entry
+   into an invoice
+
+Remaining: there is no committed test runner. The pure modules
+(`expenseMath`, `expenseExport`, `expenseReport`, `diaryMedia`) were verified
+with throwaway scripts; they need `vitest` added and those checks committed.

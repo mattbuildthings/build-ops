@@ -81,8 +81,8 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="px-4 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="text-lg font-bold tracking-tight text-ink flex items-center shrink-0">
-              <span>siteop</span>
-              <span className="text-accent text-2xl leading-none">.</span>
+              <span>buildops</span>
+              <span className="text-cta text-2xl leading-none">.</span>
             </div>
 
             {profile && (

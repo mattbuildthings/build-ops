@@ -93,9 +93,9 @@ export default defineConfig({
       injectRegister: null,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
-        name: 'Siteop - Site Operations Diary',
-        short_name: 'Siteop',
-        description: 'Nightly site operations diary & voice capture PWA',
+        name: 'Build Ops — Nhật ký & chi phí công trình',
+        short_name: 'Build Ops',
+        description: 'Nhật ký hiện trường bằng giọng nói và sổ chi phí từ ảnh hóa đơn',
         theme_color: '#faf9f4',
         background_color: '#faf9f4',
         display: 'standalone',

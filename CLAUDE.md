@@ -57,9 +57,20 @@ while leaving the hole open.
 
 **Storage buckets are private.** `diary-assets` is private as of
 `20261117_lock_down_diary_assets_bucket.sql`. `getPublicUrl()` does *not* fail
-on a private bucket — it returns a well-formed URL that 403s on load. Media
-needs `createSignedUrl()`; `offlineStore.ts` carries an unresolved warning
-about this. Do not "fix" a broken image by making a bucket public.
+on a private bucket — it returns a well-formed URL that 403s on load. Do not
+"fix" a broken image by making a bucket public.
+
+So **what the database holds is a storage path, not a URL**, even though the
+columns are named `voice_url` / `photo_url` (additive-only migrations; renaming
+them would break existing readers). `src/lib/diaryMedia.ts` signs them at
+render time — `useSignedDiaryMedia(refs)` for a screen, `resolveDiaryMedia(ref)`
+for a one-off, `storagePathFor(ref)` to get a deletable path. It handles all
+three reference shapes in the wild: a bare path (written now), a legacy public
+URL from when the bucket was public (path recovered and re-signed, so old rows
+start working again), and a `data:` URL from the upload-failure fallback. A
+reference that cannot be signed is *absent* from the returned map, so render
+sites must treat a missing key as "no media" rather than passing `undefined`
+to an `<img>`. Receipts have their own equivalent in `expenseMedia.ts`.
 
 ## Language
 
@@ -99,8 +110,13 @@ Phase 3 added six project-scoped expense tables with RLS. Phase 4 ported the
 expense UI: the Chi Phí ledger, Báo Cáo (BVA + vendors + export), and the
 capture/review/edit flow that drives `/api/ocr`.
 
-Not ported: converting a photo to an invoice on an already-saved diary entry
-(capture-time conversion is in).
+Phase 5 closed the last two gaps: diary media moved onto signed URLs (it had
+been writing dead `getPublicUrl()` links), and a site photo on an
+already-saved entry can now be converted into an invoice from the diary detail
+sheet — the photo is copied into the expense flow, not moved, so it stays on
+the entry and a locked entry is never written to. The app also stopped calling
+itself Siteop; the `siteop_` localStorage key prefixes stay, because renaming
+them would reset everyone's stored theme and language.
 
 **Vendor balances reconcile by exact string**: `vendor_quotations.vendor_name`
 is matched against `expenses.merchant`. There is no vendor table and no id,

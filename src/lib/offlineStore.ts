@@ -37,35 +37,22 @@ export async function uploadMediaToSupabase(
       return await blobToBase64(blob);
     }
 
-    // ***** BROKEN AGAINST THE CURRENT BUCKET -- READ BEFORE SHIPPING UPLOADS *****
+    // Returns the storage PATH, not a URL.
     //
     // `diary-assets` is PRIVATE as of migration
     // 20261117_lock_down_diary_assets_bucket.sql. It used to be `public = true`,
     // which meant reads bypassed RLS entirely (Supabase serves public buckets
     // over a CDN path that never evaluates policies), so every voice note and
-    // site photo would have been world-readable to anyone who had or could
-    // guess an object path.
+    // site photo was world-readable to anyone who had or could guess a path.
     //
-    // getPublicUrl() does not fail on a private bucket. It cheerfully returns a
-    // well-formed URL string that returns 403 when anything actually loads it.
-    // So this line still compiles, still "succeeds", and stores a dead URL in
-    // diary_entries.voice_url / photo_url.
+    // getPublicUrl() must not come back here: it does not fail on a private
+    // bucket, it returns a well-formed URL that 403s on load, so it writes
+    // dead links that look correct in the database. Loadable URLs are minted
+    // at render time by src/lib/diaryMedia.ts, which signs them.
     //
-    // This is latent rather than live: the bucket is empty and no upload has
-    // ever succeeded, so nothing is broken today. But the first real photo or
-    // voice note taken will render as a broken image / dead audio player.
-    //
-    // THE FIX: store `data.path` here, not a URL, and mint a short-lived signed
-    // URL at render time with createSignedUrl(). Render sites to update are
-    // DiaryRoute.tsx -- the <img src={photo_url}> at ~586 and ~759, the
-    // <audio src={activeEntry.voice_url}> at ~772, the lightbox at ~755, and
-    // the fetch(entry.voice_url) retry path at ~255. extractStoragePath() at
-    // ~288 gets simpler, since the stored value is already the path.
-    //
-    // DO NOT "fix" this by setting the bucket public again. That reopens the
-    // hole the migration closed.
-    const { data: publicUrlData } = supabase.storage.from('diary-assets').getPublicUrl(data.path);
-    return publicUrlData.publicUrl;
+    // DO NOT "fix" a broken image by setting the bucket public again. That
+    // reopens the hole the migration closed.
+    return data.path;
   } catch (err) {
     console.warn('Storage bucket upload fallback:', err);
     return await blobToBase64(blob);
