@@ -170,10 +170,22 @@ has `capture="environment"`; `libraryInputRef` has `multiple` and no
 So `photos[]` carries a `source: 'camera' | 'library'` alongside the
 downscaled `blob` (uploaded) and the `original` File (never uploaded).
 `src/lib/saveToDevice.ts` offers the originals back for `source === 'camera'`
-only — offering it for library photos would just make duplicates. The Web
-Share API is the only browser route to the system photo library (iOS shows
-"Save N Images"); it needs a user gesture, so it must stay button-driven and
-cannot fire automatically on capture, and it falls back to downloads.
+only — offering it for library photos would just make duplicates.
+
+**The hand-off happens as part of saving, not as a button to remember.**
+Saving clears `photos[]`, and an in-app original only ever existed in the
+page, so a separate "save originals" button meant that forgetting it silently
+destroyed them. `offerOriginalsBeforeSave()` runs in both `handleSave` and
+`saveOfflineDraft`, gated on the remembered `siteop_keep_originals_v1`
+preference (default on).
+
+**It must be the FIRST thing those handlers do, with nothing awaited before
+it.** `navigator.share()` needs transient user activation, which expires a few
+seconds after the tap — measured in Chromium, activation was still live at
+2000ms and gone at 6000ms. A save that awaits `getNextLogNumber()` and several
+uploads will exceed that on a site connection, and the share is then rejected
+with `NotAllowedError`. WebKit is stricter still. Saving continues whatever
+the outcome, and the toast says when the originals did not make it.
 
 **One press cannot do both in a PWA.** Getting a single shutter press to land
 in both the app and the camera roll needs a native shell — Capacitor's Camera

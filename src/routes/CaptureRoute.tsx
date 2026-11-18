@@ -19,7 +19,6 @@ import {
   Save,
   Receipt,
   X,
-  Download,
   Image as ImageIcon
 } from 'lucide-react';
 import { ExtractedData, Project, UserProfile, Weather } from '../lib/types';
@@ -27,6 +26,9 @@ import { blobToBase64, createEntry, uploadMediaToSupabase } from '../lib/offline
 import { ReceiptCaptureModal } from '../components/ReceiptCaptureModal';
 import { downscaleImage, PHOTO_MAX_EDGE } from '../lib/imageScale';
 import { canShareFiles, saveFilesToDevice } from '../lib/saveToDevice';
+
+/** Keeps the siteop_ prefix to match the theme and language keys. */
+const KEEP_ORIGINALS_KEY = 'siteop_keep_originals_v1';
 import {
   ExpenseFormModal,
   type ExpenseDraft,
@@ -142,10 +144,34 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   const [photos, setPhotos] = useState<
     Array<{ blob: Blob; url: string; original: File; source: PhotoSource }>
   >([]);
-  const [savingToDevice, setSavingToDevice] = useState(false);
 
   /** Shots taken inside the app: the only originals that exist nowhere else. */
   const cameraShots = photos.filter((p) => p.source === 'camera');
+
+  /**
+   * Whether saving the entry also hands the in-app originals to the phone.
+   *
+   * On by default, because the alternative is losing them silently: saving
+   * clears photos[] and the full-resolution file only ever existed in this
+   * page. Remembered so anyone who finds the share sheet annoying turns it
+   * off once rather than every day.
+   */
+  const [keepOriginals, setKeepOriginals] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(KEEP_ORIGINALS_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  });
+
+  const toggleKeepOriginals = (next: boolean) => {
+    setKeepOriginals(next);
+    try {
+      window.localStorage.setItem(KEEP_ORIGINALS_KEY, next ? 'on' : 'off');
+    } catch {
+      // Private mode or blocked storage. The preference just will not persist.
+    }
+  };
 
   // --- Invoice capture -----------------------------------------------------
   //
@@ -341,29 +367,25 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   };
 
   /**
-   * Give the originals back to the phone.
+   * Hand the in-app originals to the phone, BEFORE the entry is saved.
    *
-   * Needs a user gesture, which is why it is a button and not something that
-   * happens automatically on capture -- the Web Share API will not open from
-   * a non-interactive code path.
+   * Must be the first thing a save handler does, with nothing awaited before
+   * it. navigator.share() requires transient user activation, and that is
+   * consumed by the first await -- call it after `await getNextLogNumber()`
+   * and the browser rejects it with NotAllowedError.
+   *
+   * Returns false when the originals did not make it, so the caller can say
+   * so. Saving continues either way: the entry is the record, and blocking a
+   * site diary on a share sheet would be worse than losing a photo.
    */
-  const handleSaveOriginalsToDevice = async () => {
-    setSavingToDevice(true);
+  const offerOriginalsBeforeSave = async (): Promise<boolean> => {
+    if (!keepOriginals || cameraShots.length === 0) return true;
     try {
-      // Library photos are already in the photo library; offering to save
-      // them back would just make duplicates.
-      const outcome = await saveFilesToDevice(
-        photos.filter((p) => p.source === 'camera').map((p) => p.original)
-      );
-      if (outcome === 'shared') showToast('Đã gửi ảnh gốc sang máy.', 'success');
-      else if (outcome === 'downloaded') showToast('Đã tải ảnh gốc về máy.', 'success');
-      else if (outcome === 'unsupported')
-        showToast('Trình duyệt này không lưu được ảnh gốc. Hãy chụp bằng ứng dụng Camera rồi chọn từ thư viện.', 'error');
-      // 'cancelled' is the person closing the share sheet. Say nothing.
-    } catch (err: any) {
-      showToast('Không lưu được ảnh gốc: ' + (err.message || 'thử lại'), 'error');
-    } finally {
-      setSavingToDevice(false);
+      const outcome = await saveFilesToDevice(cameraShots.map((p) => p.original));
+      return outcome === 'shared' || outcome === 'downloaded';
+    } catch (err) {
+      console.warn('Could not hand originals to the device:', err);
+      return false;
     }
   };
 
@@ -451,6 +473,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   // Queues the raw Blobs directly in IndexedDB -- no base64 round-trip, so
   // nothing is inflated and nothing is capped at localStorage's ~5MB.
   const saveOfflineDraft = async () => {
+    const originalsKept = await offerOriginalsBeforeSave();
     setIsSaving(true);
     try {
       await addToOfflineQueue({
@@ -463,7 +486,12 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
         weather
       });
 
-      showToast('Đã lưu vào máy — sẽ tự đồng bộ và chờ kiểm tra khi có mạng.', 'success');
+      showToast(
+        originalsKept
+          ? 'Đã lưu vào máy — sẽ tự đồng bộ và chờ kiểm tra khi có mạng.'
+          : 'Đã lưu vào máy — sẽ tự đồng bộ khi có mạng. Ảnh gốc chưa được lưu vào thư viện.',
+        'success'
+      );
       resetAll();
       onEntrySaved();
     } catch (err: any) {
@@ -483,6 +511,9 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       showToast('Vui lòng nhập tên người ký xác nhận trước khi lưu kho.', 'info');
       return;
     }
+
+    // Before anything is awaited: see offerOriginalsBeforeSave.
+    const originalsKept = await offerOriginalsBeforeSave();
 
     setIsSaving(true);
     try {
@@ -530,6 +561,11 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
 
       if (missing.length > 0) {
         showToast(`${saved} Nhưng chưa tải lên được ${missing.join(' và ')} — kiểm tra kết nối.`, 'info');
+      } else if (!originalsKept) {
+        // They dismissed the share sheet. The entry is saved and photos[] is
+        // about to be cleared, so the originals are gone -- say so plainly
+        // rather than let it be discovered months later.
+        showToast(`${saved} Ảnh gốc chưa được lưu vào máy.`, 'info');
       } else {
         showToast(saved, 'success');
       }
@@ -900,28 +936,30 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
 
               {/* Only the downscaled copy is uploaded, so without this the
                   full-resolution original is lost when the entry is saved. */}
+              {/* Not a button you have to remember. Saving the entry clears
+                  photos[] and the full-resolution file only ever existed in
+                  this page, so the hand-off happens as part of saving and
+                  this just says so. */}
               {cameraShots.length > 0 && (
-                <div className="space-y-1">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="w-full"
-                    disabled={savingToDevice}
-                    onClick={handleSaveOriginalsToDevice}
-                    icon={<Download className="w-4 h-4" />}
-                  >
-                    {savingToDevice
-                      ? 'Đang lưu…'
-                      : `Lưu ${cameraShots.length} ảnh gốc vào máy`}
-                  </Button>
-                  <p className="text-xs text-ink-faint text-center">
-                    Nhật ký chỉ lưu ảnh đã nén ({PHOTO_MAX_EDGE}px) để tiết kiệm dung lượng.
-                    Ảnh chụp trong app chưa có trong thư viện máy.
-                    {canShareFiles(cameraShots.map((p) => p.original))
-                      ? ' Chọn “Lưu ảnh” trong bảng chia sẻ.'
-                      : ' Ảnh gốc sẽ được tải về máy.'}
-                  </p>
-                </div>
+                <label className="flex items-start gap-2.5 p-3 rounded-card bg-card-alt border border-border cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={keepOriginals}
+                    onChange={(e) => toggleKeepOriginals(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 accent-accent shrink-0 cursor-pointer"
+                  />
+                  <span className="text-xs text-ink-soft leading-relaxed">
+                    <strong className="text-ink">
+                      Lưu {cameraShots.length} ảnh gốc vào máy khi lưu nhật ký
+                    </strong>
+                    <span className="block text-ink-faint mt-0.5">
+                      Nhật ký chỉ giữ ảnh đã nén ({PHOTO_MAX_EDGE}px) để tiết kiệm dung lượng.
+                      {canShareFiles(cameraShots.map((p) => p.original))
+                        ? ' Khi lưu, chọn “Lưu ảnh” trong bảng chia sẻ của máy.'
+                        : ' Ảnh gốc sẽ được tải về máy khi lưu.'}
+                    </span>
+                  </span>
+                </label>
               )}
 
               {/* `capture` guarantees the camera opens. It takes one shot
