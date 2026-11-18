@@ -33,3 +33,4 @@ yarn-error.log*
 !.vscode/settings.json
 supabase/.temp/
 .vercel
+ui-shots/

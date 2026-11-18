@@ -1,0 +1,193 @@
+#!/usr/bin/env node
+/**
+ * Screenshot every screen of the real app, at desk and phone width, without
+ * a login and without touching the live database.
+ *
+ * WHY THIS EXISTS
+ * ---------------
+ * Every screen past the sign-in form was, for a long time, unverifiable: the
+ * routes need an authenticated Supabase session, so nobody had ever seen the
+ * ledger, the reports or the cash-flow panel rendered with rows in them. The
+ * cost of that showed up twice -- a FAB styled with two Tailwind classes that
+ * do not exist (an unknown utility compiles to nothing, so it built, linted,
+ * typechecked and rendered an invisible button), and a desktop layout shipped
+ * on the strength of reading the JSX.
+ *
+ * HOW IT AVOIDS THE DATABASE
+ * --------------------------
+ * Every request to the Supabase host is answered inside the browser from the
+ * fixtures below, so nothing reaches the project and no account is created.
+ * Auth is satisfied by seeding the session key supabase-js reads from
+ * localStorage, plus a stubbed /auth/v1 response -- which is why this needs
+ * no bypass in application code. There is deliberately no test-only branch in
+ * src/: an auth bypass that ships is worse than a screen nobody has seen.
+ *
+ * The mock answers any table with its whole fixture array and ignores the
+ * query string, so filters and ordering are NOT exercised here. This checks
+ * layout and wiring, not data access.
+ *
+ *   npm run dev            # in one terminal
+ *   node scripts/ui-harness.cjs
+ *
+ * Exits non-zero if any page throws, so it can gate a release.
+ */
+
+const path = require('node:path');
+
+// Playwright is not a dependency of this project -- it is big, and this is a
+// local tool. Use whatever is installed, or point PLAYWRIGHT_PATH at it.
+let chromium;
+for (const candidate of [process.env.PLAYWRIGHT_PATH, 'playwright', '/opt/node-tools/node_modules/playwright']) {
+  if (!candidate) continue;
+  try {
+    ({ chromium } = require(candidate));
+    break;
+  } catch {
+    /* try the next one */
+  }
+}
+if (!chromium) {
+  console.error('Playwright not found. `npm i -D playwright` or set PLAYWRIGHT_PATH.');
+  process.exit(1);
+}
+
+const BASE = process.env.HARNESS_BASE || 'http://localhost:5173';
+const REF = process.env.HARNESS_SUPABASE_REF || 'sdfdnxgxbxxbyofmeyzo';
+const OUT = process.env.HARNESS_OUT || path.join(process.cwd(), 'ui-shots');
+
+const PROJ = '11111111-1111-1111-1111-111111111111';
+const USER = '22222222-2222-2222-2222-222222222222';
+
+const expense = (date, merchant, category, note, amount, qty, unit, pay, status) => ({
+  id: `e-${date}-${merchant.slice(0, 6)}`,
+  project_id: PROJ, date, merchant, category, note, amount,
+  quantity: qty, unit, payment_method: pay, status,
+  sub_category: null,
+  man_days: category === 'phần_thô_nhân_công' ? qty : null,
+  unit_cost: qty ? Math.round(amount / qty) : null,
+  image_path: null, image_type: null, confidence_score: null, ai_reasoning: null,
+  created_by: USER, deleted_at: null,
+  created_at: `${date}T02:00:00Z`, updated_at: `${date}T02:00:00Z`
+});
+
+const fixtures = {
+  expenses: [
+    expense('2026-11-17', 'CTY CP SẮT THÉP NAM VIỆT', 'phần_thô_vật_tư', 'Sắt thép D10–D25 đợt 2', 38500000, 4.2, 'tấn', 'chuyển_khoản', 'đã_xác_minh'),
+    expense('2026-11-16', 'ĐẠI LÝ XI MĂNG MINH ĐỨC', 'phần_thô_vật_tư', 'Xi măng Holcim, gạch ống', 1610000, 30, 'bao', 'tiền_mặt', 'cần_kiểm_tra'),
+    expense('2026-11-16', 'Thợ hồ — tạm ứng tuần', 'phần_thô_nhân_công', '8 công', 12000000, 8, 'công', 'tiền_mặt', 'đã_xác_minh'),
+    expense('2026-11-14', 'Cửa hàng VLXD Hồng Phát', 'chi_phí_khác', 'Vật tư lặt vặt', 2300000, null, null, 'tiền_mặt', 'cần_kiểm_tra'),
+    expense('2026-11-12', 'CTY TNHH CỬA NHÔM AN PHÁT', 'hoàn_thiện_vật_tư', 'Cửa nhôm Xingfa 12 bộ', 31400000, 12, 'bộ', 'chuyển_khoản', 'đã_xác_minh'),
+    expense('2026-11-10', 'VP Công chứng Quận 7', 'pháp_lý', 'Phí công chứng hợp đồng', 13000000, null, null, 'chuyển_khoản', 'đã_xác_minh')
+  ],
+  category_budgets: [
+    { project_id: PROJ, category: 'phần_thô_vật_tư', amount: 200000000 },
+    { project_id: PROJ, category: 'phần_thô_nhân_công', amount: 100000000 },
+    { project_id: PROJ, category: 'hoàn_thiện_vật_tư', amount: 75000000 },
+    { project_id: PROJ, category: 'pháp_lý', amount: 25000000 }
+  ],
+  project_finance: [{ project_id: PROJ, initial_bank_funds: 1000000000, initial_cash_funds: 100000000 }],
+  capital_transactions: [
+    { id: 'c1', project_id: PROJ, date: '2026-11-01', amount: 500000000, type: 'deposit', note: 'Chủ đầu tư chuyển đợt 2', created_by: USER, created_at: '2026-11-01T02:00:00Z' },
+    { id: 'c2', project_id: PROJ, date: '2026-11-13', amount: 40000000, type: 'withdrawal', note: 'Rút trả công thợ', created_by: USER, created_at: '2026-11-13T02:00:00Z' }
+  ],
+  vendor_quotations: [
+    { id: 'q1', project_id: PROJ, vendor_name: 'CTY CP SẮT THÉP NAM VIỆT', title: 'HĐ sắt thép', category: 'phần_thô_vật_tư', amount: 120000000, status: 'signed', date: '2026-10-01', note: null, created_by: USER, created_at: '2026-10-01T02:00:00Z' }
+  ],
+  expense_audit_log: [
+    { id: 'a1', project_id: PROJ, expense_id: 'e1', action: 'CREATE', snapshot: null, description: 'Thêm chi phí CTY CP SẮT THÉP NAM VIỆT · 38.500.000 ₫', actor: USER, created_at: '2026-11-17T02:05:00Z' },
+    { id: 'a2', project_id: PROJ, expense_id: 'e3', action: 'UPDATE', snapshot: null, description: 'Sửa số tiền Cửa hàng VLXD Hồng Phát', actor: USER, created_at: '2026-11-14T08:12:00Z' },
+    { id: 'a3', project_id: PROJ, expense_id: 'e9', action: 'DELETE', snapshot: null, description: 'Xóa chi phí trùng lặp', actor: USER, created_at: '2026-11-13T04:40:00Z' }
+  ],
+  diary_entries: [
+    { id: 'd1', created_by: USER, created_at: '2026-11-17T01:00:00Z', voice_url: null, photo_url: null, transcription: 'Sáng nay đổ bê tông sàn tầng 3, tổng 45 khối mác 300. Xe bồn tới lúc 8 giờ.', extracted_data: { summary: 'Đổ bê tông sàn tầng 3' } },
+    { id: 'd2', created_by: USER, created_at: '2026-11-16T07:20:00Z', voice_url: null, photo_url: null, transcription: 'Phát hiện 2 vị trí lưới bao che bị bung tại tầng 4, cần xử lý trước thứ Hai.', extracted_data: { summary: 'Kiểm tra an toàn giàn giáo' } }
+  ],
+  entry_meta: [
+    { entry_id: 'd1', project_id: PROJ, work_date: '2026-11-17', log_number: 'Q7-024', locked_at: null, locked_by: null, reviewed_by: null, signed_off_by: null, signed_off_name: null, weather: null },
+    { entry_id: 'd2', project_id: PROJ, work_date: '2026-11-16', log_number: 'Q7-023', locked_at: null, locked_by: null, reviewed_by: null, signed_off_by: null, signed_off_name: null, weather: null }
+  ],
+  projects: [{ id: PROJ, name: 'Nhà Phố Quận 7', code: 'Q7', is_active: true, created_by: USER, created_at: '2026-09-01T00:00:00Z' }],
+  user_profiles: [{ user_id: USER, display_name: 'QA Harness', email: 'qa@local', role: 'admin', created_at: '2026-09-01T00:00:00Z' }],
+  project_members: [{ project_id: PROJ, user_id: USER, created_at: '2026-09-01T00:00:00Z' }],
+  entry_photos: [], entry_flags: [], todo_items: [], project_digests: [],
+  daily_digests: [], ai_usage_counters: [], entry_revisions: [], sync_logs: []
+};
+
+(async () => {
+  const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+
+  await ctx.route(`https://${REF}.supabase.co/**`, (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.startsWith('/auth/v1')) {
+      return route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ id: USER, aud: 'authenticated', role: 'authenticated', email: 'qa@local', user_metadata: {}, app_metadata: {} })
+      });
+    }
+    const table = url.pathname.replace('/rest/v1/', '').split('?')[0];
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify(fixtures[table] ?? [])
+    });
+  });
+
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+
+  await page.addInitScript(([ref, user, proj]) => {
+    localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify({
+      access_token: 'harness', token_type: 'bearer', expires_in: 99999,
+      expires_at: Math.floor(Date.now() / 1000) + 99999, refresh_token: 'harness',
+      user: { id: user, aud: 'authenticated', role: 'authenticated', email: 'qa@local', user_metadata: {}, app_metadata: {} }
+    }));
+    localStorage.setItem('siteop_active_project', proj);
+  }, [REF, USER, PROJ]);
+
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1500);
+  await page.selectOption('select[aria-label="Chọn công trình"]', { index: 1 }).catch(() => {});
+  await page.waitForTimeout(800);
+
+  const click = async (name) => {
+    await page.getByRole('button', { name, exact: false }).first().click();
+    await page.waitForTimeout(800);
+  };
+  const shot = async (name) => {
+    await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: true });
+    console.log('  ✓', name);
+  };
+
+  const TABS = ['Ghi Nhận', 'Nhật Ký', 'Chi Phí', 'Báo Cáo', 'Công Trình'];
+  const REPORT_TABS = ['Tuần', 'Dự toán', 'Nhà cung cấp', 'Dòng tiền', 'Lịch sử'];
+
+  for (const [label, w, h] of [['desktop', 1440, 1000], ['phone', 390, 844]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(400);
+    console.log(label);
+    for (const tab of TABS) {
+      try {
+        await click(tab);
+        await shot(`${label}-${tab.replace(/\s+/g, '').toLowerCase()}`);
+        if (tab === 'Báo Cáo') {
+          for (const rt of REPORT_TABS) {
+            await click(rt);
+            await shot(`${label}-baocao-${rt.split(' ')[0].toLowerCase()}`);
+          }
+        }
+      } catch (e) {
+        console.log('  ✗', tab, '—', e.message.split('\n')[0].slice(0, 90));
+      }
+    }
+  }
+
+  await browser.close();
+  if (errors.length) {
+    console.error(`\n${errors.length} page error(s):`);
+    for (const e of [...new Set(errors)].slice(0, 10)) console.error('  ' + e.slice(0, 160));
+    process.exit(1);
+  }
+  console.log(`\nNo page errors. Screenshots in ${OUT}`);
+})();

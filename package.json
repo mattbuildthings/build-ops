@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "ui": "node scripts/ui-harness.cjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

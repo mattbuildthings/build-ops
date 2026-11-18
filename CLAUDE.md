@@ -20,6 +20,9 @@ not catch.
   imports from `expenses.ts` with `import type` only, so no Supabase client is
   constructed at import time, and `expenseExport.ts` touches `document` only
   inside the two functions no test calls.
+- UI check: `npm run ui` (needs `npm run dev` running in another terminal).
+  Screenshots every screen at 1440px and 390px and exits non-zero on any page
+  error. See below.
 - Install: **`npm ci`**, never `npm install` — `install` re-resolves and
   produces lockfile churn that shows up as a spurious diff on the other machine
 
@@ -225,6 +228,20 @@ workbook, both advisories go live and `xlsx` must first move to the SheetJS
 CDN build (`https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz` in
 `package.json`, which makes `npm ci` depend on that host) or be replaced with
 a maintained writer.
+
+**Every screen past the login is checkable without a login.**
+`scripts/ui-harness.cjs` answers every request to the Supabase host inside the
+browser from fixtures, and satisfies auth by seeding the session key
+supabase-js reads from localStorage — so it needs **no test-only branch in
+`src/`**, nothing reaches the live project, and no account is created. Keep it
+that way: an auth bypass that ships is worse than a screen nobody has seen.
+
+It exists because the alternative kept costing. A FAB was once styled with two
+Tailwind classes that do not exist — an unknown utility compiles to nothing, so
+it built, linted, typechecked and rendered an invisible button — and the first
+desktop layout was shipped on the strength of reading the JSX. Run it after any
+layout change. The mock returns each table's whole fixture array and ignores
+the query string, so it checks layout and wiring, **not** filtering or ordering.
 
 **Vendor balances reconcile by exact string**: `vendor_quotations.vendor_name`
 is matched against `expenses.merchant`. There is no vendor table and no id,
