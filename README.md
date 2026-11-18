@@ -189,6 +189,8 @@ Phases 1–4 of the merge are done:
 8. Originals stay on the phone — the diary photo picker offers the camera roll,
    and in-app captures can be saved back to it. Supabase keeps only the
    1600px copy, so a long build does not fill object storage
+9. Real app icons, replacing the 1×1 transparent placeholders that made an
+   installed home-screen icon blank
 
 ### What the tests cover, and why those four
 

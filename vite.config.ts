@@ -91,32 +91,50 @@ export default defineConfig({
       // UpdatePrompt does the polling and lets the user choose the moment.
       registerType: 'prompt',
       injectRegister: null,
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+      includeAssets: [
+        'favicon.svg',
+        'apple-touch-icon.png',
+        'pwa-192x192.png',
+        'pwa-512x512.png',
+        'pwa-maskable-512x512.png'
+      ],
       manifest: {
         name: 'Build Ops — Nhật ký & chi phí công trình',
         short_name: 'Build Ops',
         description: 'Nhật ký hiện trường bằng giọng nói và sổ chi phí từ ảnh hóa đơn',
+        // vite-plugin-pwa defaults this to 'en'. The app opens in Vietnamese
+        // on every device with no browser-language sniffing, so the install
+        // prompt and launcher entry should match.
+        lang: 'vi',
+        dir: 'ltr',
         theme_color: '#faf9f4',
         background_color: '#faf9f4',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',
+        // `maskable` is a SEPARATE file, not the same one tagged twice.
+        // Android crops a maskable icon to a circle or squircle, so its
+        // artwork is scaled into the central 80% safe zone. Declaring the
+        // full-bleed icon as `any maskable`, as this used to, means the
+        // launcher crops the edges off the mark.
         icons: [
           {
             src: 'pwa-192x192.png',
             sizes: '192x192',
-            type: 'image/png'
-          },
-          {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png'
+            type: 'image/png',
+            purpose: 'any'
           },
           {
             src: 'pwa-512x512.png',
             sizes: '512x512',
             type: 'image/png',
-            purpose: 'any maskable'
+            purpose: 'any'
+          },
+          {
+            src: 'pwa-maskable-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable'
           }
         ]
       },

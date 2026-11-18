@@ -195,6 +195,22 @@ distribution. The two-button split is the PWA answer.
 The **receipt** input keeps `capture` on its own — a receipt is a throwaway
 document nobody wants in their camera roll.
 
+**App icons: `maskable` is a separate file from `any`.** `public/` holds
+`pwa-192x192.png`, `pwa-512x512.png` (full bleed), `pwa-maskable-512x512.png`
+(mark scaled into the central 80% safe zone), `apple-touch-icon.png` (180,
+opaque — iOS rounds it itself and turns transparency black) and `favicon.svg`.
+The manifest used to declare the *same* full-bleed file as `any maskable`,
+which makes Android crop the edges off the mark. All of them were 1×1
+transparent placeholders until `fa27ac2`, so an installed home-screen icon was
+blank.
+
+The mark is a condensed slab **B** in white on Deep Teal `#1F4B4A` with a
+Signal Orange `#E8632B` dot, echoing the `buildops.` wordmark. It is drawn as
+**vector paths, not text** — an SVG favicon cannot rely on a webfont, and Big
+Shoulders is loaded from Google Fonts. Regenerate by editing `favicon.svg` and
+re-rendering the PNGs from it at 192/512/180; do not introduce a font
+dependency.
+
 **Vendor balances reconcile by exact string**: `vendor_quotations.vendor_name`
 is matched against `expenses.merchant`. There is no vendor table and no id,
 because invoices arrive by OCR with whatever the receipt header says. A name
