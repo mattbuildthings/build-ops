@@ -162,6 +162,7 @@ src/
     expenseExport.ts      CSV / TSV / XLSX, replaces Drive sync
     expenseMedia.ts       receipt upload + signed URLs
     diaryMedia.ts         voice/photo signed URLs (the bucket is private)
+    imageScale.ts         downscaling, shared by receipts and site photos
     offlineDb.ts          IndexedDB offline queue
     types.ts              shared domain types
 supabase/migrations/      additive-only, applied in filename order
@@ -182,6 +183,8 @@ Phases 1–4 of the merge are done:
 5. Signed URLs for diary media, and converting a site photo on a saved entry
    into an invoice
 6. `vitest`, and 90 tests over the four pure modules
+7. Digest generated on open instead of by a cron that never authenticated;
+   photos downscaled before upload; no multi-megabyte base64 in a database row
 
 ### What the tests cover, and why those four
 

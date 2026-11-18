@@ -23,6 +23,7 @@ import {
 import { ExtractedData, Project, UserProfile, Weather } from '../lib/types';
 import { blobToBase64, createEntry, uploadMediaToSupabase } from '../lib/offlineStore';
 import { ReceiptCaptureModal } from '../components/ReceiptCaptureModal';
+import { downscaleImage, PHOTO_MAX_EDGE } from '../lib/imageScale';
 import {
   ExpenseFormModal,
   type ExpenseDraft,
@@ -279,8 +280,20 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   };
 
   // --- Photos --------------------------------------------------------------
-  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  /**
+   * Photos are downscaled here, before they go anywhere.
+   *
+   * A phone camera hands back a 3-6MB JPEG, and an entry takes ten. Kept raw
+   * that is up to 60MB uploaded over a jobsite connection -- and, when the
+   * capture happens offline, 60MB sitting in IndexedDB until there is signal.
+   * Receipts were already downscaled; site photos were not.
+   *
+   * A failed downscale keeps the original rather than dropping the photo: a
+   * large photo is a cost, a missing one is a lost record.
+   */
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
+    if (fileInputRef.current) fileInputRef.current.value = '';
     if (files.length === 0) return;
 
     const room = MAX_PHOTOS - photos.length;
@@ -290,12 +303,23 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
     }
 
     const accepted = files.slice(0, room);
-    setPhotos((prev) => [...prev, ...accepted.map((f) => ({ blob: f, url: URL.createObjectURL(f) }))]);
+    const prepared = await Promise.all(
+      accepted.map(async (f) => {
+        try {
+          const { blob } = await downscaleImage(f, PHOTO_MAX_EDGE, 0.85);
+          return { blob, url: URL.createObjectURL(blob) };
+        } catch (err) {
+          console.warn('Could not downscale a photo; keeping the original:', err);
+          return { blob: f as Blob, url: URL.createObjectURL(f) };
+        }
+      })
+    );
+
+    setPhotos((prev) => [...prev, ...prepared]);
 
     if (files.length > room) {
       showToast(`Chỉ thêm được ${room} ảnh nữa (tối đa ${MAX_PHOTOS}).`, 'info');
     }
-    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const removePhoto = (index: number) => {
@@ -425,8 +449,11 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       }
 
       const photoUrls: string[] = [];
+      let unstoredPhotos = 0;
       for (const p of photos) {
-        photoUrls.push(await uploadMediaToSupabase(p.blob, 'photos', 'photo.jpg'));
+        const stored = await uploadMediaToSupabase(p.blob, 'photos', 'photo.jpg');
+        if (stored) photoUrls.push(stored);
+        else unstoredPhotos += 1;
       }
 
       const result = await createEntry({
@@ -445,12 +472,22 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
 
       if ('error' in result) throw new Error(result.error);
 
-      showToast(
-        fileAndLock
-          ? `Đã lưu kho & khóa nhật ký ${logNumber}. Bản ghi này không sửa được nữa.`
-          : `Đã lưu nháp ${logNumber}. Nhớ lưu kho khi hoàn tất.`,
-        'success'
-      );
+      const saved = fileAndLock
+        ? `Đã lưu kho & khóa nhật ký ${logNumber}. Bản ghi này không sửa được nữa.`
+        : `Đã lưu nháp ${logNumber}. Nhớ lưu kho khi hoàn tất.`;
+
+      // A photo or recording that did not reach storage is said out loud. The
+      // entry itself is the record and is saved either way, but finding out
+      // later that an image is missing is worse than being told now.
+      const missing: string[] = [];
+      if (audioBlob && !voiceUrl) missing.push('file ghi âm');
+      if (unstoredPhotos > 0) missing.push(`${unstoredPhotos} ảnh`);
+
+      if (missing.length > 0) {
+        showToast(`${saved} Nhưng chưa tải lên được ${missing.join(' và ')} — kiểm tra kết nối.`, 'info');
+      } else {
+        showToast(saved, 'success');
+      }
 
       resetAll();
       onEntrySaved();

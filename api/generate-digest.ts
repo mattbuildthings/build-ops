@@ -11,14 +11,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // Auth first: this route spends money, so it is not open to the internet.
   //
-  // NOTE on the vercel.json cron: it invokes this path with no Authorization
-  // header, so it is rejected here. That is not a regression -- the scheduled
-  // run was already a no-op. Verified against production on 2026-09-16: an
-  // unauthenticated POST returned `entries_count: 0` against a database
-  // holding 10 logs, because RLS correctly hides every row from an anonymous
-  // caller, and its write-back was rejected for the same reason. Giving the
-  // cron a real identity (a CRON_SECRET plus a service-role client, scoped to
-  // digest writes) is a separate change and is deliberately not bundled here.
+  // THIS ROUTE IS CALLER-DRIVEN, NOT SCHEDULED. There used to be a
+  // vercel.json cron on this path firing at 14:00 UTC. Vercel crons send no
+  // Authorization header, so every run was rejected here -- verified against
+  // production on 2026-09-16, when an unauthenticated POST returned
+  // `entries_count: 0` against a database holding 10 logs, because RLS
+  // correctly hides every row from an anonymous caller. The cron entry was
+  // removed rather than given credentials: making it work needs a CRON_SECRET
+  // and a service-role client, and a service-role key in the Vercel
+  // environment can bypass RLS from any route in api/, which is a large blast
+  // radius to take on for a digest that one tap already produces.
+  //
+  // Instead DigestRoute asks for the digest when someone opens the screen, with
+  // that person's own token, so the summary only ever covers entries they are
+  // allowed to see. Zero-entry days return below without calling Gemini, so the
+  // automatic request costs no quota on a quiet day.
   const auth = await requireUser(readAccessToken(req));
   if (!auth) {
     return res.status(401).json({ error: 'Sign-in required', code: 'unauthenticated' });

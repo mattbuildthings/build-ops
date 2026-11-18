@@ -16,14 +16,40 @@ import {
 export { blobToBase64, base64ToBlob };
 
 /**
- * Uploads a blob to Supabase Storage (or returns an inline Data URL if the
- * bucket write fails, so a photo is never lost to a storage misconfiguration).
+ * How much media may be inlined as a data URL when the bucket write fails.
+ *
+ * The fallback exists so a site photo is not lost to a storage
+ * misconfiguration, but it writes the image INTO the database row, and base64
+ * is about 4/3 the size of the bytes. 600KB of JPEG is ~800KB of text in a
+ * Postgres column, which a downscaled site photo usually fits inside -- but
+ * not always: a 4032x3024 image of pure noise came out of
+ * downscaleImage(PHOTO_MAX_EDGE, 0.85) at 853KB when measured in Chromium,
+ * down from 11.7MB. Detailed photos can therefore land over the cap and will
+ * not be inlined. That is the intended trade: the entry still saves and the
+ * person is told the photo did not upload.
+ *
+ * A two-minute recording is several megabytes, so a voice note is never
+ * inlined. Doing it put ~4MB of base64 into diary_entries.voice_url, which
+ * bloats the table and is re-read in full by every list query selecting that
+ * column. Anything over this cap saves the entry with the numbers and text,
+ * which are the record, and reports the media as missing rather than silently
+ * making the row enormous.
+ */
+const MAX_INLINE_FALLBACK_BYTES = 600_000;
+
+/**
+ * Uploads a blob to Supabase Storage and returns its storage PATH.
+ *
+ * Returns null when the media could not be stored at all. The caller saves the
+ * entry regardless -- losing a whole site diary because one photo would not
+ * upload is far worse than losing the photo -- but it must handle null rather
+ * than writing "null" into a column.
  */
 export async function uploadMediaToSupabase(
   blob: Blob,
   folder: 'voice-memos' | 'photos',
   filename: string
-): Promise<string> {
+): Promise<string | null> {
   try {
     const filePath = `${folder}/${Date.now()}_${Math.random().toString(36).substring(2, 8)}_${filename}`;
     const { data, error } = await supabase.storage.from('diary-assets').upload(filePath, blob, {
@@ -33,8 +59,17 @@ export async function uploadMediaToSupabase(
     });
 
     if (error) {
-      console.warn(`Supabase Storage upload to 'diary-assets' warning (${error.message}). Using data URL fallback.`);
-      return await blobToBase64(blob);
+      if (blob.size <= MAX_INLINE_FALLBACK_BYTES) {
+        console.warn(
+          `Storage upload to 'diary-assets' failed (${error.message}); inlining ${blob.size} bytes as a data URL.`
+        );
+        return await blobToBase64(blob);
+      }
+      console.warn(
+        `Storage upload to 'diary-assets' failed (${error.message}) and ${blob.size} bytes is too large to inline. ` +
+          'Saving the entry without this media.'
+      );
+      return null;
     }
 
     // Returns the storage PATH, not a URL.
@@ -54,8 +89,12 @@ export async function uploadMediaToSupabase(
     // reopens the hole the migration closed.
     return data.path;
   } catch (err) {
-    console.warn('Storage bucket upload fallback:', err);
-    return await blobToBase64(blob);
+    if (blob.size <= MAX_INLINE_FALLBACK_BYTES) {
+      console.warn('Storage bucket upload fallback:', err);
+      return await blobToBase64(blob);
+    }
+    console.warn('Storage bucket upload failed and the blob is too large to inline:', err);
+    return null;
   }
 }
 
@@ -180,7 +219,8 @@ async function syncQueueItem(item: OfflineQueueItem): Promise<{ id: string } | {
   }
 
   for (const photoBlob of item.photoBlobs || []) {
-    photoUrls.push(await uploadMediaToSupabase(photoBlob, 'photos', 'photo.jpg'));
+    const stored = await uploadMediaToSupabase(photoBlob, 'photos', 'photo.jpg');
+    if (stored) photoUrls.push(stored);
   }
 
   // Offline entries are always created as drafts, sign-off unset: nothing

@@ -124,6 +124,31 @@ the entry and a locked entry is never written to. The app also stopped calling
 itself Siteop; the `siteop_` localStorage key prefixes stay, because renaming
 them would reset everyone's stored theme and language.
 
+**There is no cron.** `/api/generate-digest` is caller-driven. A `vercel.json`
+cron used to fire at 14:00 UTC and was rejected on every run, because Vercel
+crons send no `Authorization` header. It was deleted rather than given
+credentials: a `CRON_SECRET` plus a service-role key in the Vercel environment
+would let any route in `api/` bypass RLS, which is a lot of blast radius for a
+digest. `DigestRoute` instead asks for the digest when someone opens the
+screen — **only for the date the screen opened on**, because firing on every
+date change bills a Gemini call per swipe. A zero-entry day returns early
+server-side without calling Gemini, so the automatic request is free on a
+quiet day.
+
+**Downscale before anything touches a photo.** `src/lib/imageScale.ts` is
+shared: `OCR_MAX_EDGE` (2500) for receipts, `PHOTO_MAX_EDGE` (1600) for site
+photos. Diary photos used to go to IndexedDB and Supabase as the raw camera
+file — up to ten 3–6MB JPEGs per entry. Measured in Chromium, 4032×3024 of
+noise goes 11.7MB → 853KB at `PHOTO_MAX_EDGE`.
+
+**Media upload returns `string | null`.** `uploadMediaToSupabase` inlines a
+failed upload as a `data:` URL only up to `MAX_INLINE_FALLBACK_BYTES` (600KB);
+above that it returns null and the entry saves without that media, with the
+person told which media is missing. A voice note is megabytes, and inlining
+one put ~4MB of base64 into `diary_entries.voice_url`, re-read in full by every
+list query selecting that column. Callers must filter nulls, not write
+`"null"` into a column.
+
 **Vendor balances reconcile by exact string**: `vendor_quotations.vendor_name`
 is matched against `expenses.merchant`. There is no vendor table and no id,
 because invoices arrive by OCR with whatever the receipt header says. A name

@@ -17,62 +17,16 @@ const BUCKET = 'diary-assets';
 /** Signed URLs live an hour: long enough to review a ledger, short enough that a leaked link expires. */
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
 
-/**
- * Downscale before upload.
- *
- * Gemini bills images by visual token, computed from DIMENSIONS, and
- * downscales anything oversized on its side anyway -- so sending a raw 12MP
- * phone photo costs free-tier quota and upload time on a site connection for
- * detail the model discards. 2500px on the long edge sits just above the
- * 2,576px high-resolution ceiling, keeping full fidelity for the model while
- * cutting a typical photo by an order of magnitude.
- *
- * This supersedes Expense-Tracking's CLAUDE.md rule 3 ("always pass
- * uncompressed raw base64 for maximum OCR accuracy"), which was written
- * before the model downscaled server-side. Quality 0.9 JPEG keeps printed
- * invoice text crisp; below about 0.8, dot-matrix receipts start to smear.
- */
-export async function downscaleImage(
-  file: Blob,
-  maxEdge = 2500,
-  quality = 0.9
-): Promise<{ blob: Blob; dataUrl: string }> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
-  const w = Math.round(bitmap.width * scale);
-  const h = Math.round(bitmap.height * scale);
-
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    // No 2D context (very old browser, or a hardened privacy mode). Send the
-    // original rather than failing the capture outright -- the size ceiling
-    // in api/ocr.ts is the backstop.
-    bitmap.close();
-    const dataUrl = await blobToDataUrl(file);
-    return { blob: file, dataUrl };
-  }
-
-  ctx.drawImage(bitmap, 0, 0, w, h);
-  bitmap.close();
-
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, 'image/jpeg', quality)
-  );
-  const out = blob ?? file;
-  return { blob: out, dataUrl: canvas.toDataURL('image/jpeg', quality) };
-}
-
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
-  });
-}
+// Downscaling moved to imageScale.ts when the diary photo path needed it too.
+// Re-exported here so existing receipt call sites keep working unchanged.
+//
+// It supersedes Expense-Tracking's CLAUDE.md rule 3 ("always pass
+// uncompressed raw base64 for maximum OCR accuracy"), which was written
+// before the model downscaled server-side: Gemini bills images by visual
+// token computed from DIMENSIONS and shrinks anything oversized on its own,
+// so a raw 12MP photo spends free-tier quota and site bandwidth on detail the
+// model discards.
+export { downscaleImage, blobToDataUrl } from './imageScale';
 
 /**
  * Upload a receipt and return its storage PATH.

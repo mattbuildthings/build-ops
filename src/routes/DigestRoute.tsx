@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Calendar,
   AlertTriangle,
@@ -110,8 +110,10 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
       const { data: digestData } = await query.maybeSingle();
 
       setDigest(digestData as DailyDigest | null);
+      return (digestData as DailyDigest | null) ?? null;
     } catch (err) {
       console.warn('Digest load exception:', err);
+      return null;
     } finally {
       setLoading(false);
     }
@@ -237,8 +239,46 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
     }
   };
 
+  /**
+   * The date this screen opened on, and the project+date pairs already tried.
+   *
+   * There used to be a nightly cron on /api/generate-digest, so the summary
+   * was simply there in the morning. The cron never worked -- Vercel sends no
+   * Authorization header, so every run was rejected -- and giving it
+   * credentials means a service-role key in the Vercel environment, which any
+   * route in api/ could then use to bypass RLS. Asking for the digest when
+   * someone opens the screen gets the same result with the person's own token
+   * and no new secret.
+   *
+   * Only for the date the screen OPENED on, though. Firing on every date
+   * change would bill a Gemini call per swipe, and somebody paging back
+   * through a month would burn the daily ceiling in a few seconds. Every other
+   * date keeps the explicit "Tạo Tổng Hợp" button.
+   */
+  const openedOnDate = useRef(selectedDate);
+  const autoAttempted = useRef<Set<string>>(new Set());
+
   useEffect(() => {
-    fetchDigestForDate(selectedDate);
+    let cancelled = false;
+
+    void (async () => {
+      const found = await fetchDigestForDate(selectedDate);
+      if (cancelled || found) return;
+
+      // Switching site keeps the opening date, and that site's digest is a
+      // different row, so the key is the pair rather than just the date.
+      const key = `${activeProject?.id ?? 'all'}|${selectedDate}`;
+      if (selectedDate !== openedOnDate.current || autoAttempted.current.has(key)) return;
+
+      autoAttempted.current.add(key);
+      // A day with no entries returns early server-side without calling
+      // Gemini, so this costs no quota on a quiet day.
+      await generateDigest({ silent: true });
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [selectedDate, activeProject?.id]);
 
   useEffect(() => {
@@ -346,13 +386,15 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
   // This NEVER calls Gemini directly from the browser -- the Gemini API key must
   // stay server-side. If the serverless call fails, the failure is thrown and
   // surfaced in the toast instead of faking a successful digest.
-  const handleGenerateDigest = async () => {
+  const generateDigest = async ({ silent = false }: { silent?: boolean } = {}) => {
     setGenerating(true);
-    setToast({
-      message: 'Đang kết nối Gemini AI để tổng hợp báo cáo ngày...',
-      type: 'info',
-      open: true
-    });
+    if (!silent) {
+      setToast({
+        message: 'Đang kết nối Gemini AI để tổng hợp báo cáo ngày...',
+        type: 'info',
+        open: true
+      });
+    }
 
     try {
       const accessToken = await getAccessToken();
@@ -374,19 +416,25 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
       const digestPayload: DailyDigest = await response.json();
 
       setDigest(digestPayload);
-      setToast({
-        message: 'Tạo tổng hợp báo cáo ngày thành công!',
-        type: 'success',
-        open: true
-      });
-      fetchDigestForDate(selectedDate);
+      if (!silent) {
+        setToast({
+          message: 'Tạo tổng hợp báo cáo ngày thành công!',
+          type: 'success',
+          open: true
+        });
+      }
     } catch (err: any) {
       console.error('Digest generation exception:', err);
-      setToast({
-        message: 'Lỗi khi tạo tổng hợp: ' + (err.message || 'Thử lại'),
-        type: 'error',
-        open: true
-      });
+      // The automatic request stays quiet about failing: nobody asked for it,
+      // and the screen already offers the button. A failure the person DID
+      // ask for is always shown.
+      if (!silent) {
+        setToast({
+          message: 'Lỗi khi tạo tổng hợp: ' + (err.message || 'Thử lại'),
+          type: 'error',
+          open: true
+        });
+      }
     } finally {
       setGenerating(false);
     }
@@ -413,7 +461,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
 
           <Button
             size="sm"
-            onClick={handleGenerateDigest}
+            onClick={() => generateDigest()}
             disabled={generating}
             icon={generating ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
           >
