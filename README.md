@@ -176,5 +176,4 @@ Phases 1–4 of the merge are done:
 3. Six project-scoped expense tables with row-level security
 4. Expense UI — ledger, BVA, vendor balances, export, and receipt capture
 
-Remaining: quotation entry, and converting a photo to an invoice on an
-already-saved diary entry.
+Remaining: converting a photo to an invoice on an already-saved diary entry.

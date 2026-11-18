@@ -99,8 +99,14 @@ Phase 3 added six project-scoped expense tables with RLS. Phase 4 ported the
 expense UI: the Chi Phí ledger, Báo Cáo (BVA + vendors + export), and the
 capture/review/edit flow that drives `/api/ocr`.
 
-Not ported: quotation entry (the `vendor_quotations` table and its export
-column exist, but nothing writes to it from the UI yet), and converting a
-photo to an invoice on an already-saved diary entry. The localStorage importer (`src/lib/expenseImport.ts`)
+Not ported: converting a photo to an invoice on an already-saved diary entry
+(capture-time conversion is in).
+
+**Vendor balances reconcile by exact string**: `vendor_quotations.vendor_name`
+is matched against `expenses.merchant`. There is no vendor table and no id,
+because invoices arrive by OCR with whatever the receipt header says. A name
+that differs by so much as case reconciles to nothing, silently, and both the
+contract and the payments then read wrong. The quotation form suggests known
+merchants and warns on a near-miss; keep that if the form changes. The localStorage importer (`src/lib/expenseImport.ts`)
 is written but has no screen — confirmed unnecessary, as no real data was
 held in localStorage.

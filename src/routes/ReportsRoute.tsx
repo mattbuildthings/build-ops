@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { PieChart, Users, Download, Check, Sparkles, Copy, FileSpreadsheet, CalendarDays } from 'lucide-react';
+import { PieChart, Users, Download, Check, Sparkles, Copy, FileSpreadsheet, CalendarDays, FilePlus } from 'lucide-react';
 import { Project, UserProfile } from '../lib/types';
 import { CATEGORY_LABELS } from '../lib/expenseLabels';
 import {
@@ -24,6 +24,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { WeeklyReportPanel } from '../components/WeeklyReportPanel';
+import { QuotationFormModal } from '../components/QuotationFormModal';
 
 /**
  * Báo Cáo — budget vs actual, vendor balances, and export.
@@ -55,6 +56,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [addingQuote, setAddingQuote] = useState(false);
 
   const projectId = activeProject?.id ?? null;
   const projectName = activeProject?.name ?? 'cong_trinh';
@@ -104,6 +106,14 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
       count: Number(r[4])
     }));
   }, [expenses, quotes]);
+
+  // Matches the RLS policy on vendor_quotations, which is
+  // siteop_can_write() -- i.e. any non-guest member, the same rule as
+  // expenses. Not manager-only: capital_transactions, category_budgets and
+  // project_finance are the manager-gated tables. Keeping the UI stricter
+  // than the database would just hide a capability people actually have.
+  const canWrite = profile?.role === 'admin' || profile?.role === 'user';
+  const hasContracts = quotes.some((q) => q.status === 'signed');
 
   const handleCopy = async () => {
     const sheet = tab === 'bva' ? buildBvaSheet(totals) : buildVendorSheet(expenses, quotes);
@@ -267,6 +277,27 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
           ))}
         </ul>
       ) : (
+        <>
+        <div className="mt-3">
+          {canWrite && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="w-full"
+              onClick={() => setAddingQuote(true)}
+              icon={<FilePlus className="w-4 h-4" />}
+            >
+              Nhập hợp đồng / báo giá
+            </Button>
+          )}
+          {!hasContracts && vendorRows.length > 0 && (
+            <p className="text-xs text-ink-faint mt-2">
+              Chưa có hợp đồng nào, nên cột đối chiếu còn trống. Nhập hợp đồng để
+              so sánh giá trị đã ký với số tiền đã trả.
+            </p>
+          )}
+        </div>
+
         <ul className="grid gap-2 mt-3">
           {vendorRows.length === 0 && (
             <p className="text-sm text-ink-soft py-8 text-center">Chưa có nhà cung cấp nào.</p>
@@ -299,6 +330,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
             </li>
           ))}
         </ul>
+        </>
       )}
 
       {/* Export ------------------------------------------------------------- */}
@@ -344,6 +376,15 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
         </span>
         <span className="text-xs text-ink-faint">Xem →</span>
       </button>
+
+      {addingQuote && projectId && (
+        <QuotationFormModal
+          projectId={projectId}
+          expenses={expenses}
+          onClose={() => setAddingQuote(false)}
+          onSaved={() => void load()}
+        />
+      )}
 
       {profile?.role === 'guest' && (
         <p className="text-xs text-ink-faint mt-4 text-center">
