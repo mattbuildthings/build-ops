@@ -328,6 +328,7 @@ export function App() {
           <ReportsRoute
             activeProject={activeProject}
             profile={profile}
+            profiles={profiles}
             onGoToProjects={() => setCurrentRoute('projects')}
             onOpenDigest={() => setShowDigest(true)}
           />

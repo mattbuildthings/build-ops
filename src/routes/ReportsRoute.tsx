@@ -1,15 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { PieChart, Users, Download, Check, Sparkles, Copy, FileSpreadsheet, CalendarDays, FilePlus } from 'lucide-react';
+import {
+  PieChart, Users, Download, Check, Sparkles, Copy, FileSpreadsheet,
+  CalendarDays, FilePlus, Wallet, History, Printer, SlidersHorizontal
+} from 'lucide-react';
 import { Project, UserProfile } from '../lib/types';
 import { CATEGORY_LABELS } from '../lib/expenseLabels';
 import {
+  fetchCapitalTransactions,
   fetchCategoryBudgets,
   fetchExpenses,
+  fetchProjectFinance,
   fetchVendorQuotations,
   formatVnd,
   totalsByCategory,
+  type CapitalTransaction,
   type CategoryBudgets,
   type Expense,
+  type ProjectFinance,
   type VendorQuotation
 } from '../lib/expenses';
 import {
@@ -18,11 +25,15 @@ import {
   buildVendorSheet,
   copyAsTsv,
   exportDelimited,
-  exportXlsx
+  exportXlsx,
+  printSheets
 } from '../lib/expenseExport';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
+import { CashFlowPanel } from '../components/CashFlowPanel';
+import { AuditLogPanel } from '../components/AuditLogPanel';
+import { BudgetEditorModal } from '../components/BudgetEditorModal';
 import { WeeklyReportPanel } from '../components/WeeklyReportPanel';
 import { QuotationFormModal } from '../components/QuotationFormModal';
 
@@ -37,15 +48,18 @@ import { QuotationFormModal } from '../components/QuotationFormModal';
 interface ReportsRouteProps {
   activeProject: Project | null;
   profile: UserProfile | null;
+  /** Keyed by user id, so the audit log can name who made a change. */
+  profiles: Record<string, UserProfile>;
   onGoToProjects: () => void;
   onOpenDigest: () => void;
 }
 
-type Tab = 'weekly' | 'bva' | 'vendors';
+type Tab = 'weekly' | 'bva' | 'vendors' | 'cashflow' | 'history';
 
 export const ReportsRoute: React.FC<ReportsRouteProps> = ({
   activeProject,
   profile,
+  profiles,
   onGoToProjects,
   onOpenDigest
 }) => {
@@ -57,6 +71,11 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [addingQuote, setAddingQuote] = useState(false);
+  const [capital, setCapital] = useState<CapitalTransaction[]>([]);
+  const [finance, setFinance] = useState<ProjectFinance | null>(null);
+  const [editingBudgets, setEditingBudgets] = useState(false);
+  /** Bumped after any write, so the audit log picks it up. */
+  const [changeKey, setChangeKey] = useState(0);
 
   const projectId = activeProject?.id ?? null;
   const projectName = activeProject?.name ?? 'cong_trinh';
@@ -66,18 +85,24 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
       setExpenses([]);
       setBudgets({});
       setQuotes([]);
+      setCapital([]);
+      setFinance(null);
       setLoading(false);
       return;
     }
     setLoading(true);
-    const [e, b, q] = await Promise.all([
+    const [e, b, q, c, f] = await Promise.all([
       fetchExpenses(projectId),
       fetchCategoryBudgets(projectId),
-      fetchVendorQuotations(projectId)
+      fetchVendorQuotations(projectId),
+      fetchCapitalTransactions(projectId),
+      fetchProjectFinance(projectId)
     ]);
     setExpenses(e);
     setBudgets(b);
     setQuotes(q);
+    setCapital(c);
+    setFinance(f);
     setLoading(false);
   }, [projectId]);
 
@@ -193,7 +218,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
           </>
         ) : (
           <p className="text-xs text-ink-faint mt-2">
-            Chưa đặt dự toán. Quản trị viên có thể đặt trong Công Trình.
+            Chưa đặt dự toán — mọi hạng mục sẽ không báo vượt.
           </p>
         )}
       </Card>
@@ -203,12 +228,14 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
         {([
           { id: 'weekly' as const, label: 'Tuần', icon: CalendarDays },
           { id: 'bva' as const, label: 'Dự toán', icon: PieChart },
-          { id: 'vendors' as const, label: 'Nhà cung cấp', icon: Users }
+          { id: 'vendors' as const, label: 'Nhà cung cấp', icon: Users },
+          { id: 'cashflow' as const, label: 'Dòng tiền', icon: Wallet },
+          { id: 'history' as const, label: 'Lịch sử', icon: History }
         ]).map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             onClick={() => setTab(id)}
-            className={`flex-1 flex items-center justify-center gap-1.5 h-9 rounded-[6px] text-sm font-semibold transition ${
+            className={`flex-1 flex items-center justify-center gap-1.5 h-9 rounded-[6px] text-sm font-semibold whitespace-nowrap transition ${
               tab === id ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft'
             }`}
           >
@@ -217,6 +244,18 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
           </button>
         ))}
       </div>
+
+      {tab === 'bva' && canWrite && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="w-full mt-3"
+          onClick={() => setEditingBudgets(true)}
+          icon={<SlidersHorizontal className="w-4 h-4" />}
+        >
+          Đặt dự toán theo hạng mục
+        </Button>
+      )}
 
       {loading ? (
         <p className="text-sm text-ink-faint py-8 text-center">Đang tải…</p>
@@ -276,7 +315,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
             </li>
           ))}
         </ul>
-      ) : (
+      ) : tab === 'vendors' ? (
         <>
         <div className="mt-3">
           {canWrite && (
@@ -331,6 +370,24 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
           ))}
         </ul>
         </>
+      ) : tab === 'cashflow' ? (
+        projectId && (
+          <CashFlowPanel
+            projectId={projectId}
+            expenses={expenses}
+            capital={capital}
+            finance={finance}
+            canEdit={canWrite}
+            onChanged={() => {
+              void load();
+              setChangeKey((k) => k + 1);
+            }}
+          />
+        )
+      ) : (
+        projectId && (
+          <AuditLogPanel projectId={projectId} profiles={profiles} refreshKey={changeKey} />
+        )
       )}
 
       {/* Export ------------------------------------------------------------- */}
@@ -338,7 +395,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
         <span className="text-xs uppercase tracking-wider font-display text-ink-faint">
           Xuất dữ liệu
         </span>
-        <div className="grid grid-cols-3 gap-2 mt-2">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-2">
           <Button
             variant="secondary"
             size="sm"
@@ -358,6 +415,19 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
             icon={<FileSpreadsheet className="w-4 h-4" />}
           >
             {exporting ? '…' : 'Excel'}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              printSheets(
+                [buildLedgerSheet(expenses), buildBvaSheet(totals), buildVendorSheet(expenses, quotes)],
+                projectName
+              )
+            }
+            icon={<Printer className="w-4 h-4" />}
+          >
+            In / PDF
           </Button>
         </div>
         <p className="text-xs text-ink-faint mt-2">
@@ -383,6 +453,18 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
           expenses={expenses}
           onClose={() => setAddingQuote(false)}
           onSaved={() => void load()}
+        />
+      )}
+
+      {editingBudgets && projectId && (
+        <BudgetEditorModal
+          projectId={projectId}
+          budgets={budgets}
+          onClose={() => setEditingBudgets(false)}
+          onSaved={() => {
+            void load();
+            setChangeKey((k) => k + 1);
+          }}
         />
       )}
 

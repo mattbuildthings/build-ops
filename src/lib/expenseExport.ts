@@ -241,6 +241,101 @@ export async function exportXlsx(sheets: Sheet[], projectName: string): Promise<
 }
 
 /** Clipboard TSV, for pasting straight into Google Sheets. */
+/**
+ * Print, or save as PDF via the browser's print dialog.
+ *
+ * The predecessor called `window.print()` on the live page, which prints the
+ * app: nav bars, buttons, a ledger clipped to whatever was on screen. This
+ * renders the same rows into a standalone document instead, so what comes out
+ * is a table somebody can hand to an accountant.
+ *
+ * Uses a hidden iframe rather than window.open: a popup blocker will silently
+ * swallow the window, and the failure looks like the button not working.
+ *
+ * Values are HTML-escaped. They come from OCR of whatever a receipt header
+ * said, so a merchant name containing `<` would otherwise break the document.
+ */
+export function printSheets(sheets: Sheet[], projectName: string): void {
+  const esc = (v: string) =>
+    v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  const tables = sheets
+    .map(
+      (sheet) => `
+        <h2>${esc(sheet.name)}</h2>
+        <table>
+          <thead><tr>${sheet.headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${sheet.rows
+              .map(
+                (r) =>
+                  `<tr>${r
+                    .map((c, i) => {
+                      // Right-align anything the header marks as money or a
+                      // count, so columns line up on paper.
+                      const numeric = /VND|\(₫\)|Số lượng|Số khoản|%/.test(sheet.headers[i] ?? '');
+                      return `<td${numeric ? ' class="n"' : ''}>${esc(c)}</td>`;
+                    })
+                    .join('')}</tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>`
+    )
+    .join('');
+
+  const html = `<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>${esc(projectName)} — ${ymd(new Date())}</title>
+<style>
+  @page { margin: 14mm; }
+  body { font: 11px/1.45 system-ui, -apple-system, sans-serif; color: #1c1c1a; }
+  h1 { font-size: 16px; margin: 0 0 2px; }
+  .meta { font-size: 10px; color: #6b685f; margin-bottom: 14px; }
+  h2 { font-size: 12px; margin: 16px 0 5px; text-transform: uppercase; letter-spacing: .06em; }
+  table { width: 100%; border-collapse: collapse; page-break-inside: auto; }
+  th { text-align: left; font-size: 9px; text-transform: uppercase; letter-spacing: .05em;
+       color: #4c4a44; border-bottom: 1.5px solid #1c1c1a; padding: 4px 6px; }
+  td { padding: 4px 6px; border-bottom: .5px solid #cfcabc; vertical-align: top; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr { page-break-inside: avoid; }
+  thead { display: table-header-group; }
+</style></head>
+<body>
+  <h1>${esc(projectName)}</h1>
+  <div class="meta">Xuất ngày ${ymd(new Date())} · Build Ops</div>
+  ${tables}
+</body></html>`;
+
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  document.body.appendChild(frame);
+
+  const doc = frame.contentDocument;
+  if (!doc) {
+    frame.remove();
+    console.warn('Could not open a print document.');
+    return;
+  }
+  doc.open();
+  doc.write(html);
+  doc.close();
+
+  const win = frame.contentWindow;
+  if (!win) {
+    frame.remove();
+    return;
+  }
+  // Give the document a tick to lay out before the dialog opens, then clean
+  // up well after — removing the frame while the dialog is open cancels it.
+  setTimeout(() => {
+    win.focus();
+    win.print();
+    setTimeout(() => frame.remove(), 60_000);
+  }, 150);
+}
+
 export async function copyAsTsv(sheet: Sheet): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(sheetToDelimited(sheet, 'tsv'));

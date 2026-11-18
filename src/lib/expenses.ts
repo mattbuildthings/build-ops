@@ -410,10 +410,64 @@ export async function setCategoryBudget(
   const { error } = await supabase
     .from('category_budgets')
     .upsert(
-      { project_id: projectId, category, amount, updated_at: new Date().toISOString() },
+      // No updated_at here: category_budgets_touch_updated_at sets it
+      // server-side (20261118 migration). A client clock that is off by a day
+      // would otherwise write a timestamp that sorts wrongly.
+      { project_id: projectId, category, amount },
       { onConflict: 'project_id,category' }
     );
   if (error) console.error('Could not set budget:', error);
+  return !error;
+}
+
+/**
+ * Record money moving into the project, or out of the bank into the cash box.
+ *
+ * Without this the cash position could only ever fall: opening balances minus
+ * spend, with no way to top up and no way to account for the trip to the bank
+ * that funds a week of cash wages. `cashPosition()` has always consumed these
+ * rows; nothing could write one.
+ *
+ * `deposit` adds to the bank. `withdrawal` moves bank -> cash and conserves
+ * the total, which is why it is one row and not two.
+ */
+export async function saveCapitalTransaction(
+  projectId: string,
+  input: { date: string; amount: number; type: 'deposit' | 'withdrawal'; note?: string }
+): Promise<boolean> {
+  const { data: userData } = await supabase.auth.getUser();
+  const { error } = await supabase.from('capital_transactions').insert({
+    project_id: projectId,
+    date: input.date,
+    amount: Math.round(input.amount),
+    type: input.type,
+    note: input.note?.trim() || '',
+    created_by: userData?.user?.id ?? null
+  });
+  if (error) console.error('Could not save capital transaction:', error);
+  return !error;
+}
+
+/**
+ * The opening balances every other cash figure is measured from.
+ *
+ * One row per project, so this upserts. Manager-only at the RLS level; a
+ * non-manager's call fails rather than silently doing nothing.
+ */
+export async function saveProjectFinance(
+  projectId: string,
+  input: { initialBankFunds: number; initialCashFunds: number }
+): Promise<boolean> {
+  const { error } = await supabase.from('project_finance').upsert(
+    {
+      project_id: projectId,
+      initial_bank_funds: Math.round(input.initialBankFunds),
+      initial_cash_funds: Math.round(input.initialCashFunds)
+      // updated_at is set by project_finance_touch_updated_at, not here.
+    },
+    { onConflict: 'project_id' }
+  );
+  if (error) console.error('Could not save project finance:', error);
   return !error;
 }
 
