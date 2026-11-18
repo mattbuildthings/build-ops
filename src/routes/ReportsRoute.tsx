@@ -71,6 +71,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [addingQuote, setAddingQuote] = useState(false);
+  const [editingQuote, setEditingQuote] = useState<VendorQuotation | null>(null);
   const [capital, setCapital] = useState<CapitalTransaction[]>([]);
   const [finance, setFinance] = useState<ProjectFinance | null>(null);
   const [editingBudgets, setEditingBudgets] = useState(false);
@@ -123,13 +124,22 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
 
   const vendorRows = useMemo(() => {
     const sheet = buildVendorSheet(expenses, quotes);
-    return sheet.rows.map((r) => ({
-      name: r[0],
-      contracted: Number(r[1]),
-      paid: Number(r[2]),
-      remaining: Number(r[3]),
-      count: Number(r[4])
-    }));
+    return sheet.rows.map((r) => {
+      const name = r[0];
+      // Tapping a row edits its contract, but only when there is exactly one
+      // to mean. With several, picking for the user would silently edit the
+      // wrong one, so the row stays read-only and says how many there are.
+      const mine = quotes.filter((q) => q.vendorName === name);
+      return {
+        name,
+        contracted: Number(r[1]),
+        paid: Number(r[2]),
+        remaining: Number(r[3]),
+        count: Number(r[4]),
+        quotes: mine,
+        editable: mine.length === 1 ? mine[0] : null
+      };
+    });
   }, [expenses, quotes]);
 
   // Matches the RLS policy on vendor_quotations, which is
@@ -343,7 +353,17 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
           )}
           {vendorRows.map((v) => (
             <li key={v.name}>
-              <Card padding="p-3">
+              <Card
+                padding="p-0"
+                className={canWrite && v.editable ? 'hover:border-border-strong transition' : undefined}
+              >
+                <button
+                  type="button"
+                  disabled={!canWrite || !v.editable}
+                  onClick={() => v.editable && setEditingQuote(v.editable)}
+                  className="w-full text-left p-3 disabled:cursor-default"
+                  aria-label={canWrite && v.editable ? `Sửa hợp đồng ${v.name}` : undefined}
+                >
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-sm font-semibold text-ink min-w-0 truncate">{v.name}</span>
                   <span className="font-mono text-sm text-ink tabular-nums shrink-0">
@@ -364,7 +384,13 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
                       </Badge>
                     </>
                   )}
+                  {v.quotes.length > 1 && (
+                    <span className="text-xs text-ink-faint">
+                      {v.quotes.length} hợp đồng — sửa từng cái ở Lịch sử
+                    </span>
+                  )}
                 </div>
+                </button>
               </Card>
             </li>
           ))}
@@ -453,6 +479,19 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
           expenses={expenses}
           onClose={() => setAddingQuote(false)}
           onSaved={() => void load()}
+        />
+      )}
+
+      {editingQuote && projectId && (
+        <QuotationFormModal
+          projectId={projectId}
+          expenses={expenses}
+          existing={editingQuote}
+          onClose={() => setEditingQuote(null)}
+          onSaved={() => {
+            void load();
+            setChangeKey((k) => k + 1);
+          }}
         />
       )}
 

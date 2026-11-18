@@ -1,4 +1,7 @@
 import { supabase } from './supabase';
+// Re-exported at the bottom of this file too; `export ... from` does not bind
+// the name locally, so the audit descriptions need their own import.
+import { formatVnd } from './expenseMath';
 import {
   sanitizeCategory,
   sanitizePaymentMethod,
@@ -337,6 +340,60 @@ export async function saveVendorQuotation(
   return !error;
 }
 
+/**
+ * Correct a contract.
+ *
+ * Needed because the vendor view reconciles `vendor_quotations.vendor_name`
+ * against `expenses.merchant` by exact string, so a contract entered at the
+ * wrong value -- or against a name that turns out not to match -- skews that
+ * vendor's balance for the life of the job, with nothing looking broken.
+ */
+export async function updateVendorQuotation(
+  id: string,
+  projectId: string,
+  q: Omit<VendorQuotation, 'id' | 'projectId' | 'createdAt'>
+): Promise<boolean> {
+  const { error } = await supabase
+    .from('vendor_quotations')
+    .update({
+      vendor_name: q.vendorName,
+      title: q.title,
+      category: q.category,
+      sub_category: q.subCategory ?? null,
+      amount: q.amount,
+      status: q.status,
+      date: q.date,
+      note: q.note ?? null
+    })
+    .eq('id', id);
+
+  if (error) {
+    console.error('Could not update quotation:', error);
+    return false;
+  }
+  await writeRecordAudit(projectId, 'UPDATE', q, `Sửa hợp đồng ${q.vendorName} · ${formatVnd(q.amount)}`);
+  return true;
+}
+
+/**
+ * Remove a contract. HARD delete, unlike an expense.
+ *
+ * `vendor_quotations` has no `deleted_at` and the schema gives it a real
+ * DELETE policy, so this is the shape it was built for. The audit row carries
+ * the whole record as its snapshot, which is exactly why
+ * `expense_audit_log.expense_id` is not a foreign key -- the log has to
+ * outlive the row it describes.
+ */
+export async function deleteVendorQuotation(q: VendorQuotation): Promise<boolean> {
+  const { error } = await supabase.from('vendor_quotations').delete().eq('id', q.id);
+  if (error) {
+    console.error('Could not delete quotation:', error);
+    return false;
+  }
+  await writeRecordAudit(q.projectId, 'DELETE', q, `Xóa hợp đồng ${q.vendorName} · ${formatVnd(q.amount)}`);
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // Cash flow
 // ---------------------------------------------------------------------------
@@ -471,6 +528,61 @@ export async function saveProjectFinance(
   return !error;
 }
 
+const capitalLabel = (t: CapitalTransaction['type']) =>
+  t === 'deposit' ? 'nạp vốn' : 'rút ngân hàng sang tiền mặt';
+
+/**
+ * Correct a capital transaction.
+ *
+ * Every cash figure in the app is opening balance, plus deposits, minus
+ * withdrawals, minus spend. A deposit keyed with an extra zero therefore
+ * misstates the bank position on every screen until it is fixed, and until
+ * now there was no way to fix it.
+ */
+export async function updateCapitalTransaction(
+  id: string,
+  projectId: string,
+  input: { date: string; amount: number; type: 'deposit' | 'withdrawal'; note?: string }
+): Promise<boolean> {
+  const { error } = await supabase
+    .from('capital_transactions')
+    .update({
+      date: input.date,
+      amount: Math.round(input.amount),
+      type: input.type,
+      note: input.note?.trim() || ''
+    })
+    .eq('id', id);
+
+  if (error) {
+    console.error('Could not update capital transaction:', error);
+    return false;
+  }
+  await writeRecordAudit(
+    projectId,
+    'UPDATE',
+    input,
+    `Sửa ${capitalLabel(input.type)} · ${formatVnd(input.amount)}`
+  );
+  return true;
+}
+
+/** Hard delete, with the record kept in the audit snapshot. See deleteVendorQuotation. */
+export async function deleteCapitalTransaction(tx: CapitalTransaction): Promise<boolean> {
+  const { error } = await supabase.from('capital_transactions').delete().eq('id', tx.id);
+  if (error) {
+    console.error('Could not delete capital transaction:', error);
+    return false;
+  }
+  await writeRecordAudit(
+    tx.projectId,
+    'DELETE',
+    tx,
+    `Xóa ${capitalLabel(tx.type)} · ${formatVnd(tx.amount)}`
+  );
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // Audit log
 // ---------------------------------------------------------------------------
@@ -507,6 +619,37 @@ export async function fetchAuditLog(projectId: string, limit = 200): Promise<Aud
  * The log is append-only in the database -- there is no UPDATE or DELETE
  * policy on it for any role, including admin.
  */
+/**
+ * Audit a record that is not an expense, so `expense_id` stays null.
+ *
+ * The table is named expense_audit_log but it is the project's log: contracts
+ * and capital transactions move the same numbers an expense does, and a
+ * corrected figure with no trail is how a ledger stops being trustworthy.
+ *
+ * Best-effort, like writeAudit: the change has already committed by the time
+ * this runs, and a failed log must not look like a failed edit.
+ */
+async function writeRecordAudit(
+  projectId: string,
+  action: AuditEntry['action'],
+  snapshot: unknown,
+  description: string
+): Promise<void> {
+  try {
+    const { data: session } = await supabase.auth.getSession();
+    await supabase.from('expense_audit_log').insert({
+      project_id: projectId,
+      expense_id: null,
+      action,
+      snapshot,
+      description,
+      actor: session?.session?.user?.id ?? null
+    });
+  } catch (err) {
+    console.warn('Audit log write failed (the edit itself succeeded):', err);
+  }
+}
+
 async function writeAudit(
   projectId: string,
   action: AuditEntry['action'],

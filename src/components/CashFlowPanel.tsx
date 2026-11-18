@@ -2,9 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { ArrowDownToLine, ArrowRightLeft, Plus, Wallet } from 'lucide-react';
 import {
   cashPosition,
+  deleteCapitalTransaction,
   formatVnd,
   saveCapitalTransaction,
   saveProjectFinance,
+  updateCapitalTransaction,
   type CapitalTransaction,
   type Expense,
   type ProjectFinance
@@ -65,6 +67,7 @@ export const CashFlowPanel: React.FC<CashFlowPanelProps> = ({
   onChanged
 }) => {
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<CapitalTransaction | null>(null);
   const [editingOpening, setEditingOpening] = useState(false);
 
   const position = useMemo(
@@ -152,7 +155,17 @@ export const CashFlowPanel: React.FC<CashFlowPanelProps> = ({
         <ul className="grid gap-2">
           {capital.map((c) => (
             <li key={c.id}>
-              <Card padding="p-3">
+              <Card
+                padding="p-0"
+                className={canEdit ? 'hover:border-border-strong transition' : undefined}
+              >
+                <button
+                  type="button"
+                  disabled={!canEdit}
+                  onClick={() => setEditing(c)}
+                  className="w-full text-left p-3 disabled:cursor-default"
+                  aria-label={canEdit ? `Sửa giao dịch ${formatVnd(c.amount)}` : undefined}
+                >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
@@ -172,6 +185,7 @@ export const CashFlowPanel: React.FC<CashFlowPanelProps> = ({
                     {formatVnd(c.amount)}
                   </span>
                 </div>
+                </button>
               </Card>
             </li>
           ))}
@@ -182,6 +196,14 @@ export const CashFlowPanel: React.FC<CashFlowPanelProps> = ({
         <CapitalFormModal
           projectId={projectId}
           onClose={() => setAdding(false)}
+          onSaved={onChanged}
+        />
+      )}
+      {editing && (
+        <CapitalFormModal
+          projectId={projectId}
+          existing={editing}
+          onClose={() => setEditing(null)}
           onSaved={onChanged}
         />
       )}
@@ -199,14 +221,17 @@ export const CashFlowPanel: React.FC<CashFlowPanelProps> = ({
 
 const CapitalFormModal: React.FC<{
   projectId: string;
+  /** Present when correcting a row rather than adding one. */
+  existing?: CapitalTransaction;
   onClose: () => void;
   onSaved: () => void;
-}> = ({ projectId, onClose, onSaved }) => {
-  const [type, setType] = useState<'deposit' | 'withdrawal'>('deposit');
-  const [amountStr, setAmountStr] = useState('');
-  const [date, setDate] = useState(today());
-  const [note, setNote] = useState('');
+}> = ({ projectId, existing, onClose, onSaved }) => {
+  const [type, setType] = useState<'deposit' | 'withdrawal'>(existing?.type ?? 'deposit');
+  const [amountStr, setAmountStr] = useState(existing ? String(existing.amount) : '');
+  const [date, setDate] = useState(existing?.date ?? today());
+  const [note, setNote] = useState(existing?.note ?? '');
   const [saving, setSaving] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const amount = parseVnd(amountStr);
@@ -216,7 +241,9 @@ const CapitalFormModal: React.FC<{
     if (!valid || amount === null) return;
     setSaving(true);
     setError(null);
-    const ok = await saveCapitalTransaction(projectId, { date, amount, type, note });
+    const ok = existing
+      ? await updateCapitalTransaction(existing.id, projectId, { date, amount, type, note })
+      : await saveCapitalTransaction(projectId, { date, amount, type, note });
     setSaving(false);
     if (ok) {
       onSaved();
@@ -226,12 +253,36 @@ const CapitalFormModal: React.FC<{
     }
   };
 
+  const handleDelete = async () => {
+    if (!existing) return;
+    setSaving(true);
+    setError(null);
+    const ok = await deleteCapitalTransaction(existing);
+    setSaving(false);
+    if (ok) {
+      onSaved();
+      onClose();
+    } else {
+      setError('Không xóa được. Chỉ quản lý mới xóa được giao dịch vốn.');
+    }
+  };
+
   return (
     <Dialog
-      title="Nạp / rút vốn"
+      title={existing ? 'Sửa giao dịch vốn' : 'Nạp / rút vốn'}
       onClose={onClose}
       footer={
         <>
+          {existing && (
+            <Button
+              variant="danger"
+              onClick={() => setConfirmingDelete(true)}
+              disabled={saving}
+              className="mr-auto"
+            >
+              Xóa
+            </Button>
+          )}
           <Button variant="ghost" onClick={onClose} disabled={saving}>
             Hủy
           </Button>
@@ -277,6 +328,23 @@ const CapitalFormModal: React.FC<{
             ? 'Cộng vào số dư ngân hàng.'
             : 'Chuyển từ ngân hàng sang quỹ tiền mặt — tổng không đổi.'}
         </p>
+        {confirmingDelete && existing && (
+          <div className="rounded-[8px] bg-danger-soft p-3 space-y-2">
+            <p className="text-xs text-ink-soft">
+              Xóa hẳn giao dịch này? Số dư ngân hàng và tiền mặt sẽ được tính lại ngay.
+              Giao dịch không khôi phục được — chỉ còn trong Lịch sử.
+            </p>
+            <div className="flex gap-2">
+              <Button variant="danger" size="sm" onClick={handleDelete} disabled={saving}>
+                {saving ? 'Đang xóa…' : 'Xóa hẳn'}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setConfirmingDelete(false)}>
+                Giữ lại
+              </Button>
+            </div>
+          </div>
+        )}
+
         {error && <p className="text-xs text-danger">{error}</p>}
       </div>
     </Dialog>

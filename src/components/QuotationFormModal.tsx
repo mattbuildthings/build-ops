@@ -2,7 +2,14 @@ import React, { useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from '../lib/expenseTypes';
 import { CATEGORY_LABELS } from '../lib/expenseLabels';
-import { formatVnd, saveVendorQuotation, type Expense } from '../lib/expenses';
+import {
+  deleteVendorQuotation,
+  formatVnd,
+  saveVendorQuotation,
+  updateVendorQuotation,
+  type Expense,
+  type VendorQuotation
+} from '../lib/expenses';
 import { Button } from './ui/Button';
 import { Dialog } from './ui/Dialog';
 import { Input } from './ui/Input';
@@ -35,6 +42,8 @@ interface QuotationFormModalProps {
   projectId: string;
   /** Existing expenses, used to suggest and validate the vendor name. */
   expenses: Expense[];
+  /** Present when correcting a contract rather than entering one. */
+  existing?: VendorQuotation;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -54,18 +63,20 @@ const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
   projectId,
   expenses,
+  existing,
   onClose,
   onSaved
 }) => {
-  const [vendorName, setVendorName] = useState('');
-  const [title, setTitle] = useState('');
-  const [category, setCategory] = useState<ExpenseCategory>('phần_thô_vật_tư');
-  const [subCategory, setSubCategory] = useState('');
-  const [amountStr, setAmountStr] = useState('');
-  const [status, setStatus] = useState<'signed' | 'draft'>('signed');
-  const [date, setDate] = useState(today());
-  const [note, setNote] = useState('');
+  const [vendorName, setVendorName] = useState(existing?.vendorName ?? '');
+  const [title, setTitle] = useState(existing?.title ?? '');
+  const [category, setCategory] = useState<ExpenseCategory>(existing?.category ?? 'phần_thô_vật_tư');
+  const [subCategory, setSubCategory] = useState(existing?.subCategory ?? '');
+  const [amountStr, setAmountStr] = useState(existing ? String(existing.amount) : '');
+  const [status, setStatus] = useState<'signed' | 'draft'>(existing?.status ?? 'signed');
+  const [date, setDate] = useState(existing?.date ?? today());
+  const [note, setNote] = useState(existing?.note ?? '');
   const [saving, setSaving] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   /** Distinct merchants already in the ledger, most-spent first. */
@@ -103,7 +114,7 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
     setSaving(true);
     setError(null);
 
-    const ok = await saveVendorQuotation(projectId, {
+    const payload = {
       vendorName: trimmed,
       title: title.trim() || `Hợp đồng ${trimmed}`,
       category,
@@ -112,7 +123,11 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
       status,
       date,
       note: note.trim() || undefined
-    });
+    };
+
+    const ok = existing
+      ? await updateVendorQuotation(existing.id, projectId, payload)
+      : await saveVendorQuotation(projectId, payload);
 
     setSaving(false);
     if (ok) {
@@ -123,13 +138,37 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
     }
   };
 
+  const handleDelete = async () => {
+    if (!existing) return;
+    setSaving(true);
+    setError(null);
+    const ok = await deleteVendorQuotation(existing);
+    setSaving(false);
+    if (ok) {
+      onSaved();
+      onClose();
+    } else {
+      setError('Không xóa được. Kiểm tra quyền ghi, rồi thử lại.');
+    }
+  };
+
   return (
     <Dialog
-      title="Nhập hợp đồng / báo giá"
+      title={existing ? 'Sửa hợp đồng / báo giá' : 'Nhập hợp đồng / báo giá'}
       onClose={onClose}
       size="lg"
       footer={
         <>
+          {existing && (
+            <Button
+              variant="danger"
+              onClick={() => setConfirmingDelete(true)}
+              disabled={saving}
+              className="mr-auto"
+            >
+              Xóa
+            </Button>
+          )}
           <Button variant="ghost" onClick={onClose} disabled={saving}>
             Hủy
           </Button>
@@ -248,6 +287,24 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
           onChange={(e) => setNote(e.target.value)}
           placeholder="Thanh toán 3 đợt, bảo hành 12 tháng"
         />
+
+        {confirmingDelete && existing && (
+          <div className="rounded-[8px] bg-danger-soft p-3 space-y-2">
+            <p className="text-xs text-ink-soft">
+              Xóa hẳn hợp đồng này? Số dư đối chiếu của {existing.vendorName} sẽ tính lại
+              ngay — các chi phí đã trả vẫn giữ nguyên. Không khôi phục được, chỉ còn
+              trong Lịch sử.
+            </p>
+            <div className="flex gap-2">
+              <Button variant="danger" size="sm" onClick={handleDelete} disabled={saving}>
+                {saving ? 'Đang xóa…' : 'Xóa hẳn'}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setConfirmingDelete(false)}>
+                Giữ lại
+              </Button>
+            </div>
+          </div>
+        )}
 
         {!valid && (
           <p className="text-xs text-ink-faint">Cần có nhà cung cấp, giá trị và ngày.</p>
