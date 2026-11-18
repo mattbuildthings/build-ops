@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Upload, Loader2, AlertTriangle, PenLine } from 'lucide-react';
 import { getAccessToken } from '../lib/session';
 import { downscaleImage, uploadReceipt } from '../lib/expenseMedia';
@@ -32,6 +32,15 @@ interface ReceiptCaptureModalProps {
   }) => void;
   /** "Enter it by hand instead" — the escape hatch when OCR can't help. */
   onManualEntry: () => void;
+  /**
+   * An image already in hand, which skips the capture step and goes straight
+   * to reading it. Used by the "this is actually an invoice" conversion on a
+   * site photo: the person has already taken the picture, so asking them to
+   * take it again would be the wrong question.
+   */
+  initialFile?: Blob;
+  /** Title override, so the conversion path can say what it is doing. */
+  title?: string;
 }
 
 type Phase = 'choose' | 'working' | 'error';
@@ -40,16 +49,32 @@ export const ReceiptCaptureModal: React.FC<ReceiptCaptureModalProps> = ({
   projectId,
   onClose,
   onParsed,
-  onManualEntry
+  onManualEntry,
+  initialFile,
+  title = 'Chụp hóa đơn'
 }) => {
-  const [phase, setPhase] = useState<Phase>('choose');
+  const [phase, setPhase] = useState<Phase>(initialFile ? 'working' : 'choose');
   const [status, setStatus] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
-  const handleFile = async (file: File | undefined) => {
+  // Guards against React 18 StrictMode double-invoking the effect, which
+  // would otherwise OCR the same photo twice and bill two calls against the
+  // user's daily ceiling.
+  const startedRef = useRef(false);
+
+  useEffect(() => {
+    if (initialFile && !startedRef.current) {
+      startedRef.current = true;
+      void handleFile(initialFile as File);
+    }
+    // handleFile is stable for this purpose; the ref guard is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFile]);
+
+  const handleFile = async (file: File | Blob | undefined) => {
     if (!file) return;
     setPhase('working');
     setError(null);
@@ -62,7 +87,7 @@ export const ReceiptCaptureModal: React.FC<ReceiptCaptureModalProps> = ({
       // receipt, and on a site connection the upload is the slow half.
       setStatus('Đang đọc hóa đơn…');
       const [imagePath, parsed] = await Promise.all([
-        uploadReceipt(projectId, blob, file.name),
+        uploadReceipt(projectId, blob, (file as File).name || 'receipt.jpg'),
         callOcr(dataUrl)
       ]);
 
@@ -94,7 +119,7 @@ export const ReceiptCaptureModal: React.FC<ReceiptCaptureModalProps> = ({
   };
 
   return (
-    <Dialog title="Chụp hóa đơn" onClose={onClose} size="md">
+    <Dialog title={title} onClose={onClose} size="md">
       <input
         ref={cameraRef}
         type="file"

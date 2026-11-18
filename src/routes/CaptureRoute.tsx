@@ -17,10 +17,17 @@ import {
   AlertTriangle,
   Flag,
   Save,
+  Receipt,
   X
 } from 'lucide-react';
 import { ExtractedData, Project, UserProfile, Weather } from '../lib/types';
 import { blobToBase64, createEntry, uploadMediaToSupabase } from '../lib/offlineStore';
+import { ReceiptCaptureModal } from '../components/ReceiptCaptureModal';
+import {
+  ExpenseFormModal,
+  type ExpenseDraft,
+  type ExpenseFormMode
+} from '../components/ExpenseFormModal';
 import { addToOfflineQueue } from '../lib/offlineDb';
 import { analyzeAudio, extractFromText } from '../lib/geminiFallback';
 import { getNextLogNumber, canWrite, displayName } from '../lib/session';
@@ -121,6 +128,33 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
 
   // Photos — a jobsite entry is rarely one picture.
   const [photos, setPhotos] = useState<Array<{ blob: Blob; url: string }>>([]);
+
+  // --- Invoice capture -----------------------------------------------------
+  //
+  // Ghi Nhận is "the place you record things", so recording an invoice starts
+  // here too, not only from the Chi Phí tab. The type is chosen by WHICH
+  // BUTTON is pressed, before the camera opens -- the app never has to guess
+  // whether a photo is a receipt or a wall, and the person always knows.
+  //
+  // `convertingPhoto` is the safety net: a site photo that turns out to be an
+  // invoice can be diverted without being re-taken. Without it a misfiled
+  // receipt becomes a diary photo, never reaches the ledger, and nobody finds
+  // out until the BVA does not add up.
+  const [invoiceCapture, setInvoiceCapture] = useState<{ file?: Blob; title?: string } | null>(null);
+  const [expenseForm, setExpenseForm] = useState<{
+    mode: ExpenseFormMode;
+    initial?: Partial<ExpenseDraft>;
+    ocr?: { confidenceScore?: number; aiReasoning?: string; imageType?: string };
+    imagePath?: string | null;
+  } | null>(null);
+
+  /** Pull a photo out of the diary entry and send it down the invoice path. */
+  const convertPhotoToInvoice = (index: number) => {
+    const target = photos[index];
+    if (!target) return;
+    removePhoto(index);
+    setInvoiceCapture({ file: target.blob, title: 'Chuyển thành hóa đơn' });
+  };
 
   // Log context
   const [workDate, setWorkDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
@@ -500,8 +534,29 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       {phase === 'capture' && (
         <>
           <div className="text-center space-y-1">
-            <h2 className="text-xl font-bold text-ink tracking-tight">Ghi Nhận Nhật Ký Ngày</h2>
-            <p className="text-sm text-ink-soft">Thu âm → thêm ảnh → kiểm tra rồi lưu kho</p>
+            <h2 className="text-xl font-bold text-ink tracking-tight">Ghi Nhận</h2>
+            <p className="text-sm text-ink-soft">Bạn muốn ghi nhận gì?</p>
+          </div>
+
+          {/* The one decision that matters, made before the camera opens.
+              Two labelled actions rather than one photo picker: the app never
+              has to guess whether a picture is a receipt or a wall, and the
+              person holding the phone always knows. */}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="card p-3 border-2 border-accent flex flex-col items-center gap-1 text-center">
+              <Mic className="w-5 h-5 text-accent" />
+              <span className="text-sm font-bold text-ink">Nhật ký</span>
+              <span className="text-xs text-ink-faint leading-tight">Thu âm &amp; ảnh hiện trường</span>
+            </div>
+            <button
+              onClick={() => activeProject && setInvoiceCapture({})}
+              disabled={!activeProject}
+              className="card p-3 flex flex-col items-center gap-1 text-center hover:border-cta transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Receipt className="w-5 h-5 text-cta" />
+              <span className="text-sm font-bold text-ink">Hóa đơn</span>
+              <span className="text-xs text-ink-faint leading-tight">Chụp để vào sổ chi phí</span>
+            </button>
           </div>
 
           {/* Site + date + auto weather */}
@@ -701,6 +756,18 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                         aria-label={`Xóa ảnh ${idx + 1}`}
                       >
                         <X className="w-4 h-4" />
+                      </button>
+                      {/* Safety net. Catches a misfiled receipt while the
+                          person is still looking at it, rather than letting
+                          it become a diary photo that never reaches the
+                          ledger. */}
+                      <button
+                        onClick={() => convertPhotoToInvoice(idx)}
+                        className="absolute top-1 left-1 w-8 h-8 rounded-[8px] bg-card/90 border border-border text-cta flex items-center justify-center hover:bg-cta hover:text-cta-ink transition cursor-pointer"
+                        aria-label={`Ảnh ${idx + 1} là hóa đơn`}
+                        title="Đây là hóa đơn"
+                      >
+                        <Receipt className="w-4 h-4" />
                       </button>
                     </div>
                   ))}
@@ -1170,6 +1237,39 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             </p>
           </div>
         </>
+      )}
+
+      {/* Invoice path, reachable from this screen as well as from Chi Phí. */}
+      {invoiceCapture && activeProject && (
+        <ReceiptCaptureModal
+          projectId={activeProject.id}
+          initialFile={invoiceCapture.file}
+          title={invoiceCapture.title}
+          onClose={() => setInvoiceCapture(null)}
+          onParsed={({ draft, ocr, imagePath }) => {
+            setInvoiceCapture(null);
+            setExpenseForm({ mode: 'review', initial: draft, ocr, imagePath });
+          }}
+          onManualEntry={() => {
+            setInvoiceCapture(null);
+            setExpenseForm({ mode: 'create' });
+          }}
+        />
+      )}
+
+      {expenseForm && activeProject && (
+        <ExpenseFormModal
+          mode={expenseForm.mode}
+          projectId={activeProject.id}
+          initial={expenseForm.initial}
+          ocr={expenseForm.ocr}
+          imagePath={expenseForm.imagePath}
+          onClose={() => setExpenseForm(null)}
+          onSaved={() => {
+            setExpenseForm(null);
+            showToast('Đã thêm vào sổ chi phí.', 'success');
+          }}
+        />
       )}
     </div>
   );
