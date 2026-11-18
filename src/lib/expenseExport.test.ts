@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   buildBvaSheet,
@@ -183,5 +184,39 @@ describe('buildBvaSheet', () => {
 
   it('leaves percent used blank where there is no budget', () => {
     expect(buildBvaSheet([line({ total: 1, count: 1, remaining: -1 })]).rows[0][4]).toBe('');
+  });
+});
+
+describe('xlsx stays write-only', () => {
+  /**
+   * `npm audit` reports two unfixable highs against xlsx@0.18.5 — SheetJS
+   * left the npm registry, so npm's copy is frozen while the fixes landed on
+   * the vendor's own CDN. Both advisories are in the PARSING path
+   * (GHSA-4r6h-8v6p-xvw6 is AV:L/UI:R, a crafted workbook somebody opens;
+   * GHSA-5pgg-2g8v-p4x9 is a ReDoS on hostile input), and this app only ever
+   * writes workbooks from rows it generated itself.
+   *
+   * That makes the mitigation a constraint rather than a version, which is
+   * exactly the kind of thing that gets undone by a later well-meaning
+   * change. So it is asserted rather than left in a comment: the day someone
+   * adds "import an xlsx of last month's expenses", this test fails and the
+   * library has to be upgraded or replaced first.
+   */
+  const source = readFileSync(new URL('./expenseExport.ts', import.meta.url), 'utf8');
+
+  it.each(['XLSX.read', 'readFile', 'read_file', 'XLSX.stream'])(
+    'does not call %s',
+    (api) => {
+      // Strip comments first: this very constraint is described in them.
+      const code = source
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/(^|[^:])\/\/.*$/gm, '$1');
+      expect(code).not.toContain(api);
+    }
+  );
+
+  it('imports xlsx only as a dynamic import, keeping it out of the main bundle', () => {
+    expect(source).toContain("await import('xlsx')");
+    expect(source).not.toMatch(/^import .* from 'xlsx'/m);
   });
 });

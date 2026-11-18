@@ -211,6 +211,21 @@ Shoulders is loaded from Google Fonts. Regenerate by editing `favicon.svg` and
 re-rendering the PNGs from it at 192/512/180; do not introduce a font
 dependency.
 
+**`npm audit` will always show two highs on `xlsx`, and that is expected.**
+SheetJS left the npm registry, so npm's copy is frozen at 0.18.5 (2022) while
+the fixes landed in 0.19.3 and 0.20.2 on the vendor's own CDN — hence "no fix
+available". Neither advisory is reachable: both are in the **parsing** path
+(GHSA-4r6h-8v6p-xvw6 is `AV:L/UI:R`, a crafted workbook somebody opens;
+GHSA-5pgg-2g8v-p4x9 is a ReDoS on hostile input), and `expenseExport.ts` only
+writes, from rows this app generated, in the user's browser.
+
+So the mitigation is a constraint: **never introduce a SheetJS parse call.**
+`expenseExport.test.ts` asserts it. If the app ever needs to *read* a
+workbook, both advisories go live and `xlsx` must first move to the SheetJS
+CDN build (`https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz` in
+`package.json`, which makes `npm ci` depend on that host) or be replaced with
+a maintained writer.
+
 **Vendor balances reconcile by exact string**: `vendor_quotations.vendor_name`
 is matched against `expenses.merchant`. There is no vendor table and no id,
 because invoices arrive by OCR with whatever the receipt header says. A name

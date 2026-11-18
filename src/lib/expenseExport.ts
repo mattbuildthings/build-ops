@@ -194,6 +194,32 @@ export function exportDelimited(
  * Multi-sheet .xlsx. Loaded on demand: the xlsx library is ~400KB, which is
  * most of a jobsite phone's patience on a 3G connection, and the ledger
  * itself must open fast. Nobody exports on first paint.
+ *
+ * THIS MODULE WRITES WORKBOOKS. IT MUST NEVER READ ONE.
+ * -----------------------------------------------------
+ * `npm audit` reports two unfixable highs against xlsx@0.18.5 and will keep
+ * doing so: SheetJS left the npm registry, so npm's copy is frozen at the
+ * 2022 release while the fixes landed in 0.19.3 and 0.20.2 on the vendor's
+ * own CDN. That is why the report says "no fix available".
+ *
+ * Neither advisory is reachable from here, and the reason is the direction
+ * of travel. Both are in the PARSING path:
+ *
+ *   GHSA-4r6h-8v6p-xvw6  prototype pollution  CVSS AV:L/AC:L/PR:N/UI:R/...
+ *   GHSA-5pgg-2g8v-p4x9  ReDoS                CVSS AV:N/AC:L/PR:N/UI:N/A:H
+ *
+ * The first needs local access and user interaction -- somebody opening a
+ * crafted workbook. The second is the familiar shape of a parser fed hostile
+ * input. This file only ever calls book_new, aoa_to_sheet, book_append_sheet
+ * and write, over rows this app generated from its own database, in the
+ * user's browser, when they press Export.
+ *
+ * So the mitigation is a constraint, not a version bump: do not introduce a
+ * SheetJS parse call here or anywhere else. The moment this app reads a
+ * workbook somebody else supplied, both advisories become live and the
+ * library has to move to the SheetJS CDN build (0.20.3+) or be replaced.
+ * `expenseExport.test.ts` asserts the constraint so it cannot be
+ * reintroduced quietly.
  */
 export async function exportXlsx(sheets: Sheet[], projectName: string): Promise<void> {
   const XLSX = await import('xlsx');
