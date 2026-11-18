@@ -163,6 +163,7 @@ src/
     expenseMedia.ts       receipt upload + signed URLs
     diaryMedia.ts         voice/photo signed URLs (the bucket is private)
     imageScale.ts         downscaling, shared by receipts and site photos
+    saveToDevice.ts       hands originals back to the phone's photo library
     offlineDb.ts          IndexedDB offline queue
     types.ts              shared domain types
 supabase/migrations/      additive-only, applied in filename order
@@ -185,6 +186,9 @@ Phases 1–4 of the merge are done:
 6. `vitest`, and 90 tests over the four pure modules
 7. Digest generated on open instead of by a cron that never authenticated;
    photos downscaled before upload; no multi-megabyte base64 in a database row
+8. Originals stay on the phone — the diary photo picker offers the camera roll,
+   and in-app captures can be saved back to it. Supabase keeps only the
+   1600px copy, so a long build does not fill object storage
 
 ### What the tests cover, and why those four
 

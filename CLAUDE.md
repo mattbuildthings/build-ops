@@ -141,19 +141,34 @@ photos. Diary photos used to go to IndexedDB and Supabase as the raw camera
 file — up to ten 3–6MB JPEGs per entry. Measured in Chromium, 4032×3024 of
 noise goes 11.7MB → 853KB at `PHOTO_MAX_EDGE`.
 
-**Media upload returns `string | null`.** `uploadMediaToSupabase` inlines a
-failed upload as a `data:` URL only up to `MAX_INLINE_FALLBACK_BYTES` (600KB);
-above that it returns null and the entry saves without that media, with the
-person told which media is missing. A voice note is megabytes, and inlining
-one put ~4MB of base64 into `diary_entries.voice_url`, re-read in full by every
-list query selecting that column. Callers must filter nulls, not write
-`"null"` into a column.
+**Nothing is ever inlined into the database.** `uploadMediaToSupabase`
+returns `string | null`; a failed upload returns null and the entry saves with
+its text, numbers, project and timestamps, with the person told which media is
+missing. Callers must filter nulls, not write `"null"` into a column. There
+used to be a `data:` URL fallback, which put the media *in a Postgres column*
+that every list query selecting it then re-read in full — ~4MB of base64 for
+one voice note. Object storage and the database are separate quotas and the
+database is the smaller, costlier one to bloat; on a 12–18 month build that is
+the wrong place for bytes. Do not reintroduce it.
+
+**The diary photo input has no `capture` attribute, on purpose.**
+`capture="environment"` forced the browser's own camera: one shot per tap, no
+library option (so `multiple` did nothing), and on iOS Safari the photo was
+**never written to the camera roll** — the original existed only inside the
+page, and no web API can write to Photos. Without the attribute the phone
+offers its library alongside its camera, so shooting with the Camera app first
+keeps every original in the user's own photo library with iCloud/Google Photos
+backing it up, and several can be attached at once. `src/lib/saveToDevice.ts`
+covers anything captured in-app: the Web Share API is the only route a browser
+has to the system photo library (iOS shows "Save N Images"), it needs a user
+gesture so it must stay button-driven, and it falls back to downloads. The
+**receipt** input keeps `capture` — a receipt is a throwaway document nobody
+wants in their camera roll. `photos[]` therefore holds both the downscaled
+`blob` that gets uploaded and the `original` File, which is never uploaded.
 
 **Vendor balances reconcile by exact string**: `vendor_quotations.vendor_name`
 is matched against `expenses.merchant`. There is no vendor table and no id,
 because invoices arrive by OCR with whatever the receipt header says. A name
 that differs by so much as case reconciles to nothing, silently, and both the
 contract and the payments then read wrong. The quotation form suggests known
-merchants and warns on a near-miss; keep that if the form changes. The localStorage importer (`src/lib/expenseImport.ts`)
-is written but has no screen — confirmed unnecessary, as no real data was
-held in localStorage.
+merchants and warns on a near-miss; keep that if the form changes.

@@ -18,12 +18,14 @@ import {
   Flag,
   Save,
   Receipt,
-  X
+  X,
+  Download
 } from 'lucide-react';
 import { ExtractedData, Project, UserProfile, Weather } from '../lib/types';
 import { blobToBase64, createEntry, uploadMediaToSupabase } from '../lib/offlineStore';
 import { ReceiptCaptureModal } from '../components/ReceiptCaptureModal';
 import { downscaleImage, PHOTO_MAX_EDGE } from '../lib/imageScale';
+import { canShareFiles, saveFilesToDevice } from '../lib/saveToDevice';
 import {
   ExpenseFormModal,
   type ExpenseDraft,
@@ -128,7 +130,15 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
 
   // Photos — a jobsite entry is rarely one picture.
-  const [photos, setPhotos] = useState<Array<{ blob: Blob; url: string }>>([]);
+  /**
+   * `blob` is the downscaled copy that gets uploaded and rendered; `original`
+   * is what the camera handed over, kept only so it can be saved back to the
+   * phone's photo library before this entry is cleared. It is never uploaded.
+   */
+  const [photos, setPhotos] = useState<
+    Array<{ blob: Blob; url: string; original: File }>
+  >([]);
+  const [savingToDevice, setSavingToDevice] = useState(false);
 
   // --- Invoice capture -----------------------------------------------------
   //
@@ -307,10 +317,10 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       accepted.map(async (f) => {
         try {
           const { blob } = await downscaleImage(f, PHOTO_MAX_EDGE, 0.85);
-          return { blob, url: URL.createObjectURL(blob) };
+          return { blob, url: URL.createObjectURL(blob), original: f };
         } catch (err) {
           console.warn('Could not downscale a photo; keeping the original:', err);
-          return { blob: f as Blob, url: URL.createObjectURL(f) };
+          return { blob: f as Blob, url: URL.createObjectURL(f), original: f };
         }
       })
     );
@@ -319,6 +329,29 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
 
     if (files.length > room) {
       showToast(`Chỉ thêm được ${room} ảnh nữa (tối đa ${MAX_PHOTOS}).`, 'info');
+    }
+  };
+
+  /**
+   * Give the originals back to the phone.
+   *
+   * Needs a user gesture, which is why it is a button and not something that
+   * happens automatically on capture -- the Web Share API will not open from
+   * a non-interactive code path.
+   */
+  const handleSaveOriginalsToDevice = async () => {
+    setSavingToDevice(true);
+    try {
+      const outcome = await saveFilesToDevice(photos.map((p) => p.original));
+      if (outcome === 'shared') showToast('Đã gửi ảnh gốc sang máy.', 'success');
+      else if (outcome === 'downloaded') showToast('Đã tải ảnh gốc về máy.', 'success');
+      else if (outcome === 'unsupported')
+        showToast('Trình duyệt này không lưu được ảnh gốc. Hãy chụp bằng ứng dụng Camera rồi chọn từ thư viện.', 'error');
+      // 'cancelled' is the person closing the share sheet. Say nothing.
+    } catch (err: any) {
+      showToast('Không lưu được ảnh gốc: ' + (err.message || 'thử lại'), 'error');
+    } finally {
+      setSavingToDevice(false);
     }
   };
 
@@ -829,12 +862,47 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                 <p className="text-xs text-ink-soft text-center">Đã đạt tối đa {MAX_PHOTOS} ảnh cho nhật ký này.</p>
               )}
 
+              {/* Only the downscaled copy is uploaded, so without this the
+                  full-resolution original is lost when the entry is saved. */}
+              {photos.length > 0 && (
+                <div className="space-y-1">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="w-full"
+                    disabled={savingToDevice}
+                    onClick={handleSaveOriginalsToDevice}
+                    icon={<Download className="w-4 h-4" />}
+                  >
+                    {savingToDevice
+                      ? 'Đang lưu…'
+                      : `Lưu ${photos.length} ảnh gốc vào máy`}
+                  </Button>
+                  <p className="text-xs text-ink-faint text-center">
+                    Nhật ký chỉ lưu ảnh đã nén ({PHOTO_MAX_EDGE}px) để tiết kiệm dung lượng.
+                    {canShareFiles(photos.map((p) => p.original))
+                      ? ' Chọn “Lưu ảnh” trong bảng chia sẻ để giữ ảnh gốc.'
+                      : ' Ảnh gốc sẽ được tải về máy.'}
+                  </p>
+                </div>
+              )}
+
+              {/* No `capture` attribute, deliberately.
+                  `capture="environment"` forced the browser's own camera: one
+                  shot per tap, no library option (so `multiple` did nothing),
+                  and on iOS the photo was never written to the camera roll --
+                  the original existed only inside the page. Without it the
+                  phone offers "Thư viện ảnh" alongside "Chụp ảnh", so someone
+                  who shoots with the phone's Camera app first keeps every
+                  original in their own photo library, backed up by iCloud or
+                  Google Photos, and can attach several at once.
+                  The receipt input keeps `capture`: a receipt is a throwaway
+                  document nobody wants in their camera roll. */}
               <input
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
                 multiple
-                capture="environment"
                 onChange={handlePhotoSelect}
                 className="hidden"
               />
