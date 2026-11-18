@@ -158,6 +158,32 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
     if (ok) void load();
   };
 
+  /**
+   * One place the ledger opens an expense, because the phone renders rows as
+   * cards and the desk renders them as table rows -- two call sites that must
+   * not drift in what they prefill.
+   */
+  const openEdit = (e: Expense) => {
+    if (!canWrite || showBin) return;
+    setForm({
+      mode: 'edit',
+      existing: e,
+      initial: {
+        date: e.date,
+        amount: String(e.amount),
+        quantity: e.quantity != null ? String(e.quantity) : '',
+        unit: e.unit ?? '',
+        unitCost: e.unitCost != null ? String(e.unitCost) : '',
+        category: e.category,
+        subCategory: e.subCategory ?? '',
+        merchant: e.merchant,
+        note: e.note,
+        manDays: e.manDays != null ? String(e.manDays) : '',
+        paymentMethod: e.paymentMethod
+      }
+    });
+  };
+
   const clearFilters = () => {
     setSearch('');
     setCategory('all');
@@ -186,7 +212,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
   return (
     <div className="w-full max-w-lg lg:max-w-[1400px] mx-auto px-4 pb-24 lg:pb-10">
       {/* Cash position ------------------------------------------------------ */}
-      <div className="grid grid-cols-2 gap-2 mt-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-3">
         <Card padding="p-3">
           <div className="flex items-center gap-1.5 text-ink-faint">
             <Banknote className="w-4 h-4" />
@@ -213,6 +239,31 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
             {formatVnd(position.cash)}
           </p>
         </Card>
+
+        {/* Desk-only. On a phone these two would push the ledger below the
+            fold for figures the other two cards already imply. */}
+        <Card padding="p-3" className="hidden lg:block">
+          <div className="flex items-center gap-1.5 text-ink-faint">
+            <Wallet className="w-4 h-4" />
+            <span className="text-xs uppercase tracking-wider font-display">Tổng khả dụng</span>
+          </div>
+          <p className="font-mono text-base mt-1 tabular-nums text-ink">
+            {formatVnd(position.bank + position.cash)}
+          </p>
+        </Card>
+        <Card padding="p-3" className="hidden lg:block">
+          <div className="flex items-center gap-1.5 text-ink-faint">
+            <AlertTriangle className="w-4 h-4" />
+            <span className="text-xs uppercase tracking-wider font-display">Cần kiểm tra</span>
+          </div>
+          <p
+            className={`font-mono text-base mt-1 tabular-nums ${
+              needsCheck > 0 ? 'text-warning' : 'text-ink'
+            }`}
+          >
+            {needsCheck} khoản
+          </p>
+        </Card>
       </div>
 
       {needsCheck > 0 && !showBin && (
@@ -228,7 +279,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
       )}
 
       {/* Search + filters --------------------------------------------------- */}
-      <div className="flex gap-2 mt-3">
+      <div className="flex gap-2 mt-3 lg:items-end">
         <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
           <Input
@@ -245,11 +296,51 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
           size="sm"
           onClick={() => setShowFilters((v) => !v)}
           icon={<Filter className="w-4 h-4" />}
-          className="shrink-0"
+          className="shrink-0 lg:hidden"
           aria-label="Bộ lọc"
         >
           Lọc
         </Button>
+
+        {/* At desk width the filters are always on screen. Hiding two selects
+            behind a toggle saves vertical space a phone needs and a monitor
+            does not. */}
+        <div className="hidden lg:flex gap-2 shrink-0">
+          <Select
+            value={status}
+            onChange={(ev) => setStatus(ev.target.value as StatusFilter)}
+            aria-label="Trạng thái"
+            options={[
+              { value: 'all', label: 'Mọi trạng thái' },
+              { value: 'cần_kiểm_tra', label: 'Cần kiểm tra' },
+              { value: 'đã_xác_minh', label: 'Đã xác minh' }
+            ]}
+          />
+          {filtersActive && (
+            <Button variant="ghost" size="sm" onClick={clearFilters} icon={<X className="w-4 h-4" />}>
+              Xóa lọc
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Category chips, desk only. The same state the mobile Select writes. */}
+      <div className="hidden lg:flex flex-wrap gap-1.5 mt-3">
+        {([{ value: 'all' as const, label: `Tất cả (${live.length})` }].concat(
+          EXPENSE_CATEGORIES.map((c) => ({ value: c as never, label: CATEGORY_LABELS[c] }))
+        )).map(({ value, label }) => (
+          <button
+            key={value}
+            onClick={() => setCategory(value as ExpenseCategory | 'all')}
+            className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+              category === value
+                ? 'bg-accent border-accent text-accent-ink'
+                : 'bg-card border-border text-ink-soft hover:border-border-strong'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       {showFilters && (
@@ -304,7 +395,8 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
           </p>
         </div>
       ) : (
-        <ul className="grid gap-2">
+        <>
+        <ul className="grid gap-2 lg:hidden">
           {visible.map((e) => (
             <li key={e.id}>
               <Card padding="p-3">
@@ -312,27 +404,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
                   <button
                     type="button"
                     className="min-w-0 flex-1 text-left"
-                    onClick={() =>
-                      canWrite && !showBin
-                        ? setForm({
-                            mode: 'edit',
-                            existing: e,
-                            initial: {
-                              date: e.date,
-                              amount: String(e.amount),
-                              quantity: e.quantity != null ? String(e.quantity) : '',
-                              unit: e.unit ?? '',
-                              unitCost: e.unitCost != null ? String(e.unitCost) : '',
-                              category: e.category,
-                              subCategory: e.subCategory ?? '',
-                              merchant: e.merchant,
-                              note: e.note,
-                              manDays: e.manDays != null ? String(e.manDays) : '',
-                              paymentMethod: e.paymentMethod
-                            }
-                          })
-                        : undefined
-                    }
+                    onClick={() => openEdit(e)}
                   >
                     <p className="font-semibold text-ink truncate">{e.merchant}</p>
                     <p className="text-xs text-ink-faint font-mono mt-0.5">
@@ -373,6 +445,91 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
             </li>
           ))}
         </ul>
+
+        {/* Desk ledger. A table, not wider cards: on a monitor the job is
+            scanning a column of amounts and spotting the one that is wrong,
+            which stacked cards actively prevent. Same rows, same handler. */}
+        <div className="hidden lg:block overflow-x-auto">
+          <table className="w-full border-collapse bg-surface border border-border rounded-[12px] overflow-hidden">
+            <thead>
+              <tr className="bg-card-alt">
+                {['Ngày', 'Nhà cung cấp', 'Hạng mục', 'Số lượng', 'Số tiền', 'Thanh toán', 'Trạng thái', ''].map(
+                  (h, i) => (
+                    <th
+                      key={h || i}
+                      className={`text-xs uppercase tracking-wider font-display text-ink-faint px-3 py-2 border-b border-border ${
+                        h === 'Số tiền' || h === 'Số lượng' ? 'text-right' : 'text-left'
+                      }`}
+                    >
+                      {h}
+                    </th>
+                  )
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((e) => (
+                <tr
+                  key={e.id}
+                  onClick={() => openEdit(e)}
+                  className={`border-b border-border last:border-0 ${
+                    canWrite && !showBin ? 'cursor-pointer hover:bg-card-alt' : ''
+                  }`}
+                >
+                  <td className="px-3 py-2 font-mono text-xs text-ink-faint tabular-nums whitespace-nowrap align-top">
+                    {e.date}
+                  </td>
+                  <td className="px-3 py-2 align-top">
+                    <p className="font-semibold text-ink text-sm">{e.merchant}</p>
+                    {e.note && <p className="text-xs text-ink-soft mt-0.5 line-clamp-1">{e.note}</p>}
+                  </td>
+                  <td className="px-3 py-2 text-sm text-ink-soft align-top">
+                    {CATEGORY_LABELS[e.category]}
+                    {e.subCategory && (
+                      <span className="block text-xs text-ink-faint">{e.subCategory}</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-right font-mono text-xs text-ink-soft tabular-nums whitespace-nowrap align-top">
+                    {e.quantity ? `${e.quantity}${e.unit ? ' ' + e.unit : ''}` : '—'}
+                  </td>
+                  <td className="px-3 py-2 text-right font-mono text-sm text-ink tabular-nums whitespace-nowrap align-top">
+                    {formatVnd(e.amount)}
+                  </td>
+                  <td className="px-3 py-2 align-top">
+                    <Badge tone={e.paymentMethod === 'tiền_mặt' ? 'neutral' : 'info'}>
+                      {e.paymentMethod === 'tiền_mặt' ? 'Tiền mặt' : 'Chuyển khoản'}
+                    </Badge>
+                  </td>
+                  <td className="px-3 py-2 align-top">
+                    {e.status === 'cần_kiểm_tra' ? (
+                      <Badge tone="warning">Cần kiểm tra</Badge>
+                    ) : (
+                      <Badge tone="success">Đã xác minh</Badge>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 align-top text-right">
+                    {canWrite && (
+                      <button
+                        onClick={(ev) => {
+                          // The row itself opens the editor; without this the
+                          // delete would open it on the way past.
+                          ev.stopPropagation();
+                          void (showBin ? handleRestore(e) : handleDelete(e));
+                        }}
+                        className="p-1.5 rounded text-ink-faint hover:text-ink hover:bg-paper-soft transition"
+                        aria-label={showBin ? 'Khôi phục' : 'Xóa'}
+                        title={showBin ? 'Khôi phục' : 'Xóa'}
+                      >
+                        {showBin ? <RotateCcw className="w-4 h-4" /> : <Trash2 className="w-4 h-4" />}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        </>
       )}
 
       {binned.length > 0 && (
