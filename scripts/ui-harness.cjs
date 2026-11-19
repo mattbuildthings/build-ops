@@ -70,6 +70,17 @@ const expense = (date, merchant, category, note, amount, qty, unit, pay, status)
   created_at: `${date}T02:00:00Z`, updated_at: `${date}T02:00:00Z`
 });
 
+const diaryEntry = (id, date, logNumber, status, transcription, summary, category, flagReason = null) => ({
+  id, created_by: USER, created_at: `${date}T01:00:00Z`, status,
+  voice_url: null, photo_url: null, transcription,
+  extracted_data: { summary, summary_vi: summary, category, is_flagged: Boolean(flagReason) },
+  entry_meta: { entry_id: id, project_id: PROJ, work_date: date, log_number: logNumber, locked_at: null, locked_by: null, reviewed_by: null, signed_off_by: null, signed_off_name: null, weather: null },
+  entry_flags: flagReason
+    ? [{ id: `f-${id}`, entry_id: id, summary_bullet: flagReason, is_flagged: true, flag_reason: flagReason, created_at: `${date}T01:00:00Z` }]
+    : [],
+  entry_photos: []
+});
+
 const fixtures = {
   expenses: [
     expense('2026-11-17', 'CTY CP SẮT THÉP NAM VIỆT', 'phần_thô_vật_tư', 'Sắt thép D10–D25 đợt 2', 38500000, 4.2, 'tấn', 'chuyển_khoản', 'đã_xác_minh'),
@@ -98,13 +109,14 @@ const fixtures = {
     { id: 'a2', project_id: PROJ, expense_id: 'e3', action: 'UPDATE', snapshot: null, description: 'Sửa số tiền Cửa hàng VLXD Hồng Phát', actor: USER, created_at: '2026-11-14T08:12:00Z' },
     { id: 'a3', project_id: PROJ, expense_id: 'e9', action: 'DELETE', snapshot: null, description: 'Xóa chi phí trùng lặp', actor: USER, created_at: '2026-11-13T04:40:00Z' }
   ],
+  // The app selects diary_entries with entry_meta / entry_flags / entry_photos
+  // embedded (PostgREST joins), and scopes the list by entry_meta.project_id.
+  // The mock ignores the select string, so the embeds have to be in the rows
+  // themselves -- without them every entry is filtered out as "no project".
   diary_entries: [
-    { id: 'd1', created_by: USER, created_at: '2026-11-17T01:00:00Z', voice_url: null, photo_url: null, transcription: 'Sáng nay đổ bê tông sàn tầng 3, tổng 45 khối mác 300. Xe bồn tới lúc 8 giờ.', extracted_data: { summary: 'Đổ bê tông sàn tầng 3' } },
-    { id: 'd2', created_by: USER, created_at: '2026-11-16T07:20:00Z', voice_url: null, photo_url: null, transcription: 'Phát hiện 2 vị trí lưới bao che bị bung tại tầng 4, cần xử lý trước thứ Hai.', extracted_data: { summary: 'Kiểm tra an toàn giàn giáo' } }
-  ],
-  entry_meta: [
-    { entry_id: 'd1', project_id: PROJ, work_date: '2026-11-17', log_number: 'Q7-024', locked_at: null, locked_by: null, reviewed_by: null, signed_off_by: null, signed_off_name: null, weather: null },
-    { entry_id: 'd2', project_id: PROJ, work_date: '2026-11-16', log_number: 'Q7-023', locked_at: null, locked_by: null, reviewed_by: null, signed_off_by: null, signed_off_name: null, weather: null }
+    diaryEntry('d1', '2026-11-17', 'Q7-024', 'filed', 'Sáng nay đổ bê tông sàn tầng 3, tổng 45 khối mác 300. Xe bồn tới lúc 8 giờ.', 'Đổ bê tông sàn tầng 3', 'Phần thô'),
+    diaryEntry('d2', '2026-11-16', 'Q7-023', 'filed', 'Phát hiện 2 vị trí lưới bao che bị bung tại tầng 4, cần xử lý trước thứ Hai.', 'Kiểm tra an toàn giàn giáo', 'An toàn', 'Lưới bao che tầng 4 bị bung'),
+    diaryEntry('d3', '2026-11-16', 'Q7-022', 'draft', 'Thợ điện đi ống luồn dây tầng 2, còn thiếu 20 cây ống phi 20.', 'Đi ống điện tầng 2', 'Điện nước')
   ],
   projects: [{ id: PROJ, name: 'Nhà Phố Quận 7', code: 'Q7', is_active: true, created_by: USER, created_at: '2026-09-01T00:00:00Z' }],
   user_profiles: [{ user_id: USER, display_name: 'QA Harness', email: 'qa@local', role: 'admin', created_at: '2026-09-01T00:00:00Z' }],

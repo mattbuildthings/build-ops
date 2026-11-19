@@ -1,3 +1,4 @@
+import { StatTile } from '../components/ui/StatTile';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
@@ -408,6 +409,26 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
     }
   };
 
+  // Desk KPI row: the site's diary at a glance, before any filter.
+  const kpi = useMemo(() => {
+    const scoped = entries.filter(
+      (e) => !(scopeToActiveProject && activeProject) || e.entry_meta?.project_id === activeProject.id
+    );
+    const weekAgo = new Date();
+    weekAgo.setDate(weekAgo.getDate() - 7);
+    const weekAgoStr = weekAgo.toISOString().split('T')[0];
+    const dateOf = (e: DiaryEntry) =>
+      e.entry_meta?.work_date || new Date(e.created_at).toISOString().split('T')[0];
+    return {
+      total: scoped.length,
+      lastWeek: scoped.filter((e) => dateOf(e) >= weekAgoStr).length,
+      flagged: scoped.filter(
+        (e) => e.entry_flags?.some((f) => f.is_flagged) || e.extracted_data?.is_flagged
+      ).length,
+      drafts: scoped.filter((e) => e.status === 'draft').length
+    };
+  }, [entries, scopeToActiveProject, activeProject]);
+
   const STATUS_FILTERS: Array<{ id: string; label: string }> = [
     { id: 'all', label: t('Tất cả') },
     { id: 'draft', label: t('Bản nháp') },
@@ -430,7 +451,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
   };
 
   return (
-    <div className="w-full max-w-md lg:max-w-5xl mx-auto px-4 py-4 pb-28 lg:pb-10 space-y-4">
+    <div className="w-full max-w-md mx-auto px-4 py-4 pb-28 space-y-4 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10">
       <Toast
         message={toast.message}
         type={toast.type}
@@ -440,8 +461,8 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-xl font-bold text-ink tracking-tight">{t('Nhật Ký Công Trình')}</h2>
-          <p className="text-sm text-ink-soft">
+          <h1 className="text-xl font-bold text-ink tracking-tight">{t('Nhật Ký Công Trình')}</h1>
+          <p className="text-sm text-ink-soft lg:text-ink-faint lg:mt-0.5">
             {filteredEntries.length} nhật ký
             {scopeToActiveProject && activeProject ? ` · ${activeProject.name}` : t(' · tất cả công trình')}
           </p>
@@ -449,7 +470,35 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
       </div>
 
-      {/* Search */}
+      {/* Desk KPI row, same tiles as Chi Phí. The two actionable ones are
+          buttons that apply their filter. */}
+      <div className="hidden lg:grid grid-cols-4 gap-2.5">
+        <StatTile label={t('Tổng nhật ký')} value={kpi.total} />
+        <StatTile label={t('7 ngày qua')} value={kpi.lastWeek} tone="info" />
+        <button type="button" className="text-left h-full" onClick={() => setFlaggedOnly((v) => !v)}>
+          <StatTile
+            label={t('Cần chú ý')}
+            value={kpi.flagged}
+            tone={kpi.flagged > 0 ? 'warn' : 'neutral'}
+            sub={flaggedOnly ? t('Đang lọc — bấm để bỏ') : undefined}
+          />
+        </button>
+        <button
+          type="button"
+          className="text-left h-full"
+          onClick={() => setSelectedStatus(selectedStatus === 'draft' ? 'all' : 'draft')}
+        >
+          <StatTile
+            label={t('Bản nháp')}
+            value={kpi.drafts}
+            tone={kpi.drafts > 0 ? 'warn' : 'neutral'}
+            sub={selectedStatus === 'draft' ? t('Đang lọc — bấm để bỏ') : undefined}
+          />
+        </button>
+      </div>
+
+      {/* Search + filters. One toolbar card at desk width, as on Chi Phí. */}
+      <div className="space-y-4 lg:space-y-3 lg:bg-surface lg:border lg:border-border lg:rounded-[12px] lg:p-3.5 lg:shadow-sm">
       <div className="relative">
         <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-soft" />
         <input
@@ -536,7 +585,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 lg:max-w-md">
           <div>
             <label className="block text-xs font-bold text-ink-soft mb-1">{t('Từ ngày')}</label>
             <input
@@ -558,6 +607,8 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
         </div>
       </div>
 
+      </div>
+
       {/* List */}
       {filteredEntries.length === 0 ? (
         <div className="card p-8 text-center space-y-3 my-4">
@@ -569,7 +620,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
         <div className="space-y-5">
           {groupedEntries.map((group) => (
             <div key={group.date} className="space-y-3">
-              <div className="flex items-center gap-2 sticky top-[104px] z-10 bg-paper py-1">
+              <div className="flex items-center gap-2 sticky top-[104px] lg:top-14 z-10 bg-paper py-1">
                 <span className="label-micro">{formatDayLabel(group.date)}</span>
                 <span className="flex-1 h-px bg-border" />
                 <span className="text-xs font-bold text-ink-soft">{group.items.length}</span>

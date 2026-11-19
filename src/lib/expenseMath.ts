@@ -104,3 +104,29 @@ export function formatVnd(amount: number): string {
     maximumFractionDigits: 0
   }).format(amount);
 }
+
+/**
+ * Short VND for tight chrome (sidebar, top bar), where 1.501.190.000 ₫ does
+ * not fit -- e.g. `2,84 tỷ ₫` / `2.84B ₫`. Ledger and KPI figures keep the
+ * full formatVnd: this is for at-a-glance labels, never for bookkeeping.
+ */
+export function formatVndCompact(amount: number, lang: 'vi' | 'en' = 'vi'): string {
+  const abs = Math.abs(amount);
+  const sign = amount < 0 ? '-' : '';
+  const units: Array<[number, string, string]> = [
+    [1e9, ' tỷ', 'B'],
+    [1e6, ' tr', 'M'],
+    [1e3, ' k', 'K']
+  ];
+  for (const [size, vi, en] of units) {
+    if (abs >= size) {
+      const n = abs / size;
+      const digits = n >= 100 ? 0 : n >= 10 ? 1 : 2;
+      const text = new Intl.NumberFormat(lang === 'vi' ? 'vi-VN' : 'en-US', {
+        maximumFractionDigits: digits
+      }).format(n);
+      return `${sign}${text}${lang === 'vi' ? vi : en} ₫`;
+    }
+  }
+  return `${sign}${abs} ₫`;
+}
