@@ -74,7 +74,14 @@ const diaryEntry = (id, date, logNumber, status, transcription, summary, categor
   id, created_by: USER, created_at: `${date}T01:00:00Z`, status,
   voice_url: null, photo_url: null, transcription,
   extracted_data: { summary, summary_vi: summary, category, is_flagged: Boolean(flagReason) },
-  entry_meta: { entry_id: id, project_id: PROJ, work_date: date, log_number: logNumber, locked_at: null, locked_by: null, reviewed_by: null, signed_off_by: null, signed_off_name: null, weather: null },
+  // A 'filed' fixture is locked and signed, so the admin-edit-after-filing
+  // path has something to render.
+  entry_meta: {
+    entry_id: id, project_id: PROJ, work_date: date, log_number: logNumber,
+    locked_at: status === 'filed' ? `${date}T09:00:00Z` : null, locked_by: status === 'filed' ? USER : null,
+    reviewed_by: null, signed_off_by: status === 'filed' ? USER : null,
+    signed_off_name: status === 'filed' ? 'QA Harness' : null, weather: null
+  },
   entry_flags: flagReason
     ? [{ id: `f-${id}`, entry_id: id, summary_bullet: flagReason, is_flagged: true, flag_reason: flagReason, created_at: `${date}T01:00:00Z` }]
     : [],
@@ -122,7 +129,10 @@ const fixtures = {
   user_profiles: [{ user_id: USER, display_name: 'QA Harness', email: 'qa@local', role: 'admin', created_at: '2026-09-01T00:00:00Z' }],
   project_members: [{ project_id: PROJ, user_id: USER, created_at: '2026-09-01T00:00:00Z' }],
   entry_photos: [], entry_flags: [], todo_items: [], project_digests: [],
-  daily_digests: [], ai_usage_counters: [], entry_revisions: [], sync_logs: []
+  daily_digests: [], ai_usage_counters: [], sync_logs: [],
+  entry_revisions: [
+    { id: 'r1', entry_id: 'd1', changed_by: USER, action: 'filed', note: 'Lưu kho & khóa nhật ký', created_at: '2026-11-17T09:00:00Z' }
+  ]
 };
 
 (async () => {
@@ -202,6 +212,28 @@ const fixtures = {
       try {
         await click(tab);
         await shot(`${label}-${tab.replace(/\s+/g, '').toLowerCase()}`);
+        if (tab === 'Nhật Ký' && label === 'phone') {
+          // Phone filter panel: must fit 390px with no sideways scroll.
+          await page.getByRole('button', { name: 'Lọc', exact: true }).click();
+          await page.waitForTimeout(300);
+          await shot(`${label}-diary-filters`);
+          await page.getByRole('button', { name: 'Lọc', exact: true }).click();
+        }
+        if (tab === 'Nhật Ký') {
+          // Entry detail and its edit form: a draft (author/admin edit) and a
+          // filed entry (admin edit after filing). The harness user is admin.
+          for (const [log, name] of [['Q7-022', 'draft'], ['Q7-024', 'filed']]) {
+            await page.getByText(log, { exact: true }).first().click();
+            await page.waitForTimeout(600);
+            await shot(`${label}-diary-${name}-detail`);
+            await page.getByRole('button', { name: 'Sửa nhật ký', exact: false }).first().click();
+            await page.waitForTimeout(500);
+            await shot(`${label}-diary-${name}-edit`);
+            await page.getByRole('button', { name: 'Hủy', exact: true }).click();
+            await page.getByRole('button', { name: 'Đóng', exact: true }).click();
+            await page.waitForTimeout(300);
+          }
+        }
         if (tab === 'Báo Cáo') {
           for (const rt of REPORT_TABS) {
             await click(rt);

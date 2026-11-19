@@ -15,7 +15,6 @@ import {
   CloudSun,
   MapPin,
   AlertTriangle,
-  Flag,
   Save,
   Receipt,
   X,
@@ -41,7 +40,7 @@ import { fetchWeather, formatWeather, isAdverseWeather } from '../lib/weather';
 import { Toast } from '../components/Toast';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { CollapsibleSection } from '../components/CollapsibleSection';
+import { ExtractionEditor } from '../components/ExtractionEditor';
 import { t } from '../lib/i18n';
 
 interface CaptureRouteProps {
@@ -51,8 +50,6 @@ interface CaptureRouteProps {
   onEntrySaved: () => void;
   onGoToProjects: () => void;
 }
-
-const CATEGORIES = [t('Ép cọc'), t('Bê tông'), t('Thợ nề'), t('Xây tô'), t('Điện nước'), t('Vật tư'), t('An toàn'), t('Khác')];
 
 const MAX_PHOTOS = 10;
 
@@ -65,55 +62,6 @@ const emptyExtraction = (): ExtractedData => ({
 });
 
 type Phase = 'capture' | 'review';
-
-interface RowField {
-  key: string;
-  placeholder: string;
-  span: number; // out of a 6-column grid
-  type?: 'text' | 'number';
-}
-
-/** Compact multi-field row editor shared by the six content-field sections below. */
-const ArrayRowsEditor: React.FC<{
-  items: Array<Record<string, any>>;
-  fields: RowField[];
-  emptyLabel: string;
-  onAdd: () => void;
-  onUpdate: (idx: number, field: string, value: string) => void;
-  onRemove: (idx: number) => void;
-}> = ({ items, fields, emptyLabel, onAdd, onUpdate, onRemove }) => (
-  <div className="space-y-2">
-    {items.length === 0 ? (
-      <p className="text-sm text-ink-soft">{emptyLabel}</p>
-    ) : (
-      items.map((item, idx) => (
-        <div key={idx} className="flex items-start gap-2">
-          <div className="flex-1 grid grid-cols-6 gap-1.5">
-            {fields.map((f) => (
-              <input
-                key={f.key}
-                type={f.type === 'number' ? 'number' : 'text'}
-                value={item[f.key] ?? ''}
-                onChange={(e) => onUpdate(idx, f.key, e.target.value)}
-                placeholder={f.placeholder}
-                style={{ gridColumn: `span ${f.span} / span ${f.span}` }}
-                className="field px-2.5 py-2 text-sm"
-              />
-            ))}
-          </div>
-          <button
-            onClick={() => onRemove(idx)}
-            className="icon-btn icon-btn-sm hover:text-danger shrink-0"
-            aria-label={t('Xóa dòng')}
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
-      ))
-    )}
-    <Button variant="secondary" size="sm" onClick={onAdd} icon={<Plus className="w-4 h-4" />}>{t('Thêm')}</Button>
-  </div>
-);
 
 export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   isOnline,
@@ -579,48 +527,6 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
     }
   };
 
-  // --- Editable extraction rows -------------------------------------------
-  const updateMaterial = (idx: number, field: string, value: string) => {
-    setExtraction((prev) => ({
-      ...prev,
-      materials: prev.materials.map((m, i) => (i === idx ? { ...m, [field]: value } : m))
-    }));
-  };
-
-  const updateLabor = (idx: number, field: string, value: string) => {
-    setExtraction((prev) => ({
-      ...prev,
-      labor: prev.labor.map((l, i) =>
-        i === idx ? { ...l, [field]: field === 'count' ? Number(value) || 0 : value } : l
-      )
-    }));
-  };
-
-  // Generic row editing for the six daily-log content fields below. Each is a
-  // loosely-typed array of small records, so one add/update/remove triple
-  // covers all of them instead of six hand-written copies of the materials/
-  // labor pattern above.
-  type ArrayFieldKey = 'delays' | 'deliveries' | 'equipment' | 'visitors' | 'quantities';
-
-  const addArrayRow = (key: ArrayFieldKey, blank: Record<string, string>) => {
-    setExtraction((prev) => ({ ...prev, [key]: [...((prev[key] as any[]) || []), blank] }));
-  };
-
-  const updateArrayRow = (key: ArrayFieldKey, idx: number, field: string, value: string) => {
-    setExtraction((prev) => ({
-      ...prev,
-      [key]: ((prev[key] as any[]) || []).map((row, i) => (i === idx ? { ...row, [field]: value } : row))
-    }));
-  };
-
-  const removeArrayRow = (key: ArrayFieldKey, idx: number) => {
-    setExtraction((prev) => ({ ...prev, [key]: ((prev[key] as any[]) || []).filter((_, i) => i !== idx) }));
-  };
-
-  const updateSafety = (field: 'toolbox_talk' | 'observations' | 'incidents', value: string) => {
-    setExtraction((prev) => ({ ...prev, safety: { ...prev.safety, [field]: value } }));
-  };
-
   const weatherLine = formatWeather(weather);
 
   // -------------------------------------------------------------------------
@@ -1073,276 +979,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                 <Sparkles className="w-4 h-4 text-accent" />{t('AI đề xuất — bạn xác nhận')}</h3>
             </div>
 
-            <div>
-              <label htmlFor="cat" className="block text-sm font-bold text-ink mb-1">{t('Hạng mục')}</label>
-              <select
-                id="cat"
-                value={extraction.category}
-                onChange={(e) => setExtraction((p) => ({ ...p, category: e.target.value }))}
-                className="field w-full px-3 py-2.5 text-sm font-bold cursor-pointer"
-              >
-                {Array.from(new Set([extraction.category, ...CATEGORIES])).map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Materials */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="label-micro">Vật tư ({extraction.materials.length})</span>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() =>
-                    setExtraction((p) => ({ ...p, materials: [...p.materials, { item: '', quantity: '', unit: '' }] }))
-                  }
-                  icon={<Plus className="w-4 h-4" />}
-                >{t('Thêm')}</Button>
-              </div>
-
-              {extraction.materials.length === 0 ? (
-                <p className="text-sm text-ink-soft">{t('Không có vật tư nào được nhận diện.')}</p>
-              ) : (
-                extraction.materials.map((m, idx) => (
-                  <div key={idx} className="flex items-start gap-2">
-                    <div className="flex-1 grid grid-cols-6 gap-1.5">
-                      <input
-                        value={m.item || ''}
-                        onChange={(e) => updateMaterial(idx, 'item', e.target.value)}
-                        placeholder={t('Vật tư')}
-                        className="field col-span-3 px-2.5 py-2 text-sm"
-                      />
-                      <input
-                        value={m.quantity || ''}
-                        onChange={(e) => updateMaterial(idx, 'quantity', e.target.value)}
-                        placeholder="SL"
-                        className="field col-span-2 px-2.5 py-2 text-sm"
-                      />
-                      <input
-                        value={m.unit || ''}
-                        onChange={(e) => updateMaterial(idx, 'unit', e.target.value)}
-                        placeholder={t('ĐV')}
-                        className="field col-span-1 px-2 py-2 text-sm"
-                      />
-                    </div>
-                    <button
-                      onClick={() =>
-                        setExtraction((p) => ({ ...p, materials: p.materials.filter((_, i) => i !== idx) }))
-                      }
-                      className="icon-btn icon-btn-sm hover:text-danger shrink-0"
-                      aria-label={t('Xóa dòng vật tư')}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-
-            {/* Labor */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="label-micro">Nhân công ({extraction.labor.length})</span>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setExtraction((p) => ({ ...p, labor: [...p.labor, { role: '', count: 1, hours: '' }] }))}
-                  icon={<Plus className="w-4 h-4" />}
-                >{t('Thêm')}</Button>
-              </div>
-
-              {extraction.labor.length === 0 ? (
-                <p className="text-sm text-ink-soft">{t('Không có nhân công nào được nhận diện.')}</p>
-              ) : (
-                extraction.labor.map((l, idx) => (
-                  <div key={idx} className="flex items-start gap-2">
-                    <div className="flex-1 grid grid-cols-6 gap-1.5">
-                      <input
-                        value={l.role || ''}
-                        onChange={(e) => updateLabor(idx, 'role', e.target.value)}
-                        placeholder={t('Vị trí thợ')}
-                        className="field col-span-3 px-2.5 py-2 text-sm"
-                      />
-                      <input
-                        type="number"
-                        min={0}
-                        value={l.count ?? ''}
-                        onChange={(e) => updateLabor(idx, 'count', e.target.value)}
-                        placeholder={t('Số')}
-                        className="field col-span-1 px-2 py-2 text-sm"
-                      />
-                      <input
-                        value={l.hours || ''}
-                        onChange={(e) => updateLabor(idx, 'hours', e.target.value)}
-                        placeholder={t('Giờ công')}
-                        className="field col-span-2 px-2.5 py-2 text-sm"
-                      />
-                    </div>
-                    <button
-                      onClick={() => setExtraction((p) => ({ ...p, labor: p.labor.filter((_, i) => i !== idx) }))}
-                      className="icon-btn icon-btn-sm hover:text-danger shrink-0"
-                      aria-label={t('Xóa dòng nhân công')}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-
-            {/* Content fields — collapsed by default; opens itself when the
-                AI already found something so it isn't missed on review. */}
-            <CollapsibleSection
-              title={t('Chậm trễ / Sự cố')}
-              count={extraction.delays?.length || 0}
-              tone="danger"
-              defaultOpen={(extraction.delays?.length || 0) > 0}
-            >
-              <ArrayRowsEditor
-                items={extraction.delays || []}
-                fields={[
-                  { key: 'cause', placeholder: t('Nguyên nhân chậm trễ / sự cố'), span: 4 },
-                  { key: 'duration', placeholder: t('Thời gian dừng'), span: 2 }
-                ]}
-                emptyLabel="Không có chậm trễ hoặc sự cố nào."
-                onAdd={() => addArrayRow('delays', { cause: '', duration: '' })}
-                onUpdate={(idx, f, v) => updateArrayRow('delays', idx, f, v)}
-                onRemove={(idx) => removeArrayRow('delays', idx)}
-              />
-            </CollapsibleSection>
-
-            <CollapsibleSection
-              title={t('Vật tư nhận về')}
-              count={extraction.deliveries?.length || 0}
-              defaultOpen={(extraction.deliveries?.length || 0) > 0}
-            >
-              <ArrayRowsEditor
-                items={extraction.deliveries || []}
-                fields={[
-                  { key: 'item', placeholder: t('Vật tư nhận về'), span: 3 },
-                  { key: 'quantity', placeholder: t('Số lượng'), span: 2 },
-                  { key: 'supplier', placeholder: t('Nhà cung cấp'), span: 1 }
-                ]}
-                emptyLabel="Không có vật tư nào được giao trong ngày."
-                onAdd={() => addArrayRow('deliveries', { item: '', quantity: '', supplier: '' })}
-                onUpdate={(idx, f, v) => updateArrayRow('deliveries', idx, f, v)}
-                onRemove={(idx) => removeArrayRow('deliveries', idx)}
-              />
-            </CollapsibleSection>
-
-            <CollapsibleSection
-              title={t('Thiết bị / Máy móc')}
-              count={extraction.equipment?.length || 0}
-              defaultOpen={(extraction.equipment?.length || 0) > 0}
-            >
-              <ArrayRowsEditor
-                items={extraction.equipment || []}
-                fields={[
-                  { key: 'name', placeholder: t('Tên thiết bị'), span: 3 },
-                  { key: 'hours_used', placeholder: t('Giờ hoạt động'), span: 2 },
-                  { key: 'idle_hours', placeholder: t('Giờ chờ'), span: 1 }
-                ]}
-                emptyLabel="Không có thiết bị nào được ghi nhận."
-                onAdd={() => addArrayRow('equipment', { name: '', hours_used: '', idle_hours: '' })}
-                onUpdate={(idx, f, v) => updateArrayRow('equipment', idx, f, v)}
-                onRemove={(idx) => removeArrayRow('equipment', idx)}
-              />
-            </CollapsibleSection>
-
-            <CollapsibleSection
-              title={t('Khách đến công trình')}
-              count={extraction.visitors?.length || 0}
-              defaultOpen={(extraction.visitors?.length || 0) > 0}
-            >
-              <ArrayRowsEditor
-                items={extraction.visitors || []}
-                fields={[
-                  { key: 'name', placeholder: t('Tên khách'), span: 3 },
-                  { key: 'role', placeholder: t('Vai trò'), span: 1 },
-                  { key: 'purpose', placeholder: t('Mục đích đến'), span: 2 }
-                ]}
-                emptyLabel="Không có khách nào đến công trình."
-                onAdd={() => addArrayRow('visitors', { name: '', role: '', purpose: '' })}
-                onUpdate={(idx, f, v) => updateArrayRow('visitors', idx, f, v)}
-                onRemove={(idx) => removeArrayRow('visitors', idx)}
-              />
-            </CollapsibleSection>
-
-            <CollapsibleSection
-              title={t('An toàn lao động')}
-              defaultOpen={Boolean(
-                extraction.safety?.toolbox_talk || extraction.safety?.observations || extraction.safety?.incidents
-              )}
-            >
-              <div className="space-y-2">
-                <div>
-                  <label className="block text-xs font-bold text-ink-soft mb-1">{t('Họp an toàn đầu giờ')}</label>
-                  <textarea
-                    value={extraction.safety?.toolbox_talk || ''}
-                    onChange={(e) => updateSafety('toolbox_talk', e.target.value)}
-                    rows={2}
-                    className="field w-full px-2.5 py-2 text-sm resize-y"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-ink-soft mb-1">{t('Quan sát an toàn')}</label>
-                  <textarea
-                    value={extraction.safety?.observations || ''}
-                    onChange={(e) => updateSafety('observations', e.target.value)}
-                    rows={2}
-                    className="field w-full px-2.5 py-2 text-sm resize-y"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-danger mb-1">{t('Sự cố / tai nạn')}</label>
-                  <textarea
-                    value={extraction.safety?.incidents || ''}
-                    onChange={(e) => updateSafety('incidents', e.target.value)}
-                    rows={2}
-                    className="field w-full px-2.5 py-2 text-sm resize-y"
-                  />
-                </div>
-              </div>
-            </CollapsibleSection>
-
-            <CollapsibleSection
-              title={t('Khối lượng thi công (Kế hoạch / Thực tế)')}
-              count={extraction.quantities?.length || 0}
-              defaultOpen={(extraction.quantities?.length || 0) > 0}
-            >
-              <ArrayRowsEditor
-                items={extraction.quantities || []}
-                fields={[
-                  { key: 'item', placeholder: t('Hạng mục'), span: 3 },
-                  { key: 'planned', placeholder: t('Kế hoạch'), span: 1 },
-                  { key: 'installed', placeholder: t('Thực tế'), span: 1 },
-                  { key: 'unit', placeholder: t('ĐV'), span: 1 }
-                ]}
-                emptyLabel="Không có khối lượng thi công nào được ghi nhận."
-                onAdd={() => addArrayRow('quantities', { item: '', planned: '', installed: '', unit: '' })}
-                onUpdate={(idx, f, v) => updateArrayRow('quantities', idx, f, v)}
-                onRemove={(idx) => removeArrayRow('quantities', idx)}
-              />
-            </CollapsibleSection>
-
-            {/* Flag */}
-            <button
-              onClick={() => setExtraction((p) => ({ ...p, is_flagged: !p.is_flagged }))}
-              className={`w-full flex items-center gap-2.5 p-3 rounded-card border transition cursor-pointer ${
-                extraction.is_flagged
-                  ? 'bg-warning/12 border-warning/50 text-warning'
-                  : 'bg-card-alt border-border text-ink-soft'
-              }`}
-            >
-              <Flag className={`w-5 h-5 shrink-0 ${extraction.is_flagged ? 'fill-current' : ''}`} />
-              <span className="text-sm font-bold text-left">
-                {extraction.is_flagged ? t('Đã gắn cờ Cần Chú Ý') : t('Gắn cờ Cần Chú Ý')}
-              </span>
-            </button>
-            <p className="text-xs text-ink-soft -mt-2">{t('Mục gắn cờ sẽ tự vào danh sách To-Do tuần và phần "Cần chú ý" của báo cáo ngày.')}</p>
+            <ExtractionEditor value={extraction} onChange={setExtraction} />
           </div>
 
           {/* Sign-off — a deliberate act, not just whoever happened to be
