@@ -315,16 +315,20 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
 
         {/* Desk add button. A floating button parked in the far corner of a
             wide monitor is easy to miss, so at desk width the action lives in
-            the toolbar, in the same Signal Orange. */}
+            the toolbar, in the same Signal Orange. The visibility sits on a
+            wrapper, not the Button: Button's base classes include
+            inline-flex, which Tailwind emits after `hidden`, so `hidden` on
+            the Button itself loses and the button leaks onto phones. */}
         {canWrite && !showBin && (
-          <Button
-            variant="accent"
-            onClick={() => setCapturing(true)}
-            icon={<Plus className="w-4 h-4" />}
-            className="hidden lg:inline-flex shrink-0"
-          >
-            {t('Thêm chi phí')}
-          </Button>
+          <div className="hidden lg:flex shrink-0">
+            <Button
+              variant="accent"
+              onClick={() => setCapturing(true)}
+              icon={<Plus className="w-4 h-4" />}
+            >
+              {t('Thêm chi phí')}
+            </Button>
+          </div>
         )}
       </div>
 
