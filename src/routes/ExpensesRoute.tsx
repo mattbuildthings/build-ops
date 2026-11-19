@@ -312,6 +312,20 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
             <Button variant="ghost" size="sm" onClick={clearFilters} icon={<X className="w-4 h-4" />}>{t('Xóa lọc')}</Button>
           )}
         </div>
+
+        {/* Desk add button. A floating button parked in the far corner of a
+            wide monitor is easy to miss, so at desk width the action lives in
+            the toolbar, in the same Signal Orange. */}
+        {canWrite && !showBin && (
+          <Button
+            variant="accent"
+            onClick={() => setCapturing(true)}
+            icon={<Plus className="w-4 h-4" />}
+            className="hidden lg:inline-flex shrink-0"
+          >
+            {t('Thêm chi phí')}
+          </Button>
+        )}
       </div>
 
       {/* Category chips, desk only. The same state the mobile Select writes. */}
@@ -538,7 +552,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
       {canWrite && !showBin && (
         <button
           onClick={() => setCapturing(true)}
-          className="fixed right-4 bottom-24 lg:bottom-8 lg:right-8 z-30 h-14 w-14 rounded-full bg-cta text-cta-ink shadow-lg flex items-center justify-center hover:bg-cta-hover active:bg-cta-active transition"
+          className="lg:hidden fixed right-4 bottom-24 z-30 h-14 w-14 rounded-full bg-cta text-cta-ink shadow-lg flex items-center justify-center hover:bg-cta-hover active:bg-cta-active transition"
           aria-label={t('Thêm chi phí')}
         >
           <Plus className="w-6 h-6" />
