@@ -589,7 +589,11 @@ let currentLanguage: Language = readStoredLanguage();
  * already was. Never returns undefined and never throws.
  */
 export function t(key: string): string {
-  if (currentLanguage === DEFAULT_LANGUAGE) return key;
+  // Always consult the table, including in Vietnamese. Short-circuiting on
+  // the default language looks harmless -- a Vietnamese key returns itself --
+  // but the original `auth.*` keys are identifiers, not Vietnamese text, so
+  // it rendered `auth.loginTitle` on the sign-in screen in the default
+  // language. Entries missing from a table still fall through to the key.
   return translations[currentLanguage][key] ?? key;
 }
 

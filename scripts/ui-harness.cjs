@@ -146,6 +146,25 @@ const fixtures = {
     localStorage.setItem('siteop_active_project', proj);
   }, [REF, USER, PROJ]);
 
+  // Signed OUT first, before the seeded session takes effect.
+  //
+  // The sign-in screen is the one screen a session hides, and it is the first
+  // thing every user sees. A t() regression once rendered `auth.loginTitle`
+  // there in the default language and shipped, because every check ran behind
+  // a seeded session.
+  const signedOut = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const authPage = await signedOut.newPage();
+  await authPage.goto(BASE, { waitUntil: 'networkidle' });
+  await authPage.waitForTimeout(1200);
+  const authText = (await authPage.textContent('body')) || '';
+  const leaked = authText.match(/\b[a-z][a-zA-Z]*\.[a-z][a-zA-Z]+\b/g) || [];
+  if (leaked.length) {
+    errors.push('untranslated keys on the sign-in screen: ' + [...new Set(leaked)].join(', '));
+  }
+  await authPage.screenshot({ path: path.join(OUT, 'signed-out.png'), fullPage: true });
+  console.log('  ✓ signed-out' + (leaked.length ? '  ** KEYS LEAKED **' : ''));
+  await signedOut.close();
+
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.waitForTimeout(1500);
   await page.selectOption('select[aria-label="Chọn công trình"]', { index: 1 }).catch(() => {});
