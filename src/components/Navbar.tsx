@@ -11,7 +11,9 @@ import {
   Sun,
   Moon,
   ChevronDown,
-  MapPin
+  MapPin,
+  Plus,
+  AlertTriangle
 } from 'lucide-react';
 import { Project, roleLabel, UserProfile } from '../lib/types';
 import { initials } from '../lib/session';
@@ -19,6 +21,8 @@ import { OfflineQueueItem } from '../lib/offlineDb';
 import { Badge } from './ui/Badge';
 import { OfflineQueuePanel } from './OfflineQueuePanel';
 import { t, useLanguage } from '../lib/i18n';
+import { formatVndCompact } from '../lib/expenseMath';
+import type { ProjectSnapshot } from '../lib/projectSnapshot';
 
 export type RouteId = 'capture' | 'diary' | 'expenses' | 'reports' | 'projects';
 
@@ -35,6 +39,10 @@ interface NavbarProps {
   projects: Project[];
   activeProject: Project | null;
   onSelectProject: (projectId: string | null) => void;
+  /** Project-wide figures for the desktop sidebar; null while unknown. */
+  snapshot: ProjectSnapshot | null;
+  /** Opens receipt capture on Chi Phí. Absent when this user cannot write. */
+  onAddExpense?: () => void;
 }
 
 // Five primary destinations, grouped by what someone came to do rather than
@@ -58,175 +66,274 @@ const TABS: Array<{ id: RouteId; label: string; icon: React.ElementType }> = [
   { id: 'projects', label: t('Công Trình'), icon: Building2 }
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({
-  currentRoute,
-  onNavigate,
-  isOnline,
-  offlineQueue,
-  onRetryQueueItem,
-  profile,
-  onSignOut,
-  theme,
-  onToggleTheme,
-  projects,
-  activeProject,
-  onSelectProject
-}) => {
+/** Online / offline-queue indicator, language, theme and sign-out. Shared by
+ *  the phone header and the desk top bar so the two cannot drift. */
+const HeaderControls: React.FC<
+  Pick<NavbarProps, 'isOnline' | 'offlineQueue' | 'onRetryQueueItem' | 'profile' | 'onSignOut' | 'theme' | 'onToggleTheme'>
+> = ({ isOnline, offlineQueue, onRetryQueueItem, profile, onSignOut, theme, onToggleTheme }) => {
   const [showQueue, setShowQueue] = useState(false);
   const { language, setLanguage } = useLanguage();
   const offlineCount = offlineQueue.length;
 
   return (
-    <>
-      {/* Top Header Bar */}
-      <header className="sticky top-0 z-40 w-full bg-paper/95 backdrop-blur-md border-b border-border">
-        <div className="mx-auto w-full max-w-[1400px] px-4 py-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="text-lg font-bold tracking-tight text-ink flex items-center shrink-0">
-              <span>buildops</span>
-              <span className="text-cta text-2xl leading-none">.</span>
-            </div>
+    <div className="flex items-center gap-1.5 shrink-0 relative">
+      {offlineCount > 0 ? (
+        // Clickable once there's something queued: a count alone can't
+        // say whether it's waiting for signal or actually stuck.
+        <button
+          onClick={() => setShowQueue((v) => !v)}
+          className="pill gap-1.5 h-auto px-2.5 py-1 bg-warning-soft text-warning border border-warning/40 font-semibold text-xs cursor-pointer"
+          aria-expanded={showQueue}
+          aria-label={t('Xem hàng chờ đồng bộ')}
+          title={t('Xem hàng chờ đồng bộ')}
+        >
+          {isOnline ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
+          <span className="hidden xs:inline">{isOnline ? 'Online' : 'Offline'}</span>
+          <span className="bg-warning text-paper font-bold px-1.5 rounded-full text-xs leading-5">
+            {offlineCount}
+          </span>
+        </button>
+      ) : (
+        <Badge
+          tone={isOnline ? 'primary' : 'warning'}
+          className="gap-1.5 h-auto px-2.5 py-1 normal-case tracking-normal text-xs"
+          title={isOnline ? t('Đã kết nối') : t('Mất kết nối — nhật ký lưu trên máy')}
+        >
+          {isOnline ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
+          <span className="hidden xs:inline">{isOnline ? 'Online' : 'Offline'}</span>
+        </Badge>
+      )}
 
+      {showQueue && (
+        <OfflineQueuePanel
+          items={offlineQueue}
+          onRetry={(id) => {
+            onRetryQueueItem(id);
+          }}
+          onClose={() => setShowQueue(false)}
+        />
+      )}
+
+      <button
+        onClick={() => setLanguage(language === 'vi' ? 'en' : 'vi')}
+        className="icon-btn icon-btn-sm border border-border px-2 text-xs font-bold uppercase tracking-wide"
+        title={language === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
+        aria-label={language === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
+      >
+        {language === 'vi' ? 'VI' : 'EN'}
+      </button>
+
+      <button
+        onClick={onToggleTheme}
+        className="icon-btn icon-btn-sm border border-border"
+        title={theme === 'dark' ? t('Chuyển sang nền sáng (dùng ngoài trời)') : t('Chuyển sang nền tối')}
+        aria-label={t('Đổi giao diện sáng/tối')}
+      >
+        {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+      </button>
+
+      {profile && (
+        <button
+          onClick={onSignOut}
+          className="icon-btn icon-btn-sm border border-border gap-1.5 px-2"
+          title={`${profile.display_name || ''} — ${t('Đăng xuất')}`}
+          aria-label={t('Đăng xuất')}
+        >
+          <span className="w-6 h-6 rounded-full bg-accent text-accent-ink text-xs font-bold flex items-center justify-center shrink-0">
+            {initials(profile)}
+          </span>
+          <LogOut className="w-4 h-4" />
+        </button>
+      )}
+    </div>
+  );
+};
+
+/** Active site picker. Every log belongs to a site, so the choice is always on
+ *  screen rather than buried in the capture form. */
+const ProjectSelect: React.FC<
+  Pick<NavbarProps, 'projects' | 'activeProject' | 'onSelectProject'> & { compact?: boolean }
+> = ({ projects, activeProject, onSelectProject, compact }) => (
+  <div className="relative">
+    <MapPin
+      className={`w-4 h-4 absolute ${compact ? 'left-2.5' : 'left-3'} top-1/2 -translate-y-1/2 pointer-events-none ${
+        activeProject ? 'text-accent' : 'text-warning'
+      }`}
+    />
+    <select
+      value={activeProject?.id || ''}
+      onChange={(e) => onSelectProject(e.target.value || null)}
+      aria-label={t('Chọn công trình')}
+      className={`field w-full appearance-none py-2 font-bold cursor-pointer ${
+        compact ? 'pl-8 pr-7 text-xs' : 'pl-9 pr-9 text-sm'
+      }`}
+      title={activeProject ? `${activeProject.code ? activeProject.code + ' · ' : ''}${activeProject.name}` : undefined}
+    >
+      <option value="">
+        {projects.length === 0 ? t('— Chưa có công trình nào —') : t('— Chọn công trình —')}
+      </option>
+      {projects.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.code ? `${p.code} · ` : ''}
+          {p.name}
+          {p.is_active ? '' : ' (đã đóng)'}
+        </option>
+      ))}
+    </select>
+    <ChevronDown className={`w-4 h-4 absolute ${compact ? 'right-2' : 'right-3'} top-1/2 -translate-y-1/2 text-ink-soft pointer-events-none`} />
+  </div>
+);
+
+const Brand: React.FC = () => (
+  <div className="text-lg font-bold tracking-tight text-ink flex items-center shrink-0">
+    <span>buildops</span>
+    <span className="text-cta text-2xl leading-none">.</span>
+  </div>
+);
+
+export const Navbar: React.FC<NavbarProps> = (props) => {
+  const { currentRoute, onNavigate, profile, snapshot, onAddExpense, activeProject } = props;
+  const { language } = useLanguage();
+
+  const usedPct =
+    snapshot && snapshot.budget > 0 ? Math.round((snapshot.spent / snapshot.budget) * 100) : null;
+
+  return (
+    <>
+      {/* Phone header. Unchanged on a phone; at desk width the sidebar and
+          top bar below replace it. */}
+      <header className="lg:hidden sticky top-0 z-40 w-full bg-paper/95 backdrop-blur-md border-b border-border">
+        <div className="w-full px-4 py-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Brand />
             {profile && (
               <Badge tone="neutral" className="gap-1" title={`${t('Vai trò')}: ${roleLabel(profile.role)}`}>
                 {roleLabel(profile.role)}
               </Badge>
             )}
           </div>
-
-          <div className="flex items-center gap-1.5 shrink-0 relative">
-            {offlineCount > 0 ? (
-              // Clickable once there's something queued: a count alone can't
-              // say whether it's waiting for signal or actually stuck.
-              <button
-                onClick={() => setShowQueue((v) => !v)}
-                className="pill gap-1.5 h-auto px-2.5 py-1 bg-warning-soft text-warning border border-warning/40 font-semibold text-xs cursor-pointer"
-                aria-expanded={showQueue}
-                aria-label={t('Xem hàng chờ đồng bộ')}
-                title={t('Xem hàng chờ đồng bộ')}
-              >
-                {isOnline ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
-                <span className="hidden xs:inline">{isOnline ? 'Online' : 'Offline'}</span>
-                <span className="bg-warning text-paper font-bold px-1.5 rounded-full text-xs leading-5">
-                  {offlineCount}
-                </span>
-              </button>
-            ) : (
-              <Badge
-                tone={isOnline ? 'primary' : 'warning'}
-                className="gap-1.5 h-auto px-2.5 py-1 normal-case tracking-normal text-xs"
-                title={isOnline ? t('Đã kết nối') : t('Mất kết nối — nhật ký lưu trên máy')}
-              >
-                {isOnline ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
-                <span className="hidden xs:inline">{isOnline ? 'Online' : 'Offline'}</span>
-              </Badge>
-            )}
-
-            {showQueue && (
-              <OfflineQueuePanel
-                items={offlineQueue}
-                onRetry={(id) => {
-                  onRetryQueueItem(id);
-                }}
-                onClose={() => setShowQueue(false)}
-              />
-            )}
-
-            <button
-              onClick={() => setLanguage(language === 'vi' ? 'en' : 'vi')}
-              className="icon-btn icon-btn-sm border border-border px-2 text-xs font-bold uppercase tracking-wide"
-              title={language === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
-              aria-label={language === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
-            >
-              {language === 'vi' ? 'VI' : 'EN'}
-            </button>
-
-            <button
-              onClick={onToggleTheme}
-              className="icon-btn icon-btn-sm border border-border"
-              title={theme === 'dark' ? t('Chuyển sang nền sáng (dùng ngoài trời)') : t('Chuyển sang nền tối')}
-              aria-label={t('Đổi giao diện sáng/tối')}
-            >
-              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-
-            {profile && (
-              <button
-                onClick={onSignOut}
-                className="icon-btn icon-btn-sm border border-border gap-1.5 px-2"
-                title={`${profile.display_name || ''} — ${t('Đăng xuất')}`}
-                aria-label={t('Đăng xuất')}
-              >
-                <span className="w-6 h-6 rounded-full bg-accent text-accent-ink text-xs font-bold flex items-center justify-center shrink-0">
-                  {initials(profile)}
-                </span>
-                <LogOut className="w-4 h-4" />
-              </button>
-            )}
-          </div>
+          <HeaderControls {...props} />
         </div>
-
-        {/* Active site. Every log belongs to a site, so the choice is always on
-            screen rather than buried in the capture form. */}
-        <div className="mx-auto w-full max-w-[1400px] px-4 pb-2.5 lg:max-w-xs lg:mx-0 lg:absolute lg:top-2.5 lg:left-[50%] lg:-translate-x-1/2 lg:pb-0">
-          <div className="relative">
-            <MapPin
-              className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${
-                activeProject ? 'text-accent' : 'text-warning'
-              }`}
-            />
-            <select
-              value={activeProject?.id || ''}
-              onChange={(e) => onSelectProject(e.target.value || null)}
-              aria-label={t('Chọn công trình')}
-              className="field w-full appearance-none pl-9 pr-9 py-2 text-sm font-bold cursor-pointer"
-            >
-              <option value="">
-                {projects.length === 0 ? t('— Chưa có công trình nào —') : t('— Chọn công trình —')}
-              </option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.code ? `${p.code} · ` : ''}
-                  {p.name}
-                  {p.is_active ? '' : ' (đã đóng)'}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft pointer-events-none" />
-          </div>
+        <div className="w-full px-4 pb-2.5">
+          <ProjectSelect {...props} />
         </div>
       </header>
 
-      {/* Desktop navigation: a row of tabs in the header.
-          The floating pill below is right for a thumb and wrong for a mouse --
-          at desk width it wastes the bottom of the screen and puts navigation
-          as far from the content as it can get. Same five routes, same state,
-          different affordance. */}
-      <nav
-        className="hidden lg:block sticky top-[57px] z-30 w-full bg-paper/95 backdrop-blur-md border-b border-border"
+      {/* Desk sidebar. A thumb wants navigation at the bottom; a mouse wants
+          it down the side, where five destinations plus a few actions sit in
+          one column without competing with the content for width. */}
+      <aside
+        className="hidden lg:flex flex-col sticky top-0 h-screen border-r border-border bg-surface px-3 pt-4 pb-3.5 overflow-y-auto"
         aria-label={t('Điều hướng chính')}
       >
-        <div className="mx-auto w-full max-w-[1400px] px-4 flex gap-1">
+        <div className="flex items-center gap-2 px-1.5 pb-3">
+          <Brand />
+          {profile && (
+            <Badge tone="neutral" title={`${t('Vai trò')}: ${roleLabel(profile.role)}`}>
+              {roleLabel(profile.role)}
+            </Badge>
+          )}
+        </div>
+
+        <div className="px-1 mb-4">
+          <ProjectSelect {...props} compact />
+        </div>
+
+        <p className="text-[11px] uppercase tracking-[0.1em] text-ink-faint font-semibold px-2 pb-1.5">
+          {t('Điều hướng')}
+        </p>
+        <nav className="grid gap-0.5 mb-4">
           {TABS.map(({ id, label, icon: Icon }) => {
             const isActive = currentRoute === id;
+            const count =
+              id === 'expenses' && snapshot
+                ? snapshot.needsCheck > 0
+                  ? { n: snapshot.needsCheck, alert: true }
+                  : { n: snapshot.count, alert: false }
+                : null;
             return (
               <button
                 key={id}
                 onClick={() => onNavigate(id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`flex items-center gap-2 px-3 py-2.5 text-sm font-semibold border-b-2 transition cursor-pointer ${
+                className={`flex items-center gap-2.5 w-full text-left px-2.5 py-2 rounded-[8px] text-sm transition cursor-pointer ${
                   isActive
-                    ? 'text-accent border-cta'
-                    : 'text-ink-soft border-transparent hover:text-ink'
+                    ? 'bg-accent-soft text-accent font-semibold'
+                    : 'text-ink-soft hover:text-ink hover:bg-card-alt'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-4 h-4 shrink-0" />
                 {label}
+                {count && (
+                  <span
+                    className={`ml-auto text-[11px] font-bold px-1.5 rounded-full leading-5 ${
+                      count.alert
+                        ? 'bg-warning-soft text-warning'
+                        : isActive
+                          ? 'bg-accent text-accent-ink'
+                          : 'bg-card-alt text-ink-faint'
+                    }`}
+                    title={count.alert ? t('khoản cần kiểm tra') : undefined}
+                  >
+                    {count.n}
+                  </span>
+                )}
               </button>
             );
           })}
+        </nav>
+
+        <p className="text-[11px] uppercase tracking-[0.1em] text-ink-faint font-semibold px-2 pb-1.5">
+          {t('Thao tác nhanh')}
+        </p>
+        <div className="grid gap-0.5">
+          {onAddExpense && (
+            <button
+              onClick={onAddExpense}
+              className="flex items-center gap-2.5 w-full text-left px-2.5 py-2 rounded-[8px] text-sm text-ink-soft hover:text-ink hover:bg-card-alt transition cursor-pointer"
+            >
+              <Receipt className="w-4 h-4 shrink-0" />
+              {t('Chụp hóa đơn')}
+            </button>
+          )}
+          <button
+            onClick={() => onNavigate('capture')}
+            className="flex items-center gap-2.5 w-full text-left px-2.5 py-2 rounded-[8px] text-sm text-ink-soft hover:text-ink hover:bg-card-alt transition cursor-pointer"
+          >
+            <Mic className="w-4 h-4 shrink-0" />
+            {t('Ghi âm nhật ký')}
+          </button>
         </div>
-      </nav>
+
+        {/* Project budget meter. Hidden rather than shown as 0 when the
+            figures are not known. */}
+        {activeProject && snapshot && (
+          <div className="mt-auto bg-card-alt rounded-[10px] px-3 py-2.5">
+            <p className="text-sm font-bold text-ink">{t('Ngân sách công trình')}</p>
+            {snapshot.budget > 0 ? (
+              <>
+                <p className="text-xs text-ink-faint mt-0.5 mb-2">
+                  {formatVndCompact(snapshot.spent, language)} / {formatVndCompact(snapshot.budget, language)}
+                </p>
+                <div className="h-1.5 rounded-full bg-border overflow-hidden mb-1.5">
+                  <div
+                    className={`h-full rounded-full ${usedPct !== null && usedPct > 100 ? 'bg-danger' : 'bg-positive'}`}
+                    style={{ width: `${Math.min(usedPct ?? 0, 100)}%` }}
+                  />
+                </div>
+                <p className={`text-xs ${usedPct !== null && usedPct > 100 ? 'text-danger font-semibold' : 'text-ink-faint'}`}>
+                  {usedPct}% · {snapshot.budget - snapshot.spent >= 0 ? t('còn') : t('vượt')}{' '}
+                  {formatVndCompact(Math.abs(snapshot.budget - snapshot.spent), language)}
+                </p>
+              </>
+            ) : (
+              <p className="text-xs text-ink-faint mt-0.5">
+                {t('Chưa đặt ngân sách. Đặt hạn mức ở Báo Cáo → Dự toán.')}
+              </p>
+            )}
+          </div>
+        )}
+      </aside>
 
       {/* Mobile navigation */}
       <nav
@@ -255,5 +362,55 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </nav>
     </>
+  );
+};
+
+/**
+ * Desk top bar: quick metrics, the controls, and the one primary action.
+ * Lives in the content column (App renders it), not the sidebar, so it spans
+ * only the content and stays put while the page scrolls.
+ */
+export const DesktopTopbar: React.FC<NavbarProps> = (props) => {
+  const { snapshot, onAddExpense } = props;
+  const { language } = useLanguage();
+
+  return (
+    <div className="hidden lg:flex sticky top-0 z-30 h-14 items-center gap-2.5 px-5 border-b border-border bg-surface">
+      <div className="flex-1" />
+      {snapshot && (
+        <div className="flex items-center gap-4 bg-card-alt border border-border rounded-[9px] px-3.5 py-1.5 shrink-0">
+          <div className="flex flex-col whitespace-nowrap">
+            <span className="text-[10px] uppercase tracking-wider text-ink-faint font-bold">{t('Tổng chi')}</span>
+            <span className="font-mono text-sm font-bold text-ink tabular-nums">
+              {formatVndCompact(snapshot.spent, language)}
+            </span>
+          </div>
+          <div className="w-px h-6 bg-border" />
+          <div className="flex flex-col whitespace-nowrap">
+            <span className="text-[10px] uppercase tracking-wider text-ink-faint font-bold">{t('Cần kiểm tra')}</span>
+            <span
+              className={`font-mono text-sm font-bold tabular-nums flex items-center gap-1 ${
+                snapshot.needsCheck > 0 ? 'text-warning' : 'text-ink'
+              }`}
+            >
+              {snapshot.needsCheck > 0 && <AlertTriangle className="w-3.5 h-3.5" />}
+              {snapshot.needsCheck}
+            </span>
+          </div>
+        </div>
+      )}
+      <HeaderControls {...props} />
+      {onAddExpense && (
+        // Orange (bg-cta) is reserved for the single most important action on
+        // a screen; across the app, that is recording a cost.
+        <button
+          onClick={onAddExpense}
+          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[8px] bg-cta text-cta-ink text-sm font-semibold hover:bg-cta-hover active:bg-cta-active transition cursor-pointer shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          {t('Thêm chi phí')}
+        </button>
+      )}
+    </div>
   );
 };

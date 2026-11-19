@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cashPosition, formatVnd, totalsByCategory } from './expenseMath';
+import { cashPosition, formatVnd, formatVndCompact, totalsByCategory } from './expenseMath';
 import type { CapitalTransaction, Expense, ProjectFinance } from './expenses';
 
 /**
@@ -160,5 +160,19 @@ describe('formatVnd', () => {
   it('formats zero and negatives without throwing', () => {
     expect(formatVnd(0)).toMatch(/0/);
     expect(formatVnd(-1_000_000)).toMatch(/1[.,]000[.,]000/);
+  });
+});
+
+describe('formatVndCompact', () => {
+  it('shortens billions, millions and thousands per language', () => {
+    expect(formatVndCompact(2_840_000_000)).toBe('2,84 tỷ ₫');
+    expect(formatVndCompact(2_840_000_000, 'en')).toBe('2.84B ₫');
+    expect(formatVndCompact(360_000_000)).toBe('360 tr ₫');
+    expect(formatVndCompact(94_500_000, 'en')).toBe('94.5M ₫');
+    expect(formatVndCompact(12_000)).toBe('12 k ₫');
+    expect(formatVndCompact(500)).toBe('500 ₫');
+  });
+  it('keeps the sign on an overspend', () => {
+    expect(formatVndCompact(-18_000_000, 'en')).toBe('-18M ₫');
   });
 });

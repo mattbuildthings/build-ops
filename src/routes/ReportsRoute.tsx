@@ -30,6 +30,7 @@ import {
 } from '../lib/expenseExport';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { StatTile } from '../components/ui/StatTile';
 import { Card } from '../components/ui/Card';
 import { CashFlowPanel } from '../components/CashFlowPanel';
 import { AuditLogPanel } from '../components/AuditLogPanel';
@@ -194,9 +195,93 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
   const pct = grand.budget > 0 ? (grand.spent / grand.budget) * 100 : null;
 
   return (
-    <div className="w-full max-w-lg lg:max-w-6xl mx-auto px-4 pb-24 lg:pb-10">
+    <div className="w-full max-w-lg mx-auto px-4 pb-24 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10">
+      {/* Desk header + KPI row, same pattern as Chi Phí. Export and the
+          digest move up into the header's actions; phones keep them at the
+          bottom of the page. */}
+      <div className="hidden lg:flex flex-col gap-4 mb-4">
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div>
+            <h1 className="text-xl font-bold text-ink tracking-tight">{t('Báo cáo')}</h1>
+            <p className="text-sm text-ink-faint mt-0.5">
+              {activeProject.name} · {t('dự toán, nhà cung cấp, dòng tiền và xuất dữ liệu')}
+            </p>
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleCopy}
+              icon={copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            >
+              {copied ? t('Đã chép') : 'Sheets'}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={handleCsv} icon={<Download className="w-4 h-4" />}>
+              CSV
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleXlsx}
+              disabled={exporting}
+              icon={<FileSpreadsheet className="w-4 h-4" />}
+            >
+              {exporting ? '…' : 'Excel'}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                printSheets(
+                  [buildLedgerSheet(expenses), buildBvaSheet(totals), buildVendorSheet(expenses, quotes)],
+                  projectName
+                )
+              }
+              icon={<Printer className="w-4 h-4" />}
+            >
+              In / PDF
+            </Button>
+            <Button variant="primary" size="sm" onClick={onOpenDigest} icon={<Sparkles className="w-4 h-4" />}>
+              {t('Tổng hợp hằng ngày')}
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-4 gap-2.5">
+          <StatTile label={t('Đã chi')} value={formatVnd(grand.spent)} sub={`${expenses.filter((e) => !e.deletedAt).length} ${t('giao dịch')}`} />
+          <StatTile
+            label={t('Dự toán')}
+            value={grand.budget > 0 ? formatVnd(grand.budget) : '—'}
+            tone="info"
+            sub={grand.budget > 0 ? undefined : t('Chưa đặt ngân sách')}
+          />
+          <StatTile
+            label={grand.budget > 0 && grand.spent > grand.budget ? t('Vượt dự toán') : t('Dự toán còn lại')}
+            value={grand.budget > 0 ? formatVnd(Math.abs(grand.budget - grand.spent)) : '—'}
+            tone={grand.budget <= 0 ? 'neutral' : grand.spent > grand.budget ? 'crit' : 'good'}
+          />
+          <StatTile
+            label={t('Đã dùng')}
+            value={pct !== null ? `${pct.toFixed(1)}%` : '—'}
+            tone={pct === null ? 'neutral' : pct > 100 ? 'crit' : pct > 85 ? 'warn' : 'good'}
+            sub={
+              pct !== null ? (
+                <span className="block h-1.5 rounded-full bg-card-alt overflow-hidden mt-1">
+                  <span
+                    className={`block h-full rounded-full ${
+                      pct > 100 ? 'bg-danger' : pct > 85 ? 'bg-warning' : 'bg-positive'
+                    }`}
+                    style={{ width: `${Math.min(100, pct)}%` }}
+                  />
+                </span>
+              ) : undefined
+            }
+          />
+        </div>
+      </div>
+
       {/* Project total ------------------------------------------------------ */}
-      <Card padding="p-4" className="mt-3">
+      <Card padding="p-4" className="mt-3 lg:hidden">
         <span className="text-xs uppercase tracking-wider font-display text-ink-faint">{t('Toàn công trình')}</span>
         <p className="font-mono text-2xl text-ink tabular-nums mt-1">{formatVnd(grand.spent)}</p>
         {grand.budget > 0 ? (
@@ -225,7 +310,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
       </Card>
 
       {/* Tabs --------------------------------------------------------------- */}
-      <div className="flex gap-1 mt-4 p-1 rounded-[8px] bg-card-alt">
+      <div className="flex gap-1 mt-4 lg:mt-0 p-1 rounded-[8px] bg-card-alt lg:w-fit">
         {([
           { id: 'weekly' as const, label: t('Tuần'), icon: CalendarDays },
           { id: 'bva' as const, label: t('Dự toán'), icon: PieChart },
@@ -236,7 +321,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
           <button
             key={id}
             onClick={() => setTab(id)}
-            className={`flex-1 flex items-center justify-center gap-1.5 h-9 rounded-[6px] text-sm font-semibold whitespace-nowrap transition ${
+            className={`flex-1 lg:flex-none lg:px-4 flex items-center justify-center gap-1.5 h-9 rounded-[6px] text-sm font-semibold whitespace-nowrap transition ${
               tab === id ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft'
             }`}
           >
@@ -250,7 +335,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
         <Button
           variant="secondary"
           size="sm"
-          className="w-full mt-3"
+          className="w-full mt-3 lg:w-auto"
           onClick={() => setEditingBudgets(true)}
           icon={<SlidersHorizontal className="w-4 h-4" />}
         >{t('Đặt dự toán theo hạng mục')}</Button>
@@ -261,7 +346,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
       ) : tab === 'weekly' ? (
         <WeeklyReportPanel expenses={expenses} budgets={budgets} projectName={projectName} />
       ) : tab === 'bva' ? (
-        <ul className="grid gap-2 mt-3">
+        <ul className="grid gap-2 mt-3 lg:grid-cols-2 lg:gap-2.5">
           {totals.length === 0 && (
             <p className="text-sm text-ink-soft py-8 text-center">{t('Chưa có chi phí nào.')}</p>
           )}
@@ -321,7 +406,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
             <Button
               variant="secondary"
               size="sm"
-              className="w-full"
+              className="w-full lg:w-auto"
               onClick={() => setAddingQuote(true)}
               icon={<FilePlus className="w-4 h-4" />}
             >{t('Nhập hợp đồng / báo giá')}</Button>
@@ -331,7 +416,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
           )}
         </div>
 
-        <ul className="grid gap-2 mt-3">
+        <ul className="grid gap-2 mt-3 lg:grid-cols-2 lg:gap-2.5">
           {vendorRows.length === 0 && (
             <p className="text-sm text-ink-soft py-8 text-center">{t('Chưa có nhà cung cấp nào.')}</p>
           )}
@@ -401,7 +486,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
       )}
 
       {/* Export ------------------------------------------------------------- */}
-      <div className="mt-6">
+      <div className="mt-6 lg:hidden">
         <span className="text-xs uppercase tracking-wider font-display text-ink-faint">{t('Xuất dữ liệu')}</span>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-2">
           <Button
@@ -444,7 +529,7 @@ export const ReportsRoute: React.FC<ReportsRouteProps> = ({
       {/* Digest ------------------------------------------------------------- */}
       <button
         onClick={onOpenDigest}
-        className="card p-4 w-full flex items-center justify-between gap-2 mt-4 hover:border-border-strong transition"
+        className="lg:hidden card p-4 w-full flex items-center justify-between gap-2 mt-4 hover:border-border-strong transition"
       >
         <span className="flex items-center gap-2 text-sm font-bold text-ink">
           <Sparkles className="w-4 h-4 text-accent" />{t('Tổng hợp hằng ngày')}</span>

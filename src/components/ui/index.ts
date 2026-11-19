@@ -14,3 +14,4 @@ export * from './Tooltip';
 export * from './Dialog';
 export * from './Toast';
 export * from './NoteCard';
+export * from './StatTile';

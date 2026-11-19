@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Navbar, RouteId } from './components/Navbar';
+import { Navbar, DesktopTopbar, RouteId } from './components/Navbar';
+import { useProjectSnapshot } from './lib/projectSnapshot';
 import { AuthScreen } from './components/AuthScreen';
 import { CaptureRoute } from './routes/CaptureRoute';
 import { DiaryRoute } from './routes/DiaryRoute';
@@ -244,6 +245,23 @@ export function App() {
 
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? null;
 
+  // Refetched on every route change, so coming back from Chi Phí after adding
+  // an invoice updates the sidebar and top bar figures.
+  const snapshot = useProjectSnapshot(user ? activeProjectId : null, currentRoute);
+
+  // "Thêm chi phí" from the sidebar or top bar: go to Chi Phí and ask it to
+  // open receipt capture. A counter rather than a boolean, so a second press
+  // after the modal was closed still registers as a change.
+  const [captureRequest, setCaptureRequest] = useState(0);
+  const canWriteExpenses = profile?.role === 'admin' || profile?.role === 'user';
+  const handleAddExpense =
+    canWriteExpenses && activeProject
+      ? () => {
+          setCurrentRoute('expenses');
+          setCaptureRequest((n) => n + 1);
+        }
+      : undefined;
+
   // --- Render --------------------------------------------------------------
   if (!authChecked) {
     return (
@@ -264,28 +282,37 @@ export function App() {
   // hold them behind -- an admin promoting them to `user` is an upgrade, not an
   // unlock.
 
+  const navProps = {
+    currentRoute,
+    onNavigate: setCurrentRoute,
+    isOnline,
+    offlineQueue,
+    onRetryQueueItem: handleRetryQueueItem,
+    profile,
+    onSignOut: handleSignOut,
+    theme,
+    onToggleTheme: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')),
+    projects,
+    activeProject,
+    onSelectProject: handleSelectProject,
+    snapshot,
+    onAddExpense: handleAddExpense
+  };
+
+  // Phone: a column -- header, content, floating tab bar (unchanged).
+  // Desk: a sidebar beside a column of top bar + content.
   return (
-    <div className="min-h-screen bg-paper text-ink flex flex-col">
-      <Navbar
-        currentRoute={currentRoute}
-        onNavigate={setCurrentRoute}
-        isOnline={isOnline}
-        offlineQueue={offlineQueue}
-        onRetryQueueItem={handleRetryQueueItem}
-        profile={profile}
-        onSignOut={handleSignOut}
-        theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-        projects={projects}
-        activeProject={activeProject}
-        onSelectProject={handleSelectProject}
-      />
+    <div className="min-h-screen bg-paper text-ink flex flex-col lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+      <Navbar {...navProps} />
+
+      <div className="flex flex-col min-w-0 flex-1">
+      <DesktopTopbar {...navProps} />
 
       {/* No width cap here. It used to be max-w-lg, which pinned every screen
           to a 512px column on a 27" monitor -- the expense and report screens
           are desk work and want the room. Each route sets its own container,
           so Ghi Nhận can stay phone-shaped while Chi Phí goes wide. */}
-      <main className="flex-1 w-full pt-2">
+      <main className="flex-1 w-full pt-2 lg:pt-0">
         {currentRoute === 'capture' && (
           <CaptureRoute
             isOnline={isOnline}
@@ -318,6 +345,7 @@ export function App() {
             activeProject={activeProject}
             profile={profile}
             onGoToProjects={() => setCurrentRoute('projects')}
+            captureRequest={captureRequest}
           />
         )}
 
@@ -366,6 +394,7 @@ export function App() {
         )}
 
       </main>
+      </div>
     </div>
   );
 }

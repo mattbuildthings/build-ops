@@ -681,5 +681,6 @@ export {
   totalsByCategory,
   cashPosition,
   formatVnd,
+  formatVndCompact,
   type CategoryTotal
 } from './expenseMath';
