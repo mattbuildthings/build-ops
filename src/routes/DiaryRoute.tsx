@@ -24,7 +24,11 @@ import {
   Users,
   ShieldAlert,
   Ruler,
-  Receipt
+  Receipt,
+  Pencil,
+  Save,
+  History,
+  Filter
 } from 'lucide-react';
 import { DiaryEntry, EntryFlag, Project, UserProfile } from '../lib/types';
 import { supabase } from '../lib/supabase';
@@ -35,7 +39,15 @@ import { Button } from '../components/ui/Button';
 import { processAudioWithGemini } from '../lib/geminiFallback';
 import { blobToBase64 } from '../lib/offlineStore';
 import { removeFromOfflineQueue } from '../lib/offlineDb';
-import { canDeleteEntry, canUnlockEntry, displayName, isEntryLocked } from '../lib/session';
+import { canDeleteEntry, canEditEntry, canUnlockEntry, displayName, isEntryLocked } from '../lib/session';
+import { ExtractionEditor } from '../components/ExtractionEditor';
+import {
+  changedSections,
+  cleanExtraction,
+  editableExtraction,
+  revisionNote,
+  type EntryEditDraft
+} from '../lib/entryEdit';
 import { resolveDiaryMedia, storagePathFor, useSignedDiaryMedia } from '../lib/diaryMedia';
 import { ReceiptCaptureModal } from '../components/ReceiptCaptureModal';
 import { ExpenseFormModal, type ExpenseDraft, type ExpenseFormMode } from '../components/ExpenseFormModal';
@@ -73,6 +85,8 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
   const [scopeToActiveProject, setScopeToActiveProject] = useState(true);
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
+  // Phone only: the filter panel behind the "Lọc" button.
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   const [activeEntry, setActiveEntry] = useState<DiaryEntry | null>(null);
   const [entryToDelete, setEntryToDelete] = useState<DiaryEntry | null>(null);
@@ -96,6 +110,17 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
     imagePath?: string | null;
   } | null>(null);
   const [fetchingPhoto, setFetchingPhoto] = useState<string | null>(null);
+
+  // Editing the open entry. `editOriginal` is the state the form opened
+  // with, so Save can say what changed and Close can warn about losing it.
+  const [editDraft, setEditDraft] = useState<EntryEditDraft | null>(null);
+  const [editOriginal, setEditOriginal] = useState<EntryEditDraft | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  // The open entry's change history (filed / unlocked / amended).
+  const [revisions, setRevisions] = useState<
+    Array<{ id: string; action: string; note: string | null; changed_by: string | null; created_at: string }>
+  >([]);
 
   // File/lock sign-off dialog
   const [fileTarget, setFileTarget] = useState<DiaryEntry | null>(null);
@@ -282,6 +307,154 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
     }
   };
 
+  // --- Edit ----------------------------------------------------------------
+  // Who may edit is decided by the database, not here: a draft by its author
+  // or an admin (siteop_entries_update), a filed entry by an admin only
+  // (siteop_guard_locked_entry). canEditEntry mirrors those rules so the
+  // button only appears where the save will be accepted.
+  //
+  // Editing a filed entry does NOT unlock it. It stays filed, keeps its
+  // sign-off, and the change is written to entry_revisions as 'amended' with
+  // the sections that changed -- so the record shows it was corrected after
+  // filing, and by whom.
+
+  const draftFromEntry = (entry: DiaryEntry): EntryEditDraft => ({
+    transcription: entry.transcription || '',
+    workDate: entry.entry_meta?.work_date || '',
+    extracted: editableExtraction(entry.extracted_data, t('Khác'))
+  });
+
+  const startEditing = (entry: DiaryEntry) => {
+    const draft = draftFromEntry(entry);
+    setEditOriginal(draft);
+    setEditDraft(draft);
+  };
+
+  const editDirty = Boolean(editDraft && editOriginal && changedSections(editOriginal, editDraft).length > 0);
+
+  const stopEditing = () => {
+    setEditDraft(null);
+    setEditOriginal(null);
+  };
+
+  /** Close the sheet, or leave edit mode, without silently dropping edits. */
+  const confirmDiscard = (): boolean =>
+    !editDirty || window.confirm(t('Bỏ các thay đổi chưa lưu?'));
+
+  const closeSheet = () => {
+    if (!confirmDiscard()) return;
+    stopEditing();
+    setActiveEntry(null);
+  };
+
+  const saveEdit = async (entry: DiaryEntry, thenFile: boolean) => {
+    if (!editDraft || !editOriginal || savingEdit) return;
+    const locked = isEntryLocked(entry);
+    const sections = changedSections(editOriginal, editDraft);
+
+    if (sections.length === 0) {
+      stopEditing();
+      if (thenFile) {
+        setSignOffName((prev) => prev || displayName(profile));
+        setFileTarget(entry);
+      }
+      return;
+    }
+    if (!navigator.onLine) {
+      showToast(t('Cần có mạng để sửa nhật ký đã lưu. Thử lại khi có sóng.'), 'error');
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      const extracted = cleanExtraction(editDraft.extracted);
+      const transcription = editDraft.transcription.trim();
+
+      const { error } = await supabase
+        .from('diary_entries')
+        .update({ transcription: transcription || null, extracted_data: extracted })
+        .eq('id', entry.id);
+      if (error) throw error;
+
+      if (editDraft.workDate !== editOriginal.workDate) {
+        const { error: metaErr } = await supabase
+          .from('entry_meta')
+          .upsert({ entry_id: entry.id, work_date: editDraft.workDate || null }, { onConflict: 'entry_id' });
+        if (metaErr) throw metaErr;
+      }
+
+      // Un-flagging has to clear entry_flags too: the list treats an entry as
+      // flagged if either source says so, so clearing only extracted_data
+      // would leave it flagged.
+      if (!extracted.is_flagged && editOriginal.extracted.is_flagged !== extracted.is_flagged) {
+        await supabase.from('entry_flags').update({ is_flagged: false }).eq('entry_id', entry.id);
+      }
+
+      const { error: revErr } = await supabase.from('entry_revisions').insert({
+        entry_id: entry.id,
+        changed_by: userId ?? null,
+        action: 'amended',
+        note: revisionNote(sections, locked)
+      });
+
+      const updated: DiaryEntry = {
+        ...entry,
+        transcription: transcription || null,
+        extracted_data: extracted,
+        entry_meta: entry.entry_meta
+          ? { ...entry.entry_meta, work_date: editDraft.workDate || null }
+          : entry.entry_meta,
+        entry_flags: extracted.is_flagged
+          ? entry.entry_flags
+          : entry.entry_flags?.map((f) => ({ ...f, is_flagged: false }))
+      };
+      setActiveEntry(updated);
+      stopEditing();
+      onRefresh();
+      void loadRevisions(entry.id);
+
+      if (revErr) {
+        // The content is saved; only the history line failed. Say so rather
+        // than report a clean success on a record that should be audited.
+        showToast(t('Đã lưu, nhưng không ghi được lịch sử thay đổi: ') + revErr.message, 'error');
+      } else {
+        showToast(
+          locked ? t('Đã lưu bản sửa. Nhật ký vẫn khóa; lần sửa được ghi vào lịch sử.') : t('Đã lưu thay đổi.'),
+          'success'
+        );
+      }
+
+      if (thenFile && !locked) {
+        setSignOffName((prev) => prev || displayName(profile));
+        setFileTarget(updated);
+      }
+    } catch (err: any) {
+      showToast(t('Không lưu được: ') + (err.message || t('Thử lại')), 'error');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const loadRevisions = async (entryId: string) => {
+    const { data, error } = await supabase
+      .from('entry_revisions')
+      .select('id, action, note, changed_by, created_at')
+      .eq('entry_id', entryId)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (!error && data) setRevisions(data as any);
+  };
+
+  useEffect(() => {
+    setRevisions([]);
+    // A different entry (or none) is now open: edit mode belonged to the last one.
+    setEditDraft(null);
+    setEditOriginal(null);
+    if (activeEntry?.id) void loadRevisions(activeEntry.id);
+    // Only when a different entry opens; saves reload it themselves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeEntry?.id]);
+
   const retryTranscription = async (entry: DiaryEntry, e?: React.MouseEvent) => {
     e?.stopPropagation();
     if (!entry.voice_url || retryingEntryId) return;
@@ -435,6 +608,24 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
     { id: 'filed', label: t('Đã lưu kho') }
   ];
 
+  // How many filters differ from the defaults; shown on the phone "Lọc" button.
+  const activeFilterCount =
+    (selectedStatus !== 'all' ? 1 : 0) +
+    (selectedCategory !== 'all' ? 1 : 0) +
+    (flaggedOnly ? 1 : 0) +
+    (startDate ? 1 : 0) +
+    (endDate ? 1 : 0) +
+    (activeProject && !scopeToActiveProject ? 1 : 0);
+
+  const clearDiaryFilters = () => {
+    setSelectedStatus('all');
+    setSelectedCategory('all');
+    setFlaggedOnly(false);
+    setStartDate('');
+    setEndDate('');
+    setScopeToActiveProject(true);
+  };
+
   const formatDayLabel = (dateStr: string) => {
     const [y, m, d] = dateStr.split('-').map(Number);
     const date = new Date(y, m - 1, d);
@@ -499,7 +690,8 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
       {/* Search + filters. One toolbar card at desk width, as on Chi Phí. */}
       <div className="space-y-4 lg:space-y-3 lg:bg-surface lg:border lg:border-border lg:rounded-[12px] lg:p-3.5 lg:shadow-sm">
-      <div className="relative">
+      <div className="flex gap-2">
+      <div className="relative flex-1 min-w-0">
         <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-soft" />
         <input
           type="text"
@@ -518,9 +710,111 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
           </button>
         )}
       </div>
+        {/* Phone: filters live behind this button, as on Chi Phí, so nothing
+            has to scroll sideways. The count says how many are on. */}
+        <button
+          type="button"
+          onClick={() => setShowMobileFilters((v) => !v)}
+          aria-expanded={showMobileFilters}
+          className={`lg:hidden shrink-0 inline-flex items-center gap-1.5 px-3 rounded-[8px] border text-sm font-bold transition cursor-pointer ${
+            showMobileFilters || activeFilterCount > 0
+              ? 'bg-accent text-accent-ink border-accent'
+              : 'bg-card text-ink border-border-strong'
+          }`}
+        >
+          <Filter className="w-4 h-4" />
+          {t('Lọc')}
+          {activeFilterCount > 0 && (
+            <span className="bg-cta text-cta-ink rounded-full text-xs leading-5 px-1.5">{activeFilterCount}</span>
+          )}
+        </button>
+      </div>
 
-      {/* Filters */}
-      <div className="space-y-2">
+      {/* Phone filter panel. Every control is full-width or a fixed grid, so
+          it fits a 360px screen with no sideways scrolling. */}
+      {showMobileFilters && (
+        <div className="lg:hidden card p-3 space-y-3">
+          <div>
+            <span className="block text-xs font-bold text-ink-soft mb-1">{t('Trạng thái')}</span>
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-[10px] bg-card-alt">
+              {STATUS_FILTERS.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setSelectedStatus(st.id)}
+                  className={`h-9 rounded-[8px] text-sm font-bold transition cursor-pointer truncate px-1 ${
+                    selectedStatus === st.id ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft'
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="m-cat" className="block text-xs font-bold text-ink-soft mb-1">{t('Hạng mục')}</label>
+            <select
+              id="m-cat"
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="field w-full px-3 py-2.5 text-sm font-bold cursor-pointer"
+            >
+              <option value="all">{t('Tất cả hạng mục')}</option>
+              {availableCategories.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className={`grid gap-2 ${activeProject ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            <button
+              type="button"
+              onClick={() => setFlaggedOnly((v) => !v)}
+              className={`h-10 rounded-[8px] border text-sm font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                flaggedOnly ? 'bg-warning text-paper border-warning' : 'bg-card text-ink-soft border-border-subtle'
+              }`}
+            >
+              <Flag className="w-4 h-4" />{t('Cần chú ý')}
+            </button>
+            {activeProject && (
+              <button
+                type="button"
+                onClick={() => setScopeToActiveProject((v) => !v)}
+                title={scopeToActiveProject ? t('Chỉ công trình này') : t('Mọi công trình')}
+                className={`h-10 rounded-[8px] border text-sm font-bold flex items-center justify-center gap-1.5 transition cursor-pointer truncate px-2 ${
+                  scopeToActiveProject ? 'bg-accent text-accent-ink border-accent' : 'bg-card text-ink-soft border-border-subtle'
+                }`}
+              >
+                <MapPin className="w-4 h-4 shrink-0" />
+                <span className="truncate">
+                  {scopeToActiveProject ? activeProject.code || activeProject.name : t('Mọi công trình')}
+                </span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="min-w-0">
+              <label className="block text-xs font-bold text-ink-soft mb-1">{t('Từ ngày')}</label>
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="field w-full min-w-0 px-2 py-2 text-sm" />
+            </div>
+            <div className="min-w-0">
+              <label className="block text-xs font-bold text-ink-soft mb-1">{t('Đến ngày')}</label>
+              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="field w-full min-w-0 px-2 py-2 text-sm" />
+            </div>
+          </div>
+
+          {activeFilterCount > 0 && (
+            <Button variant="ghost" size="sm" onClick={clearDiaryFilters} icon={<X className="w-4 h-4" />}>
+              {t('Xóa bộ lọc')}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Desk filters: chips, all visible inside the toolbar card. */}
+      <div className="hidden lg:block space-y-2">
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
           {activeProject && (
             <button
@@ -788,7 +1082,11 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
           return (
             <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 scrim animate-fade-in">
-              <div className="w-full max-w-md max-h-[88vh] overflow-y-auto bg-card border border-border rounded-t-[20px] sm:rounded-[20px] p-5 space-y-5 shadow-2xl">
+              <div
+                className={`w-full max-h-[88vh] overflow-y-auto bg-card border border-border rounded-t-[20px] sm:rounded-[20px] p-5 space-y-5 shadow-2xl ${
+                  editDraft ? 'max-w-md sm:max-w-2xl' : 'max-w-md'
+                }`}
+              >
                 <div className="flex items-start justify-between border-b border-border pb-3 gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -808,7 +1106,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                     </p>
                   </div>
                   <button
-                    onClick={() => setActiveEntry(null)}
+                    onClick={closeSheet}
                     aria-label={t('Đóng')}
                     className="icon-btn shrink-0"
                   >
@@ -861,6 +1159,85 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                   )}
                 </div>
 
+                {editDraft ? (
+                  <div className="space-y-4">
+                    {locked && (
+                      <div className="flex items-start gap-2 p-3 rounded-[12px] bg-warning-soft text-warning text-sm">
+                        <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>{t('Bạn đang sửa một nhật ký đã lưu kho. Bản ghi vẫn khóa; lần sửa này sẽ được ghi vào lịch sử thay đổi kèm tên bạn.')}</span>
+                      </div>
+                    )}
+
+                    <div>
+                      <label htmlFor="edit-work-date" className="block text-sm font-bold text-ink mb-1">{t('Ngày thi công')}</label>
+                      <input
+                        id="edit-work-date"
+                        type="date"
+                        value={editDraft.workDate}
+                        onChange={(e) => setEditDraft((d) => (d ? { ...d, workDate: e.target.value } : d))}
+                        className="field w-full sm:w-56 px-3 py-2.5 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="edit-transcription" className="block text-sm font-bold text-ink mb-1">{t('Văn bản ghi chép')}</label>
+                      <textarea
+                        id="edit-transcription"
+                        value={editDraft.transcription}
+                        onChange={(e) => setEditDraft((d) => (d ? { ...d, transcription: e.target.value } : d))}
+                        rows={6}
+                        className="field w-full px-3 py-2.5 text-sm leading-relaxed resize-y"
+                      />
+                    </div>
+
+                    <div className="space-y-4 p-4 rounded-[14px] bg-surface border border-border">
+                      <ExtractionEditor
+                        value={editDraft.extracted}
+                        onChange={(update) =>
+                          setEditDraft((d) =>
+                            d
+                              ? { ...d, extracted: typeof update === 'function' ? update(d.extracted) : update }
+                              : d
+                          )
+                        }
+                      />
+                    </div>
+
+                    {/* Save bar. Sticks to the bottom of the sheet so a long
+                        entry never hides the buttons. */}
+                    <div className="sticky -bottom-5 -mx-5 px-5 py-3 bg-card border-t border-border flex gap-2 justify-end">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => confirmDiscard() && stopEditing()}
+                        disabled={savingEdit}
+                      >
+                        {t('Hủy')}
+                      </Button>
+                      <Button
+                        variant={locked ? 'primary' : 'secondary'}
+                        size="sm"
+                        onClick={() => saveEdit(activeEntry, false)}
+                        disabled={savingEdit}
+                        icon={<Save className="w-4 h-4" />}
+                      >
+                        {savingEdit ? t('Đang lưu…') : locked ? t('Lưu bản sửa') : t('Lưu nháp')}
+                      </Button>
+                      {!locked && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => saveEdit(activeEntry, true)}
+                          disabled={savingEdit}
+                          icon={<Lock className="w-4 h-4" />}
+                        >
+                          {t('Lưu & khóa')}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                <>
                 {/* Photo gallery */}
                 {photos.length > 0 && (
                   <div className="space-y-2">
@@ -1080,6 +1457,21 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
                 {/* Actions */}
                 <div className="pt-2 border-t border-border space-y-2">
+                  {canEditEntry(activeEntry, profile, userId) && (
+                    <>
+                      <button
+                        onClick={() => startEditing(activeEntry)}
+                        className="w-full min-h-[48px] flex items-center justify-center gap-2 px-4 py-3 rounded-card bg-card-alt text-ink border border-border-subtle font-bold text-sm hover:border-border-strong transition cursor-pointer"
+                      >
+                        <Pencil className="w-5 h-5" />
+                        <span>{locked ? t('Sửa nhật ký (quản trị viên)') : t('Sửa nhật ký')}</span>
+                      </button>
+                      {locked && (
+                        <p className="text-xs text-ink-soft text-center">{t('Nhật ký vẫn khóa sau khi sửa. Mỗi lần sửa được ghi vào lịch sử thay đổi bên dưới.')}</p>
+                      )}
+                    </>
+                  )}
+
                   {!locked && (
                     <button
                       onClick={() => {
@@ -1118,6 +1510,37 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                     <p className="text-xs text-ink-soft text-center">{t('Nhật ký đã lưu kho là bản ghi chính thức — chỉ quản trị viên mới sửa được.')}</p>
                   )}
                 </div>
+
+                {/* Change history: filed / unlocked / amended, newest first. */}
+                {revisions.length > 0 && (
+                  <div className="space-y-2">
+                    <span className="label-micro flex items-center gap-1.5">
+                      <History className="w-3.5 h-3.5" />{t('Lịch sử thay đổi')} ({revisions.length})
+                    </span>
+                    <ul className="space-y-1.5">
+                      {revisions.map((r) => (
+                        <li key={r.id} className="text-xs text-ink-soft p-2.5 rounded-[10px] bg-surface border border-border">
+                          <span className="font-bold text-ink">
+                            {r.action === 'filed'
+                              ? t('Lưu kho')
+                              : r.action === 'unlocked'
+                                ? t('Mở khóa')
+                                : r.action === 'amended'
+                                  ? t('Sửa')
+                                  : r.action}
+                          </span>
+                          {' · '}
+                          {displayName(profiles[r.changed_by || ''])}
+                          {' · '}
+                          {new Date(r.created_at).toLocaleString('vi-VN')}
+                          {r.note && <span className="block mt-0.5">{r.note}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                </>
+                )}
               </div>
             </div>
           );
