@@ -61,8 +61,10 @@ interface ExpensesRouteProps {
   activeProject: Project | null;
   profile: UserProfile | null;
   onGoToProjects: () => void;
-  /** Bumped by the desk sidebar / top bar "Thêm chi phí" to open capture. */
-  captureRequest?: number;
+  /** Set by the desk sidebar / top bar "Thêm chi phí": open capture once. */
+  captureRequested?: boolean;
+  /** Clears the request, so a later visit to this screen does not reopen it. */
+  onCaptureRequestHandled?: () => void;
 }
 
 /** Desk ledger page size. Phones show the whole list as cards. */
@@ -74,7 +76,8 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
   activeProject,
   profile,
   onGoToProjects,
-  captureRequest = 0
+  captureRequested = false,
+  onCaptureRequestHandled
 }) => {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [capital, setCapital] = useState<CapitalTransaction[]>([]);
@@ -185,15 +188,17 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
   const safePage = Math.min(page, pageCount - 1);
   const pageRows = visible.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
-  // Sidebar / top bar "Thêm chi phí". Ignores the initial 0 so arriving on
-  // the screen normally never opens the camera.
+  // Sidebar / top bar "Thêm chi phí". Acts once, then tells App to clear the
+  // request, so navigating here normally never opens the camera.
   useEffect(() => {
-    if (captureRequest > 0 && canWrite && projectId) {
+    if (!captureRequested) return;
+    if (canWrite && projectId) {
       setShowBin(false);
       setCapturing(true);
     }
+    onCaptureRequestHandled?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [captureRequest]);
+  }, [captureRequested]);
 
   const handleDelete = async (e: Expense) => {
     if (!projectId) return;
@@ -325,6 +330,11 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
         <div>
           <p className="text-sm font-bold text-ink mb-2">{t('Theo hạng mục')}</p>
           <div className="grid grid-cols-5 gap-2.5">
+            {topCategories.length === 0 && (
+              <div className="col-span-4 flex items-center justify-center bg-card border border-dashed border-border-subtle rounded-[10px] px-4 py-3 text-sm text-ink-faint">
+                {t('Chưa có chi phí nào theo hạng mục.')}
+              </div>
+            )}
             {topCategories.map((c) => {
               const over = c.usedPct !== null && c.usedPct > 100;
               return (
@@ -340,7 +350,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
               );
             })}
             {/* Pads the row so "Cần kiểm tra" always sits at the right end. */}
-            {Array.from({ length: Math.max(0, 4 - topCategories.length) }).map((_, i) => (
+            {topCategories.length > 0 && Array.from({ length: Math.max(0, 4 - topCategories.length) }).map((_, i) => (
               <div key={`pad-${i}`} />
             ))}
             <button
@@ -406,7 +416,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
       {/* Search + filters --------------------------------------------------- 
           At desk width the search, status and category chips sit together in
           one card, as a toolbar over the table. */}
-      <div className="mt-3 lg:mt-0 lg:bg-surface lg:border lg:border-border lg:rounded-[12px] lg:p-3.5 lg:shadow-sm">
+      <div className="mt-3 lg:mt-0 lg:bg-card lg:border lg:border-border-subtle lg:rounded-[12px] lg:p-3.5 lg:shadow-sm">
       <div className="flex gap-2 lg:items-center">
         <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
@@ -496,8 +506,12 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
         </Card>
       )}
 
+      {/* Ledger box. At desk width the summary bar, the table and any empty or
+          loading state all sit inside one bordered card, so the ledger reads
+          as a single defined block. On a phone these are unboxed, as before. */}
+      <div className="lg:mt-4 lg:bg-card lg:border lg:border-border-subtle lg:rounded-[12px] lg:shadow-sm lg:overflow-hidden">
       {/* Result summary ----------------------------------------------------- */}
-      <div className="flex items-baseline justify-between mt-4 mb-2">
+      <div className="flex items-baseline justify-between mt-4 mb-2 lg:m-0 lg:px-3.5 lg:py-2.5 lg:border-b lg:border-border lg:bg-card-alt">
         <span className="text-xs uppercase tracking-wider font-display text-ink-faint">
           {showBin ? t('Đã xóa') : t('Sổ chi phí')} · {visible.length}
         </span>
@@ -573,7 +587,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
         {/* Desk ledger. A table, not wider cards: on a monitor the job is
             scanning a column of amounts and spotting the one that is wrong,
             which stacked cards actively prevent. Same rows, same handler. */}
-        <div className="hidden lg:block bg-surface border border-border rounded-[12px] shadow-sm overflow-hidden">
+        <div className="hidden lg:block">
           <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] border-collapse text-sm">
             <thead>
@@ -710,6 +724,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
         </div>
         </>
       )}
+      </div>
 
       {binned.length > 0 && (
         <Button

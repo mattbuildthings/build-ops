@@ -250,15 +250,17 @@ export function App() {
   const snapshot = useProjectSnapshot(user ? activeProjectId : null, currentRoute);
 
   // "Thêm chi phí" from the sidebar or top bar: go to Chi Phí and ask it to
-  // open receipt capture. A counter rather than a boolean, so a second press
-  // after the modal was closed still registers as a change.
-  const [captureRequest, setCaptureRequest] = useState(0);
+  // open receipt capture. A one-shot flag that Chi Phí clears once it has
+  // acted on it. It used to be a counter that was never reset, so every
+  // later visit to Chi Phí (which remounts the route) saw a non-zero value
+  // and reopened the popup.
+  const [captureRequested, setCaptureRequested] = useState(false);
   const canWriteExpenses = profile?.role === 'admin' || profile?.role === 'user';
   const handleAddExpense =
     canWriteExpenses && activeProject
       ? () => {
           setCurrentRoute('expenses');
-          setCaptureRequest((n) => n + 1);
+          setCaptureRequested(true);
         }
       : undefined;
 
@@ -345,7 +347,8 @@ export function App() {
             activeProject={activeProject}
             profile={profile}
             onGoToProjects={() => setCurrentRoute('projects')}
-            captureRequest={captureRequest}
+            captureRequested={captureRequested}
+            onCaptureRequestHandled={() => setCaptureRequested(false)}
           />
         )}
 

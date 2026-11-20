@@ -212,6 +212,23 @@ const fixtures = {
       try {
         await click(tab);
         await shot(`${label}-${tab.replace(/\s+/g, '').toLowerCase()}`);
+        if (tab === 'Chi Phí' && label === 'desktop') {
+          // Regression: "Thêm chi phí" in the top bar opens receipt capture
+          // once. A later visit to Chi Phí from the sidebar must NOT reopen
+          // it (it did, because the request was never cleared).
+          await page.getByRole('button', { name: 'Thêm chi phí', exact: true }).first().click();
+          await page.waitForTimeout(500);
+          if (!(await page.locator('[role="dialog"]').count())) errors.push('Thêm chi phí did not open receipt capture');
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(300);
+          await click('Nhật Ký');
+          await click('Chi Phí');
+          if (await page.locator('[role="dialog"]').count()) {
+            errors.push('receipt capture reopened on returning to Chi Phí');
+            await page.keyboard.press('Escape');
+          }
+          console.log('  ✓ capture popup only on request');
+        }
         if (tab === 'Nhật Ký' && label === 'phone') {
           // Phone filter panel: must fit 390px with no sideways scroll.
           await page.getByRole('button', { name: 'Lọc', exact: true }).click();
