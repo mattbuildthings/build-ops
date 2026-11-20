@@ -57,6 +57,24 @@
 // ---------------------------------------------------------------------------
 export const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || 'gemini-flash-latest';
 
+/**
+ * Model the SECOND attempt goes to when the first fails with a retryable
+ * error (timeout, 429, 5xx). Set GEMINI_FALLBACK_MODEL to change it; set it
+ * to the same id as GEMINI_MODEL to disable the switch.
+ *
+ * Why: on 2026-11-20 every call to the pinned `gemini-4-hydrogen` (announced
+ * eight days earlier) failed in a live end-to-end test -- transcription timed
+ * out on both attempts, extraction got `503 This model is currently
+ * experiencing high demand`. The retry asked the same overloaded model again,
+ * so a spike on one model took out the whole AI layer. Retrying on a
+ * different model turns that into a slower success.
+ *
+ * Defaults to the `gemini-flash-latest` alias -- the default this file used
+ * before a model was pinned, and the one AGENTS.md #1 recommends, because
+ * Google keeps it pointed at a served model.
+ */
+export const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL?.trim() || 'gemini-flash-latest';
+
 // ---------------------------------------------------------------------------
 // Cost and latency bounds.
 //

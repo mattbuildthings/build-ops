@@ -2,6 +2,7 @@ import { GoogleGenerativeAI, Part } from '@google/generative-ai';
 import {
   GEMINI_MAX_ATTEMPTS,
   GEMINI_MODEL,
+  GEMINI_FALLBACK_MODEL,
   GEMINI_RETRY_DELAY_MS,
   GEMINI_TIMEOUT_MS,
   isRetryableGeminiError
@@ -59,23 +60,34 @@ export async function generateWithLimits(
 ): Promise<GeminiCallResult> {
   const genAI = new GoogleGenerativeAI(apiKey);
 
-  const model = genAI.getGenerativeModel(
-    {
-      model: GEMINI_MODEL,
-      generationConfig: {
-        maxOutputTokens: options.maxOutputTokens,
-        ...(options.json ? { responseMimeType: 'application/json' } : {})
-      }
-    },
-    { timeout: GEMINI_TIMEOUT_MS }
-  );
+  // Attempt 1 uses GEMINI_MODEL; a retryable failure sends attempt 2 to
+  // GEMINI_FALLBACK_MODEL (when it differs), so one overloaded model does not
+  // fail the call. See geminiConfig.ts for the incident behind this.
+  const modelFor = (attempt: number) => {
+    const id = attempt > 1 && GEMINI_FALLBACK_MODEL !== GEMINI_MODEL ? GEMINI_FALLBACK_MODEL : GEMINI_MODEL;
+    return {
+      id,
+      model: genAI.getGenerativeModel(
+        {
+          model: id,
+          generationConfig: {
+            maxOutputTokens: options.maxOutputTokens,
+            ...(options.json ? { responseMimeType: 'application/json' } : {})
+          }
+        },
+        { timeout: GEMINI_TIMEOUT_MS }
+      )
+    };
+  };
 
   const startedAt = Date.now();
   let lastError: unknown;
 
   for (let attempt = 1; attempt <= GEMINI_MAX_ATTEMPTS; attempt++) {
+    const { id, model } = modelFor(attempt);
     try {
       const result = await model.generateContent(parts);
+      if (attempt > 1) console.warn(`[gemini:${options.label}] succeeded on attempt ${attempt} with ${id}`);
       return {
         text: result.response.text(),
         attempts: attempt,
@@ -88,7 +100,7 @@ export async function generateWithLimits(
       // identically on a second attempt -- retrying it just doubles the bill.
       const retryable = isRetryableGeminiError(err);
       console.warn(
-        `[gemini:${options.label}] attempt ${attempt}/${GEMINI_MAX_ATTEMPTS} failed` +
+        `[gemini:${options.label}] attempt ${attempt}/${GEMINI_MAX_ATTEMPTS} with ${id} failed` +
           ` after ${Date.now() - startedAt}ms (retryable=${retryable}):`,
         (err as any)?.message || err
       );
