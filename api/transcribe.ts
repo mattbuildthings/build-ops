@@ -3,6 +3,7 @@ import { generateWithLimits } from '../src/lib/geminiCall.js';
 import {
   AI_DAILY_CALL_LIMIT,
   MAX_AUDIO_BASE64_CHARS,
+  MAX_AUDIO_BYTES,
   MAX_OUTPUT_TOKENS
 } from '../src/lib/geminiConfig.js';
 import { bumpAiUsage, readAccessToken, requireUser } from '../src/lib/serverSupabase.js';
@@ -34,24 +35,41 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const { audioBase64, mimeType = 'audio/mp4', entryId } = req.body || {};
+    const { audioBase64, audioPath, mimeType = 'audio/mp4', entryId } = req.body || {};
+    let cleanMimeType = (mimeType || 'audio/mp4').split(';')[0].trim();
+    let cleanBase64: string;
 
-    if (!audioBase64) {
-      return res.status(400).json({ error: 'Missing audioBase64 input' });
+    if (audioPath) {
+      // Normal path: the browser uploaded the recording to the private
+      // diary-assets bucket and sends only its path, so the request stays tiny
+      // whatever the recording's length (Vercel rejects bodies over 4.5MB
+      // before this handler runs). Fetched AS the signed-in user, under the
+      // bucket's own read policy -- this route gains no access they lack.
+      if (typeof audioPath !== 'string' || !audioPath.startsWith('voice-memos/') || audioPath.includes('..') || audioPath.length > 300) {
+        return res.status(400).json({ error: 'Invalid audioPath', code: 'bad_audio_path' });
+      }
+      const { data: file, error: dlErr } = await auth.client.storage.from('diary-assets').download(audioPath);
+      if (dlErr || !file) {
+        return res.status(404).json({ error: `Could not read the uploaded recording: ${dlErr?.message || 'not found'}`, code: 'audio_not_found' });
+      }
+      if (file.size > MAX_AUDIO_BYTES) {
+        return res.status(413).json({ error: 'Recording too large to transcribe', code: 'audio_too_large' });
+      }
+      cleanBase64 = Buffer.from(await file.arrayBuffer()).toString('base64');
+      if (file.type && file.type.startsWith('audio/')) cleanMimeType = file.type.split(';')[0].trim();
+    } else {
+      // Fallback: small recordings sent inline (when the upload failed).
+      if (!audioBase64) {
+        return res.status(400).json({ error: 'Missing audioPath or audioBase64 input' });
+      }
+      if (typeof audioBase64 !== 'string' || audioBase64.length > MAX_AUDIO_BASE64_CHARS) {
+        return res.status(413).json({
+          error: 'Recording too large to transcribe',
+          code: 'audio_too_large'
+        });
+      }
+      cleanBase64 = audioBase64.includes(';base64,') ? audioBase64.split(';base64,')[1] : audioBase64;
     }
-
-    if (typeof audioBase64 !== 'string' || audioBase64.length > MAX_AUDIO_BASE64_CHARS) {
-      return res.status(413).json({
-        error: 'Recording too large to transcribe',
-        code: 'audio_too_large'
-      });
-    }
-
-    const cleanMimeType = (mimeType || 'audio/mp4').split(';')[0].trim();
-
-    const cleanBase64 = audioBase64.includes(';base64,')
-      ? audioBase64.split(';base64,')[1]
-      : audioBase64;
 
     const result = await generateWithLimits(
       apiKey,

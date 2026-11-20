@@ -38,7 +38,6 @@ import { Toast } from '../components/Toast';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { processAudioWithGemini } from '../lib/geminiFallback';
-import { blobToBase64 } from '../lib/offlineStore';
 import { removeFromOfflineQueue } from '../lib/offlineDb';
 import { canDeleteEntry, canEditEntry, canUnlockEntry, displayName, isEntryLocked } from '../lib/session';
 import { ExtractionEditor } from '../components/ExtractionEditor';
@@ -465,26 +464,22 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
     setRetryingEntryId(entry.id);
     try {
-      let audioBase64: string;
-      let mimeType = 'audio/mp4';
-
+      // Normal case: the entry holds a storage path, which goes to the route
+      // as-is -- the server fetches the file, so no recording is ever pushed
+      // through Vercel's 4.5MB request cap. Legacy entries whose audio was
+      // inlined as a data: URL are sent inline (small by nature).
+      let result;
       if (entry.voice_url.startsWith('data:')) {
-        audioBase64 = entry.voice_url;
         const match = entry.voice_url.match(/^data:([^;]+);base64,/);
-        if (match) mimeType = match[1];
+        result = await processAudioWithGemini(entry.id, {
+          audioBase64: entry.voice_url,
+          mimeType: match ? match[1] : 'audio/mp4'
+        });
       } else {
-        // The stored value is a storage path on a private bucket, so it has
-        // to be signed before anything can fetch it.
-        const src = media[entry.voice_url] ?? (await resolveDiaryMedia(entry.voice_url));
-        if (!src) throw new Error(t('Không tìm được file ghi âm trong kho lưu trữ'));
-        const res = await fetch(src);
-        if (!res.ok) throw new Error(`Không tải được file ghi âm để thử lại (HTTP ${res.status})`);
-        const blob = await res.blob();
-        mimeType = blob.type || mimeType;
-        audioBase64 = await blobToBase64(blob);
+        const path = storagePathFor(entry.voice_url);
+        if (!path) throw new Error(t('Không tìm được file ghi âm trong kho lưu trữ'));
+        result = await processAudioWithGemini(entry.id, { audioPath: path });
       }
-
-      const result = await processAudioWithGemini(entry.id, audioBase64, mimeType);
       if (result.error) throw new Error(result.error);
 
       if (activeEntry?.id === entry.id) {

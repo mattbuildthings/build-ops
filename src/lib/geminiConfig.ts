@@ -116,9 +116,29 @@ export const MAX_OUTPUT_TOKENS = {
  */
 export const MAX_TRANSCRIPT_CHARS = 12_000;
 
-/** Ceiling on inline audio accepted by /api/transcribe, in base64 characters.
- *  ~8MB of base64 is roughly 6MB of audio -- far more than a site memo. */
-export const MAX_AUDIO_BASE64_CHARS = 8_000_000;
+/**
+ * Ceiling on INLINE audio accepted by /api/transcribe, in base64 characters.
+ *
+ * Bounded by Vercel, not by us: a serverless function's request body is capped
+ * at 4.5MB, and anything larger is rejected at the edge with a bare
+ * `413 FUNCTION_PAYLOAD_TOO_LARGE` HTML page -- the handler never runs, nothing
+ * is logged, and the browser gets no JSON error. This used to be 8_000_000,
+ * which promised a limit the platform never honoured; a few minutes of phone
+ * audio silently failed. 3.5M chars leaves headroom for the JSON envelope.
+ *
+ * The normal path no longer sends audio inline at all: the browser uploads the
+ * recording to storage and sends its path (MAX_AUDIO_BYTES below). Inline is
+ * only the fallback for when that upload fails.
+ */
+export const MAX_AUDIO_BASE64_CHARS = 3_500_000;
+
+/**
+ * Ceiling on a STORED recording /api/transcribe will fetch and send to Gemini,
+ * in bytes. Gemini's inline request limit is 20MB; 15MB leaves room for the
+ * base64 growth. At the 32kbps the recorder now asks for, that is roughly an
+ * hour of speech -- the cap exists to bound cost, not to bite a real memo.
+ */
+export const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
 
 /**
  * Ceiling on the inline image accepted by /api/ocr, in base64 characters.
