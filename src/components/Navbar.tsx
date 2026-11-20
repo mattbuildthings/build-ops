@@ -5,6 +5,8 @@ import {
   Receipt,
   PieChart,
   Building2,
+  Landmark,
+  Users,
   Wifi,
   WifiOff,
   LogOut,
@@ -24,7 +26,7 @@ import { t, useLanguage } from '../lib/i18n';
 import { formatVndCompact } from '../lib/expenseMath';
 import type { ProjectSnapshot } from '../lib/projectSnapshot';
 
-export type RouteId = 'capture' | 'diary' | 'expenses' | 'reports' | 'projects';
+export type RouteId = 'capture' | 'diary' | 'expenses' | 'partners' | 'reports' | 'projects';
 
 interface NavbarProps {
   currentRoute: RouteId;
@@ -45,25 +47,23 @@ interface NavbarProps {
   onAddExpense?: () => void;
 }
 
-// Five primary destinations, grouped by what someone came to do rather than
-// by which predecessor app a screen came from. Stacking both apps' navs would
-// have given ten, which is unusable one-handed on a site.
+// Five primary destinations, the same on phone and desk (decided 2026-11-20):
 //
-//   Ghi Nhận   capture -- one + for a voice memo OR an invoice photo
-//   Nhật Ký    the site diary, digest and to-dos
-//   Chi Phí    the money: ledger and cash flow
-//   Báo Cáo    BVA budget, vendors, weekly report, export
-//   Công Trình projects, team, settings
+//   Ghi Nhận   capture -- voice note, site photos, invoice photo. The landing screen.
+//   Nhật Ký    the site diary; the daily digest opens from here
+//   Tài Chính  the money: ledger, budget (Ngân sách), cash flow, change history.
+//              Route id stays 'expenses' so old #/expenses links keep working.
+//   Đối Tác    vendors (from invoices and quotations) and people & crews
+//   Báo Cáo    the project dashboard: to-do inbox, money snapshot, recent activity
 //
-// Tổng Hợp (digest) folded into Nhật Ký: it is a reading of the diary, not a
-// separate destination. Google Drive sync was retired in favour of in-app
-// export, which lives under Báo Cáo.
+// Công Trình is no longer a tab: projects are few, so they are managed from
+// the project picker ("Quản lý công trình"), which stays on every screen.
 const TABS: Array<{ id: RouteId; label: string; icon: React.ElementType }> = [
   { id: 'capture', label: t('Ghi Nhận'), icon: Mic },
   { id: 'diary', label: t('Nhật Ký'), icon: BookOpen },
-  { id: 'expenses', label: t('Chi Phí'), icon: Receipt },
-  { id: 'reports', label: t('Báo Cáo'), icon: PieChart },
-  { id: 'projects', label: t('Công Trình'), icon: Building2 }
+  { id: 'expenses', label: t('Tài Chính'), icon: Landmark },
+  { id: 'partners', label: t('Đối Tác'), icon: Users },
+  { id: 'reports', label: t('Báo Cáo'), icon: PieChart }
 ];
 
 /** Online / offline-queue indicator, language, theme and sign-out. Shared by
@@ -214,8 +214,19 @@ export const Navbar: React.FC<NavbarProps> = (props) => {
           </div>
           <HeaderControls {...props} />
         </div>
-        <div className="w-full px-4 pb-2.5">
-          <ProjectSelect {...props} />
+        <div className="w-full px-4 pb-2.5 flex gap-2">
+          <div className="flex-1 min-w-0">
+            <ProjectSelect {...props} />
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('projects')}
+            className={`icon-btn border border-border shrink-0 ${currentRoute === 'projects' ? 'bg-accent text-accent-ink' : ''}`}
+            aria-label={t('Quản lý công trình')}
+            title={t('Quản lý công trình')}
+          >
+            <Building2 className="w-4 h-4" />
+          </button>
         </div>
       </header>
 
@@ -237,6 +248,16 @@ export const Navbar: React.FC<NavbarProps> = (props) => {
 
         <div className="px-1 mb-4">
           <ProjectSelect {...props} compact />
+          <button
+            type="button"
+            onClick={() => onNavigate('projects')}
+            className={`mt-1.5 w-full flex items-center gap-2 px-2 py-1.5 rounded-[8px] text-xs font-semibold transition cursor-pointer ${
+              currentRoute === 'projects' ? 'bg-accent-soft text-accent' : 'text-ink-faint hover:text-ink hover:bg-card-alt'
+            }`}
+          >
+            <Building2 className="w-3.5 h-3.5" />
+            {t('Quản lý công trình')}
+          </button>
         </div>
 
         <p className="text-[11px] uppercase tracking-[0.1em] text-ink-faint font-semibold px-2 pb-1.5">

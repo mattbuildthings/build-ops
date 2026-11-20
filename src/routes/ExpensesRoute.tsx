@@ -24,14 +24,19 @@ import {
   fetchExpenses,
   totalsByCategory,
   fetchProjectFinance,
+  fetchVendorQuotations,
   formatVnd,
   restoreExpense,
   softDeleteExpense,
   type CapitalTransaction,
   type CategoryBudgets,
   type Expense,
-  type ProjectFinance
+  type ProjectFinance,
+  type VendorQuotation
 } from '../lib/expenses';
+import { BudgetView } from '../components/BudgetView';
+import { CashFlowPanel } from '../components/CashFlowPanel';
+import { AuditLogPanel } from '../components/AuditLogPanel';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -65,7 +70,25 @@ interface ExpensesRouteProps {
   captureRequested?: boolean;
   /** Clears the request, so a later visit to this screen does not reopen it. */
   onCaptureRequestHandled?: () => void;
+  /** Keyed by user id, so the change history can name who made a change. */
+  profiles?: Record<string, UserProfile>;
+  /** Which Tài Chính view is showing. Owned by App so Báo Cáo can link in. */
+  tab?: FinanceTab;
+  onTabChange?: (tab: FinanceTab) => void;
+  /** An invoice to open in the editor once the ledger has loaded (one-shot). */
+  openExpenseId?: string | null;
+  onOpenExpenseHandled?: () => void;
 }
+
+/** Tài Chính's four views. 'ledger' is the original Chi Phí screen. */
+export type FinanceTab = 'ledger' | 'budget' | 'cashflow' | 'history';
+
+const FINANCE_TABS: Array<{ id: FinanceTab; label: string }> = [
+  { id: 'ledger', label: t('Sổ chi phí') },
+  { id: 'budget', label: t('Ngân sách') },
+  { id: 'cashflow', label: t('Dòng tiền') },
+  { id: 'history', label: t('Lịch sử') }
+];
 
 /** Desk ledger page size. Phones show the whole list as cards. */
 const PAGE_SIZE = 25;
@@ -77,12 +100,24 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
   profile,
   onGoToProjects,
   captureRequested = false,
-  onCaptureRequestHandled
+  onCaptureRequestHandled,
+  profiles = {},
+  tab: tabProp,
+  onTabChange,
+  openExpenseId,
+  onOpenExpenseHandled
 }) => {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [capital, setCapital] = useState<CapitalTransaction[]>([]);
   const [finance, setFinance] = useState<ProjectFinance | null>(null);
   const [budgets, setBudgets] = useState<CategoryBudgets>({});
+  const [quotes, setQuotes] = useState<VendorQuotation[]>([]);
+  // Falls back to local state when App does not own the tab (e.g. tests).
+  const [localTab, setLocalTab] = useState<FinanceTab>('ledger');
+  const tab = tabProp ?? localTab;
+  const setTab = (next: FinanceTab) => (onTabChange ? onTabChange(next) : setLocalTab(next));
+  /** Bumped after writes in the budget / cash views, so the change history refetches. */
+  const [changeKey, setChangeKey] = useState(0);
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
 
@@ -111,16 +146,19 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
       setCapital([]);
       setFinance(null);
       setBudgets({});
+      setQuotes([]);
       setLoading(false);
       return;
     }
     setLoading(true);
-    const [e, c, f, b] = await Promise.all([
+    const [e, c, f, b, q] = await Promise.all([
       fetchExpenses(projectId, { includeDeleted: true }),
       fetchCapitalTransactions(projectId),
       fetchProjectFinance(projectId),
-      fetchCategoryBudgets(projectId)
+      fetchCategoryBudgets(projectId),
+      fetchVendorQuotations(projectId)
     ]);
+    setQuotes(q);
     setExpenses(e);
     setCapital(c);
     setFinance(f);
@@ -131,6 +169,15 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Báo Cáo → "Kiểm tra" on an invoice: open it once the rows are here.
+  useEffect(() => {
+    if (!openExpenseId || loading) return;
+    const target = expenses.find((x) => x.id === openExpenseId);
+    if (target) openEdit(target);
+    onOpenExpenseHandled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openExpenseId, loading, expenses]);
 
   const live = useMemo(() => expenses.filter((e) => !e.deletedAt), [expenses]);
   const binned = useMemo(() => expenses.filter((e) => e.deletedAt), [expenses]);
@@ -259,6 +306,65 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
 
   return (
     <div className="w-full max-w-lg mx-auto px-4 pb-24 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10">
+      {/* Tài Chính views. Fixed four-column grid so it fits a phone with no
+          sideways scroll; at desk width it sizes to its content. */}
+      <div className="flex items-center justify-between gap-3 mt-3 lg:mt-0 mb-3 lg:mb-4">
+        <h1 className="hidden lg:block text-xl font-bold text-ink tracking-tight">{t('Tài Chính')}</h1>
+        <div role="tablist" aria-label={t('Tài Chính')} className="grid grid-cols-4 lg:flex gap-1 p-1 rounded-[10px] bg-card-alt w-full lg:w-auto">
+          {FINANCE_TABS.map((ft) => (
+            <button
+              key={ft.id}
+              role="tab"
+              aria-selected={tab === ft.id}
+              onClick={() => setTab(ft.id)}
+              className={`h-9 px-1 lg:px-4 rounded-[8px] text-sm font-semibold whitespace-nowrap truncate transition cursor-pointer ${
+                tab === ft.id ? 'bg-card text-ink shadow-sm' : 'text-ink-soft hover:text-ink'
+              }`}
+            >
+              {ft.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {tab === 'budget' && projectId && (
+        loading ? (
+          <p className="text-sm text-ink-faint py-8 text-center">{t('Đang tải…')}</p>
+        ) : (
+          <BudgetView
+            projectId={projectId}
+            expenses={live}
+            budgets={budgets}
+            quotes={quotes}
+            canWrite={canWrite}
+            onChanged={() => {
+              void load();
+              setChangeKey((k) => k + 1);
+            }}
+            onOpenExpense={openEdit}
+          />
+        )
+      )}
+
+      {tab === 'cashflow' && projectId && !loading && (
+        <CashFlowPanel
+          projectId={projectId}
+          expenses={live}
+          capital={capital}
+          finance={finance}
+          canEdit={canWrite}
+          onChanged={() => {
+            void load();
+            setChangeKey((k) => k + 1);
+          }}
+        />
+      )}
+
+      {tab === 'history' && projectId && (
+        <AuditLogPanel projectId={projectId} profiles={profiles} refreshKey={changeKey} />
+      )}
+
+      {tab === 'ledger' && (<>
       {/* Desk overview ------------------------------------------------------
           Page heading, then three KPI rows: budget vs actual, money on hand,
           and where it is going. Phones keep the two cash cards below. */}
@@ -750,6 +856,8 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
           <Plus className="w-6 h-6" />
         </button>
       )}
+
+      </>)}
 
       {capturing && projectId && (
         <ReceiptCaptureModal

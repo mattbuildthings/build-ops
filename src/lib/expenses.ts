@@ -682,5 +682,8 @@ export {
   cashPosition,
   formatVnd,
   formatVndCompact,
+  budgetRows,
+  committedUnpaid,
+  type BudgetRow,
   type CategoryTotal
 } from './expenseMath';

@@ -1,5 +1,5 @@
-import type { ExpenseCategory } from './expenseTypes';
-import type { CapitalTransaction, CategoryBudgets, Expense, ProjectFinance } from './expenses';
+import { EXPENSE_CATEGORIES, type ExpenseCategory } from './expenseTypes';
+import type { CapitalTransaction, CategoryBudgets, Expense, ProjectFinance, VendorQuotation } from './expenses';
 
 /**
  * Pure derivations over expense data. No I/O, no Supabase import.
@@ -129,4 +129,74 @@ export function formatVndCompact(amount: number, lang: 'vi' | 'en' = 'vi'): stri
     }
   }
   return `${sign}${abs} ₫`;
+}
+
+
+/**
+ * One row per category for the Ngân sách view -- all nine, in taxonomy order,
+ * whether or not anything has been spent or budgeted.
+ *
+ *   limit     the category budget (0 = not set)
+ *   spent     live invoices in the category
+ *   signed    signed contracts in the category (committed future spend)
+ *   planned   draft quotations: shown on their own, never counted as spent or
+ *             committed -- a quote nobody has agreed to is a plan, not a cost
+ *   remaining limit - spent
+ */
+export interface BudgetRow {
+  category: ExpenseCategory;
+  limit: number;
+  spent: number;
+  invoiceCount: number;
+  signed: number;
+  signedCount: number;
+  planned: number;
+  plannedCount: number;
+  remaining: number;
+  usedPct: number | null;
+}
+
+export function budgetRows(
+  expenses: Expense[],
+  budgets: CategoryBudgets,
+  quotes: VendorQuotation[]
+): BudgetRow[] {
+  return EXPENSE_CATEGORIES.map((category) => {
+    const inv = expenses.filter((e) => !e.deletedAt && e.category === category);
+    const q = quotes.filter((x) => x.category === category);
+    const signedQ = q.filter((x) => x.status === 'signed');
+    const draftQ = q.filter((x) => x.status !== 'signed');
+    const limit = budgets[category] ?? 0;
+    const spent = inv.reduce((s, e) => s + e.amount, 0);
+    return {
+      category,
+      limit,
+      spent,
+      invoiceCount: inv.length,
+      signed: signedQ.reduce((s, x) => s + x.amount, 0),
+      signedCount: signedQ.length,
+      planned: draftQ.reduce((s, x) => s + x.amount, 0),
+      plannedCount: draftQ.length,
+      remaining: limit - spent,
+      usedPct: limit > 0 ? (spent / limit) * 100 : null
+    };
+  });
+}
+
+/**
+ * Money owed on signed contracts: for each vendor with a signed contract,
+ * contract value minus what has been paid to them (never below zero -- an
+ * overpaid vendor does not reduce what the others are owed). Vendors are
+ * matched by exact name, the same rule as the vendor balances.
+ */
+export function committedUnpaid(expenses: Expense[], quotes: VendorQuotation[]): { amount: number; contracts: number } {
+  const signed = quotes.filter((q) => q.status === 'signed');
+  const byVendor = new Map<string, number>();
+  for (const q of signed) byVendor.set(q.vendorName, (byVendor.get(q.vendorName) ?? 0) + q.amount);
+  let amount = 0;
+  for (const [vendor, contracted] of byVendor) {
+    const paid = expenses.filter((e) => !e.deletedAt && e.merchant === vendor).reduce((s, e) => s + e.amount, 0);
+    amount += Math.max(0, contracted - paid);
+  }
+  return { amount, contracts: signed.length };
 }

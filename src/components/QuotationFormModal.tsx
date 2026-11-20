@@ -45,6 +45,9 @@ interface QuotationFormModalProps {
   expenses: Expense[];
   /** Present when correcting a contract rather than entering one. */
   existing?: VendorQuotation;
+  /** Pre-fill for a new quote, e.g. from a budget category or a vendor card. */
+  initialCategory?: ExpenseCategory;
+  initialVendor?: string;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -65,12 +68,14 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
   projectId,
   expenses,
   existing,
+  initialCategory,
+  initialVendor,
   onClose,
   onSaved
 }) => {
-  const [vendorName, setVendorName] = useState(existing?.vendorName ?? '');
+  const [vendorName, setVendorName] = useState(existing?.vendorName ?? initialVendor ?? '');
   const [title, setTitle] = useState(existing?.title ?? '');
-  const [category, setCategory] = useState<ExpenseCategory>(existing?.category ?? 'phần_thô_vật_tư');
+  const [category, setCategory] = useState<ExpenseCategory>(existing?.category ?? initialCategory ?? 'phần_thô_vật_tư');
   const [subCategory, setSubCategory] = useState(existing?.subCategory ?? '');
   const [amountStr, setAmountStr] = useState(existing ? String(existing.amount) : '');
   const [status, setStatus] = useState<'signed' | 'draft'>(existing?.status ?? 'signed');

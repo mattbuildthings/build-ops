@@ -128,7 +128,15 @@ const fixtures = {
   projects: [{ id: PROJ, name: 'Nhà Phố Quận 7', code: 'Q7', is_active: true, created_by: USER, created_at: '2026-09-01T00:00:00Z' }],
   user_profiles: [{ user_id: USER, display_name: 'QA Harness', email: 'qa@local', role: 'admin', created_at: '2026-09-01T00:00:00Z' }],
   project_members: [{ project_id: PROJ, user_id: USER, created_at: '2026-09-01T00:00:00Z' }],
-  entry_photos: [], entry_flags: [], todo_items: [], project_digests: [],
+  entry_photos: [], entry_flags: [], project_digests: [],
+  // Báo Cáo inbox: the flagged entry d2 has its to-do; no stored order yet.
+  todo_items: [
+    { id: '33333333-3333-3333-3333-333333333333', entry_id: 'd2', week_start: '2026-11-16', text: 'Lưới bao che tầng 4 bị bung — xử lý trước thứ Hai', due_date: '2026-11-23', sort_order: 0, is_done: false, dismissed: false, assignee_id: null, assignee_contact_id: '44444444-4444-4444-4444-444444444444', priority: 'high', created_at: '2026-11-16T08:00:00Z' }
+  ],
+  inbox_item_state: [],
+  project_contacts: [
+    { id: '44444444-4444-4444-4444-444444444444', project_id: PROJ, name: 'Anh Bình', role: 'Đội cốp pha', phone: '0903 123 456', created_at: '2026-11-01T00:00:00Z' }
+  ],
   daily_digests: [], ai_usage_counters: [], sync_logs: [],
   entry_revisions: [
     { id: 'r1', entry_id: 'd1', changed_by: USER, action: 'filed', note: 'Lưu kho & khóa nhật ký', created_at: '2026-11-17T09:00:00Z' }
@@ -201,8 +209,8 @@ const fixtures = {
     console.log('  ✓', name);
   };
 
-  const TABS = ['Ghi Nhận', 'Nhật Ký', 'Chi Phí', 'Báo Cáo', 'Công Trình'];
-  const REPORT_TABS = ['Tuần', 'Dự toán', 'Nhà cung cấp', 'Dòng tiền', 'Lịch sử'];
+  const TABS = ['Ghi Nhận', 'Nhật Ký', 'Tài Chính', 'Đối Tác', 'Báo Cáo', 'Quản lý công trình'];
+  const FINANCE_TABS = ['Ngân sách', 'Dòng tiền', 'Lịch sử', 'Sổ chi phí'];
 
   for (const [label, w, h] of [['desktop', 1440, 1000], ['phone', 390, 844]]) {
     await page.setViewportSize({ width: w, height: h });
@@ -212,7 +220,36 @@ const fixtures = {
       try {
         await click(tab);
         await shot(`${label}-${tab.replace(/\s+/g, '').toLowerCase()}`);
-        if (tab === 'Chi Phí' && label === 'desktop') {
+        if (tab === 'Tài Chính') {
+          for (const ft of FINANCE_TABS) {
+            await page.getByRole('tab', { name: ft, exact: true }).click();
+            await page.waitForTimeout(500);
+            if (ft !== 'Sổ chi phí') await shot(`${label}-taichinh-${ft.split(' ')[0].toLowerCase()}`);
+            if (ft === 'Ngân sách') {
+              // A category opens into its quotations and invoices.
+              await page.getByRole('button', { name: 'Phần Thô — Vật Tư', exact: false }).first().click();
+              await page.waitForTimeout(300);
+              await shot(`${label}-taichinh-ngansach-open`);
+            }
+          }
+        }
+        if (tab === 'Đối Tác') {
+          await page.getByRole('button', { name: 'Xem lịch sử', exact: true }).first().click();
+          await page.waitForTimeout(300);
+          await shot(`${label}-doitac-open`);
+          await page.getByRole('tab', { name: 'Người & đội', exact: false }).click();
+          await page.waitForTimeout(300);
+          await shot(`${label}-doitac-nguoi`);
+          await page.getByRole('tab', { name: 'Nhà cung cấp & thầu', exact: false }).click();
+        }
+        if (tab === 'Báo Cáo') {
+          // Inbox: the to-do editor (assign to a team member or a Đối Tác person).
+          await page.getByRole('button', { name: 'Sửa', exact: true }).first().click();
+          await page.waitForTimeout(300);
+          await shot(`${label}-baocao-edit`);
+          await page.getByRole('button', { name: 'Hủy', exact: true }).first().click();
+        }
+        if (tab === 'Tài Chính' && label === 'desktop') {
           // Regression: "Thêm chi phí" in the top bar opens receipt capture
           // once. A later visit to Chi Phí from the sidebar must NOT reopen
           // it (it did, because the request was never cleared).
@@ -222,9 +259,9 @@ const fixtures = {
           await page.keyboard.press('Escape');
           await page.waitForTimeout(300);
           await click('Nhật Ký');
-          await click('Chi Phí');
+          await click('Tài Chính');
           if (await page.locator('[role="dialog"]').count()) {
-            errors.push('receipt capture reopened on returning to Chi Phí');
+            errors.push('receipt capture reopened on returning to Tài Chính');
             await page.keyboard.press('Escape');
           }
           console.log('  ✓ capture popup only on request');
@@ -249,12 +286,6 @@ const fixtures = {
             await page.getByRole('button', { name: 'Hủy', exact: true }).click();
             await page.getByRole('button', { name: 'Đóng', exact: true }).click();
             await page.waitForTimeout(300);
-          }
-        }
-        if (tab === 'Báo Cáo') {
-          for (const rt of REPORT_TABS) {
-            await click(rt);
-            await shot(`${label}-baocao-${rt.split(' ')[0].toLowerCase()}`);
           }
         }
       } catch (e) {
