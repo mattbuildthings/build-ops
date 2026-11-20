@@ -230,7 +230,20 @@ export interface TodoItem {
   // simply won't have these keys -- callers fall back with `?? 'normal'` etc.
   assignee_id?: string | null;
   priority?: TodoPriority;
+  /** A person or crew from project_contacts (Đối Tác), for people without an
+   *  app account. The app sets at most one of assignee_id / assignee_contact_id. */
+  assignee_contact_id?: string | null;
   created_at: string;
+}
+
+/** A person or crew on a project who is not an app user (Đối Tác → Người & đội). */
+export interface ProjectContact {
+  id: string;
+  project_id: string;
+  name: string;
+  role?: string | null;
+  phone?: string | null;
+  created_at?: string;
 }
 
 export interface SyncLog {

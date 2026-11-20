@@ -6,7 +6,9 @@ import { CaptureRoute } from './routes/CaptureRoute';
 import { DiaryRoute } from './routes/DiaryRoute';
 import { DigestRoute } from './routes/DigestRoute';
 import { ExpensesRoute } from './routes/ExpensesRoute';
-import { ReportsRoute } from './routes/ReportsRoute';
+import { DashboardRoute } from './routes/DashboardRoute';
+import { PartnersRoute } from './routes/PartnersRoute';
+import type { FinanceTab } from './routes/ExpensesRoute';
 import { ProjectsRoute } from './routes/ProjectsRoute';
 import { DiaryEntry, Project, UserProfile } from './lib/types';
 import { supabase } from './lib/supabase';
@@ -20,8 +22,9 @@ import {
   storeProjectId
 } from './lib/session';
 import { User } from '@supabase/supabase-js';
+import { t } from './lib/i18n';
 
-const ROUTES: RouteId[] = ['capture', 'diary', 'expenses', 'reports', 'projects'];
+const ROUTES: RouteId[] = ['capture', 'diary', 'expenses', 'partners', 'reports', 'projects'];
 // Keeps the siteop_ prefix on purpose: renaming the key would silently
 // reset the theme for everyone who already has one stored.
 const THEME_KEY = 'siteop_theme_v1';
@@ -46,11 +49,16 @@ export function App() {
     return (ROUTES as string[]).includes(hash) ? (hash as RouteId) : 'capture';
   });
 
-  // Sub-view of Báo Cáo. Not a route of its own: the digest is reached from
-  // inside Reports, so it must not be bookmarkable past the tab, and it has
-  // to reset when the tab changes -- otherwise leaving and coming back lands
-  // on the digest instead of the reports it was opened from.
+  // Sub-view of Nhật Ký. Not a route of its own: the digest is a reading of
+  // the diary, reached from its header, so it must not be bookmarkable past
+  // the tab, and it resets when the tab changes -- otherwise leaving and
+  // coming back lands on the digest instead of the diary it was opened from.
   const [showDigest, setShowDigest] = useState(false);
+
+  // Cross-screen hand-offs from the Báo Cáo dashboard: which Tài Chính view
+  // to show, and an invoice to open there. One-shot; the target clears it.
+  const [financeTab, setFinanceTab] = useState<FinanceTab>('ledger');
+  const [pendingExpenseId, setPendingExpenseId] = useState<string | null>(null);
 
   const setCurrentRoute = (route: RouteId) => {
     window.location.hash = `#/${route}`;
@@ -250,15 +258,17 @@ export function App() {
   const snapshot = useProjectSnapshot(user ? activeProjectId : null, currentRoute);
 
   // "Thêm chi phí" from the sidebar or top bar: go to Chi Phí and ask it to
-  // open receipt capture. A counter rather than a boolean, so a second press
-  // after the modal was closed still registers as a change.
-  const [captureRequest, setCaptureRequest] = useState(0);
+  // open receipt capture. A one-shot flag that Chi Phí clears once it has
+  // acted on it. It used to be a counter that was never reset, so every
+  // later visit to Chi Phí (which remounts the route) saw a non-zero value
+  // and reopened the popup.
+  const [captureRequested, setCaptureRequested] = useState(false);
   const canWriteExpenses = profile?.role === 'admin' || profile?.role === 'user';
   const handleAddExpense =
     canWriteExpenses && activeProject
       ? () => {
           setCurrentRoute('expenses');
-          setCaptureRequest((n) => n + 1);
+          setCaptureRequested(true);
         }
       : undefined;
 
@@ -326,7 +336,7 @@ export function App() {
           />
         )}
 
-        {currentRoute === 'diary' && (
+        {currentRoute === 'diary' && !showDigest && (
           <DiaryRoute
             entries={entries}
             profiles={profiles}
@@ -337,38 +347,17 @@ export function App() {
             onRefresh={fetchEntries}
             openEntryId={pendingEntryId}
             onOpenEntryHandled={() => setPendingEntryId(null)}
-          />
-        )}
-
-        {currentRoute === 'expenses' && (
-          <ExpensesRoute
-            activeProject={activeProject}
-            profile={profile}
-            onGoToProjects={() => setCurrentRoute('projects')}
-            captureRequest={captureRequest}
-          />
-        )}
-
-        {/* Báo Cáo holds the BVA, vendor balances and export. The daily
-            digest is reached from inside it rather than owning a nav slot --
-            it is a reading of the diary, not a separate destination. */}
-        {currentRoute === 'reports' && !showDigest && (
-          <ReportsRoute
-            activeProject={activeProject}
-            profile={profile}
-            profiles={profiles}
-            onGoToProjects={() => setCurrentRoute('projects')}
             onOpenDigest={() => setShowDigest(true)}
           />
         )}
 
-        {currentRoute === 'reports' && showDigest && (
+        {currentRoute === 'diary' && showDigest && (
           <>
             <button
               onClick={() => setShowDigest(false)}
-              className="mx-4 mt-3 text-sm text-ink-soft hover:text-ink transition"
+              className="mx-4 lg:mx-5 mt-3 text-sm text-ink-soft hover:text-ink transition"
             >
-              ← Báo cáo
+              ← {t('Nhật ký')}
             </button>
             <DigestRoute
               activeProject={activeProject}
@@ -377,6 +366,52 @@ export function App() {
               onOpenEntry={openEntryInDiary}
             />
           </>
+        )}
+
+        {currentRoute === 'expenses' && (
+          <ExpensesRoute
+            activeProject={activeProject}
+            profile={profile}
+            profiles={profiles}
+            onGoToProjects={() => setCurrentRoute('projects')}
+            captureRequested={captureRequested}
+            onCaptureRequestHandled={() => setCaptureRequested(false)}
+            tab={financeTab}
+            onTabChange={setFinanceTab}
+            openExpenseId={pendingExpenseId}
+            onOpenExpenseHandled={() => setPendingExpenseId(null)}
+          />
+        )}
+
+        {currentRoute === 'partners' && (
+          <PartnersRoute
+            activeProject={activeProject}
+            profile={profile}
+            onGoToProjects={() => setCurrentRoute('projects')}
+          />
+        )}
+
+        {currentRoute === 'reports' && (
+          <DashboardRoute
+            activeProject={activeProject}
+            projects={projects}
+            onSelectProject={handleSelectProject}
+            profile={profile}
+            profiles={profiles}
+            entries={entries}
+            onGoToProjects={() => setCurrentRoute('projects')}
+            onNavigate={setCurrentRoute}
+            onOpenEntry={openEntryInDiary}
+            onOpenExpense={(id) => {
+              setFinanceTab('ledger');
+              setPendingExpenseId(id);
+              setCurrentRoute('expenses');
+            }}
+            onOpenFinance={(tab) => {
+              setFinanceTab(tab);
+              setCurrentRoute('expenses');
+            }}
+          />
         )}
 
         {currentRoute === 'projects' && (

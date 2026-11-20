@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cashPosition, formatVnd, formatVndCompact, totalsByCategory } from './expenseMath';
+import { budgetRows, cashPosition, committedUnpaid, formatVnd, formatVndCompact, totalsByCategory } from './expenseMath';
 import type { CapitalTransaction, Expense, ProjectFinance } from './expenses';
 
 /**
@@ -174,5 +174,34 @@ describe('formatVndCompact', () => {
   });
   it('keeps the sign on an overspend', () => {
     expect(formatVndCompact(-18_000_000, 'en')).toBe('-18M ₫');
+  });
+});
+
+describe('budgetRows', () => {
+  const ex = (category: any, amount: number, merchant = 'A', deletedAt?: string) =>
+    ({ id: String(Math.random()), projectId: 'p', date: '2026-11-01', amount, category, merchant, note: '',
+       paymentMethod: 'tiền_mặt', status: 'đã_xác_minh', createdAt: '', updatedAt: '', deletedAt }) as any;
+  const q = (category: any, amount: number, status: 'signed' | 'draft', vendorName = 'A') =>
+    ({ id: String(Math.random()), projectId: 'p', vendorName, title: '', category, amount, status, date: '2026-11-01', createdAt: '' }) as any;
+
+  it('returns all nine categories, separating signed contracts from draft quotes', () => {
+    const rows = budgetRows(
+      [ex('pháp_lý', 13), ex('pháp_lý', 99, 'A', '2026-11-02')],
+      { pháp_lý: 25 },
+      [q('pháp_lý', 10, 'signed'), q('pháp_lý', 7, 'draft')]
+    );
+    expect(rows).toHaveLength(9);
+    const r = rows.find((x) => x.category === 'pháp_lý')!;
+    expect(r).toMatchObject({ limit: 25, spent: 13, invoiceCount: 1, signed: 10, planned: 7, remaining: 12 });
+    expect(r.usedPct).toBeCloseTo(52);
+    expect(rows.find((x) => x.category === 'chi_phí_khác')!.usedPct).toBeNull();
+  });
+
+  it('counts only unpaid signed contract balances as committed, per vendor', () => {
+    const out = committedUnpaid(
+      [ex('pháp_lý', 40, 'A'), ex('pháp_lý', 500, 'B')],
+      [q('pháp_lý', 100, 'signed', 'A'), q('pháp_lý', 300, 'signed', 'B'), q('pháp_lý', 999, 'draft', 'C')]
+    );
+    expect(out).toEqual({ amount: 60, contracts: 2 });
   });
 });

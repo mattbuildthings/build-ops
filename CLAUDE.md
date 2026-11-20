@@ -156,6 +156,19 @@ the entry and a locked entry is never written to. The app also stopped calling
 itself Siteop; the `siteop_` localStorage key prefixes stay, because renaming
 them would reset everyone's stored theme and language.
 
+Phase 6 (2026-11-20) restructured navigation to five tabs on phone and desk:
+**Ghi Nhận · Nhật Ký · Tài Chính · Đối Tác · Báo Cáo**. Tài Chính is the old
+Chi Phí route (id still `expenses`, so `#/expenses` links work) with four
+views: Sổ chi phí, Ngân sách (categories expand into quotations beside
+invoices), Dòng tiền, Lịch sử. Đối Tác derives vendors from invoices and
+quotations (`lib/vendors.ts`; still no vendor table) and holds people & crews
+in `project_contacts`. Báo Cáo is a dashboard whose main item is the computed
+inbox (`lib/inbox.ts`): open to-dos, invoices "cần kiểm tra", unfiled drafts.
+Its priority flags and drag order live in `inbox_item_state`, keyed
+`todo:|inv:|draft:<uuid>`, shared by the team. Draft quotations are shown as
+"dự kiến" and never counted as spent or committed. Công Trình is reached from
+the project picker, the daily digest from Nhật Ký.
+
 **There is no cron.** `/api/generate-digest` is caller-driven. A `vercel.json`
 cron used to fire at 14:00 UTC and was rejected on every run, because Vercel
 crons send no `Authorization` header. It was deleted rather than given

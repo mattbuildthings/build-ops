@@ -455,6 +455,7 @@ const translations: Record<Language, Record<string, string>> = {
     'Trang': 'Page',
     'Trước': 'Prev',
     'Sau': 'Next',
+    'Chưa có chi phí nào theo hạng mục.': 'No expenses by category yet.',
     // Editing a saved diary entry
     'Bỏ các thay đổi chưa lưu?': 'Discard unsaved changes?',
     'Cần có mạng để sửa nhật ký đã lưu. Thử lại khi có sóng.': 'Editing a saved entry needs a connection. Try again when you have signal.',

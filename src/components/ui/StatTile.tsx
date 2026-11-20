@@ -49,7 +49,7 @@ export const StatTile: React.FC<StatTileProps> = ({
   return (
     <div
       className={clsx(
-        'h-full bg-surface border border-border border-l-[3px] rounded-[10px] px-3.5 py-3 shadow-sm min-w-0',
+        'h-full bg-card border border-border-subtle border-l-[3px] rounded-[10px] px-3.5 py-3 shadow-sm min-w-0',
         EDGE[tone],
         className
       )}

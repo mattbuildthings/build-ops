@@ -24,14 +24,19 @@ import {
   fetchExpenses,
   totalsByCategory,
   fetchProjectFinance,
+  fetchVendorQuotations,
   formatVnd,
   restoreExpense,
   softDeleteExpense,
   type CapitalTransaction,
   type CategoryBudgets,
   type Expense,
-  type ProjectFinance
+  type ProjectFinance,
+  type VendorQuotation
 } from '../lib/expenses';
+import { BudgetView } from '../components/BudgetView';
+import { CashFlowPanel } from '../components/CashFlowPanel';
+import { AuditLogPanel } from '../components/AuditLogPanel';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -61,9 +66,29 @@ interface ExpensesRouteProps {
   activeProject: Project | null;
   profile: UserProfile | null;
   onGoToProjects: () => void;
-  /** Bumped by the desk sidebar / top bar "Thêm chi phí" to open capture. */
-  captureRequest?: number;
+  /** Set by the desk sidebar / top bar "Thêm chi phí": open capture once. */
+  captureRequested?: boolean;
+  /** Clears the request, so a later visit to this screen does not reopen it. */
+  onCaptureRequestHandled?: () => void;
+  /** Keyed by user id, so the change history can name who made a change. */
+  profiles?: Record<string, UserProfile>;
+  /** Which Tài Chính view is showing. Owned by App so Báo Cáo can link in. */
+  tab?: FinanceTab;
+  onTabChange?: (tab: FinanceTab) => void;
+  /** An invoice to open in the editor once the ledger has loaded (one-shot). */
+  openExpenseId?: string | null;
+  onOpenExpenseHandled?: () => void;
 }
+
+/** Tài Chính's four views. 'ledger' is the original Chi Phí screen. */
+export type FinanceTab = 'ledger' | 'budget' | 'cashflow' | 'history';
+
+const FINANCE_TABS: Array<{ id: FinanceTab; label: string }> = [
+  { id: 'ledger', label: t('Sổ chi phí') },
+  { id: 'budget', label: t('Ngân sách') },
+  { id: 'cashflow', label: t('Dòng tiền') },
+  { id: 'history', label: t('Lịch sử') }
+];
 
 /** Desk ledger page size. Phones show the whole list as cards. */
 const PAGE_SIZE = 25;
@@ -74,12 +99,25 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
   activeProject,
   profile,
   onGoToProjects,
-  captureRequest = 0
+  captureRequested = false,
+  onCaptureRequestHandled,
+  profiles = {},
+  tab: tabProp,
+  onTabChange,
+  openExpenseId,
+  onOpenExpenseHandled
 }) => {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [capital, setCapital] = useState<CapitalTransaction[]>([]);
   const [finance, setFinance] = useState<ProjectFinance | null>(null);
   const [budgets, setBudgets] = useState<CategoryBudgets>({});
+  const [quotes, setQuotes] = useState<VendorQuotation[]>([]);
+  // Falls back to local state when App does not own the tab (e.g. tests).
+  const [localTab, setLocalTab] = useState<FinanceTab>('ledger');
+  const tab = tabProp ?? localTab;
+  const setTab = (next: FinanceTab) => (onTabChange ? onTabChange(next) : setLocalTab(next));
+  /** Bumped after writes in the budget / cash views, so the change history refetches. */
+  const [changeKey, setChangeKey] = useState(0);
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
 
@@ -108,16 +146,19 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
       setCapital([]);
       setFinance(null);
       setBudgets({});
+      setQuotes([]);
       setLoading(false);
       return;
     }
     setLoading(true);
-    const [e, c, f, b] = await Promise.all([
+    const [e, c, f, b, q] = await Promise.all([
       fetchExpenses(projectId, { includeDeleted: true }),
       fetchCapitalTransactions(projectId),
       fetchProjectFinance(projectId),
-      fetchCategoryBudgets(projectId)
+      fetchCategoryBudgets(projectId),
+      fetchVendorQuotations(projectId)
     ]);
+    setQuotes(q);
     setExpenses(e);
     setCapital(c);
     setFinance(f);
@@ -128,6 +169,15 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Báo Cáo → "Kiểm tra" on an invoice: open it once the rows are here.
+  useEffect(() => {
+    if (!openExpenseId || loading) return;
+    const target = expenses.find((x) => x.id === openExpenseId);
+    if (target) openEdit(target);
+    onOpenExpenseHandled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openExpenseId, loading, expenses]);
 
   const live = useMemo(() => expenses.filter((e) => !e.deletedAt), [expenses]);
   const binned = useMemo(() => expenses.filter((e) => e.deletedAt), [expenses]);
@@ -185,15 +235,17 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
   const safePage = Math.min(page, pageCount - 1);
   const pageRows = visible.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
-  // Sidebar / top bar "Thêm chi phí". Ignores the initial 0 so arriving on
-  // the screen normally never opens the camera.
+  // Sidebar / top bar "Thêm chi phí". Acts once, then tells App to clear the
+  // request, so navigating here normally never opens the camera.
   useEffect(() => {
-    if (captureRequest > 0 && canWrite && projectId) {
+    if (!captureRequested) return;
+    if (canWrite && projectId) {
       setShowBin(false);
       setCapturing(true);
     }
+    onCaptureRequestHandled?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [captureRequest]);
+  }, [captureRequested]);
 
   const handleDelete = async (e: Expense) => {
     if (!projectId) return;
@@ -254,6 +306,65 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
 
   return (
     <div className="w-full max-w-lg mx-auto px-4 pb-24 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10">
+      {/* Tài Chính views. Fixed four-column grid so it fits a phone with no
+          sideways scroll; at desk width it sizes to its content. */}
+      <div className="flex items-center justify-between gap-3 mt-3 lg:mt-0 mb-3 lg:mb-4">
+        <h1 className="hidden lg:block text-xl font-bold text-ink tracking-tight">{t('Tài Chính')}</h1>
+        <div role="tablist" aria-label={t('Tài Chính')} className="grid grid-cols-4 lg:flex gap-1 p-1 rounded-[10px] bg-card-alt w-full lg:w-auto">
+          {FINANCE_TABS.map((ft) => (
+            <button
+              key={ft.id}
+              role="tab"
+              aria-selected={tab === ft.id}
+              onClick={() => setTab(ft.id)}
+              className={`h-9 px-1 lg:px-4 rounded-[8px] text-sm font-semibold whitespace-nowrap truncate transition cursor-pointer ${
+                tab === ft.id ? 'bg-card text-ink shadow-sm' : 'text-ink-soft hover:text-ink'
+              }`}
+            >
+              {ft.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {tab === 'budget' && projectId && (
+        loading ? (
+          <p className="text-sm text-ink-faint py-8 text-center">{t('Đang tải…')}</p>
+        ) : (
+          <BudgetView
+            projectId={projectId}
+            expenses={live}
+            budgets={budgets}
+            quotes={quotes}
+            canWrite={canWrite}
+            onChanged={() => {
+              void load();
+              setChangeKey((k) => k + 1);
+            }}
+            onOpenExpense={openEdit}
+          />
+        )
+      )}
+
+      {tab === 'cashflow' && projectId && !loading && (
+        <CashFlowPanel
+          projectId={projectId}
+          expenses={live}
+          capital={capital}
+          finance={finance}
+          canEdit={canWrite}
+          onChanged={() => {
+            void load();
+            setChangeKey((k) => k + 1);
+          }}
+        />
+      )}
+
+      {tab === 'history' && projectId && (
+        <AuditLogPanel projectId={projectId} profiles={profiles} refreshKey={changeKey} />
+      )}
+
+      {tab === 'ledger' && (<>
       {/* Desk overview ------------------------------------------------------
           Page heading, then three KPI rows: budget vs actual, money on hand,
           and where it is going. Phones keep the two cash cards below. */}
@@ -325,6 +436,11 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
         <div>
           <p className="text-sm font-bold text-ink mb-2">{t('Theo hạng mục')}</p>
           <div className="grid grid-cols-5 gap-2.5">
+            {topCategories.length === 0 && (
+              <div className="col-span-4 flex items-center justify-center bg-card border border-dashed border-border-subtle rounded-[10px] px-4 py-3 text-sm text-ink-faint">
+                {t('Chưa có chi phí nào theo hạng mục.')}
+              </div>
+            )}
             {topCategories.map((c) => {
               const over = c.usedPct !== null && c.usedPct > 100;
               return (
@@ -340,7 +456,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
               );
             })}
             {/* Pads the row so "Cần kiểm tra" always sits at the right end. */}
-            {Array.from({ length: Math.max(0, 4 - topCategories.length) }).map((_, i) => (
+            {topCategories.length > 0 && Array.from({ length: Math.max(0, 4 - topCategories.length) }).map((_, i) => (
               <div key={`pad-${i}`} />
             ))}
             <button
@@ -406,7 +522,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
       {/* Search + filters --------------------------------------------------- 
           At desk width the search, status and category chips sit together in
           one card, as a toolbar over the table. */}
-      <div className="mt-3 lg:mt-0 lg:bg-surface lg:border lg:border-border lg:rounded-[12px] lg:p-3.5 lg:shadow-sm">
+      <div className="mt-3 lg:mt-0 lg:bg-card lg:border lg:border-border-subtle lg:rounded-[12px] lg:p-3.5 lg:shadow-sm">
       <div className="flex gap-2 lg:items-center">
         <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
@@ -496,8 +612,12 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
         </Card>
       )}
 
+      {/* Ledger box. At desk width the summary bar, the table and any empty or
+          loading state all sit inside one bordered card, so the ledger reads
+          as a single defined block. On a phone these are unboxed, as before. */}
+      <div className="lg:mt-4 lg:bg-card lg:border lg:border-border-subtle lg:rounded-[12px] lg:shadow-sm lg:overflow-hidden">
       {/* Result summary ----------------------------------------------------- */}
-      <div className="flex items-baseline justify-between mt-4 mb-2">
+      <div className="flex items-baseline justify-between mt-4 mb-2 lg:m-0 lg:px-3.5 lg:py-2.5 lg:border-b lg:border-border lg:bg-card-alt">
         <span className="text-xs uppercase tracking-wider font-display text-ink-faint">
           {showBin ? t('Đã xóa') : t('Sổ chi phí')} · {visible.length}
         </span>
@@ -573,7 +693,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
         {/* Desk ledger. A table, not wider cards: on a monitor the job is
             scanning a column of amounts and spotting the one that is wrong,
             which stacked cards actively prevent. Same rows, same handler. */}
-        <div className="hidden lg:block bg-surface border border-border rounded-[12px] shadow-sm overflow-hidden">
+        <div className="hidden lg:block">
           <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] border-collapse text-sm">
             <thead>
@@ -710,6 +830,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
         </div>
         </>
       )}
+      </div>
 
       {binned.length > 0 && (
         <Button
@@ -735,6 +856,8 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
           <Plus className="w-6 h-6" />
         </button>
       )}
+
+      </>)}
 
       {capturing && projectId && (
         <ReceiptCaptureModal
