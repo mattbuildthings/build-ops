@@ -29,7 +29,8 @@ import {
   Save,
   History,
   Filter,
-  Sparkles
+  Sparkles,
+  ListChecks
 } from 'lucide-react';
 import { DiaryEntry, EntryFlag, Project, UserProfile } from '../lib/types';
 import { supabase } from '../lib/supabase';
@@ -40,7 +41,10 @@ import { Button } from '../components/ui/Button';
 import { processAudioWithGemini } from '../lib/geminiFallback';
 import { removeFromOfflineQueue } from '../lib/offlineDb';
 import { canDeleteEntry, canEditEntry, canUnlockEntry, displayName, isEntryLocked } from '../lib/session';
-import { ExtractionEditor } from '../components/ExtractionEditor';
+import { ExtractionEditor, FlagQuestion } from '../components/ExtractionEditor';
+import { addEntryToInbox, fetchTodoForEntry } from '../lib/inboxData';
+import { extractFromText } from '../lib/geminiFallback';
+import type { TodoItem } from '../lib/types';
 import {
   changedSections,
   cleanExtraction,
@@ -124,6 +128,11 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
   const [revisions, setRevisions] = useState<
     Array<{ id: string; action: string; note: string | null; changed_by: string | null; created_at: string }>
   >([]);
+
+  // The open entry's to-do (for "Thêm vào Cần xử lý"), and edit-form AI.
+  const [entryTodo, setEntryTodo] = useState<TodoItem | null | undefined>(undefined);
+  const [addingToInbox, setAddingToInbox] = useState(false);
+  const [analyzingEdit, setAnalyzingEdit] = useState(false);
 
   // File/lock sign-off dialog
   const [fileTarget, setFileTarget] = useState<DiaryEntry | null>(null);
@@ -453,10 +462,62 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
     // A different entry (or none) is now open: edit mode belonged to the last one.
     setEditDraft(null);
     setEditOriginal(null);
-    if (activeEntry?.id) void loadRevisions(activeEntry.id);
+    setEntryTodo(undefined);
+    if (activeEntry?.id) {
+      void loadRevisions(activeEntry.id);
+      void fetchTodoForEntry(activeEntry.id).then(setEntryTodo);
+    }
     // Only when a different entry opens; saves reload it themselves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeEntry?.id]);
+
+  /** Puts the open entry on the Báo Cáo inbox (works on locked entries too). */
+  const handleAddToInbox = async (entry: DiaryEntry) => {
+    setAddingToInbox(true);
+    try {
+      setEntryTodo(await addEntryToInbox(entry));
+      showToast(t('Đã thêm vào Cần xử lý ở Báo Cáo.'), 'success');
+    } catch (err: any) {
+      showToast(t('Không thêm được: ') + (err.message || t('Thử lại')), 'error');
+    } finally {
+      setAddingToInbox(false);
+    }
+  };
+
+  /** "AI phân tích" in the edit form: fills the fields from the typed text.
+   *  A flag already set is kept; the AI can add one, never remove it. */
+  const analyzeEditText = async () => {
+    if (!editDraft?.transcription.trim()) return;
+    setAnalyzingEdit(true);
+    try {
+      const result = await extractFromText(editDraft.transcription.trim());
+      if (result.error) throw new Error(result.error);
+      setEditDraft((d) =>
+        d
+          ? {
+              ...d,
+              extracted: {
+                ...d.extracted,
+                ...(result.extracted_data || {}),
+                materials: result.extracted_data?.materials ?? d.extracted.materials,
+                labor: result.extracted_data?.labor ?? d.extracted.labor,
+                is_flagged: Boolean(d.extracted.is_flagged || result.extracted_data?.is_flagged)
+              }
+            }
+          : d
+      );
+      showToast(
+        result.extracted_data?.is_flagged
+          ? t('AI đã phân tích và đề xuất gắn cờ Cần chú ý. Kiểm tra rồi bấm Lưu.')
+          : t('AI đã phân tích nội dung. Kiểm tra rồi bấm Lưu.'),
+        'success'
+      );
+    } catch (err: any) {
+      showToast(t('AI không phân tích được: ') + (err.message || t('Thử lại')), 'error');
+    } finally {
+      setAnalyzingEdit(false);
+    }
+  };
 
   const retryTranscription = async (entry: DiaryEntry, e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -1177,6 +1238,13 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                       </div>
                     )}
 
+                    <FlagQuestion
+                      flagged={Boolean(editDraft.extracted.is_flagged)}
+                      onChange={(flagged) =>
+                        setEditDraft((d) => (d ? { ...d, extracted: { ...d.extracted, is_flagged: flagged } } : d))
+                      }
+                    />
+
                     <div>
                       <label htmlFor="edit-work-date" className="block text-sm font-bold text-ink mb-1">{t('Ngày thi công')}</label>
                       <input
@@ -1189,7 +1257,18 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                     </div>
 
                     <div>
-                      <label htmlFor="edit-transcription" className="block text-sm font-bold text-ink mb-1">{t('Văn bản ghi chép')}</label>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <label htmlFor="edit-transcription" className="block text-sm font-bold text-ink">{t('Văn bản ghi chép')}</label>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={analyzeEditText}
+                          disabled={analyzingEdit || !editDraft.transcription.trim()}
+                          icon={<Sparkles className={`w-4 h-4 ${analyzingEdit ? 'animate-pulse' : ''}`} />}
+                        >
+                          {analyzingEdit ? t('Đang phân tích…') : t('AI phân tích')}
+                        </Button>
+                      </div>
                       <textarea
                         id="edit-transcription"
                         value={editDraft.transcription}
@@ -1201,6 +1280,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
                     <div className="space-y-4 p-4 rounded-[14px] bg-surface border border-border">
                       <ExtractionEditor
+                        hideFlag
                         value={editDraft.extracted}
                         onChange={(update) =>
                           setEditDraft((d) =>
@@ -1466,6 +1546,22 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
                 {/* Actions */}
                 <div className="pt-2 border-t border-border space-y-2">
+                  {(profile?.role === 'admin' || profile?.role === 'user') && entryTodo !== undefined && (
+                    entryTodo && !entryTodo.is_done && !entryTodo.dismissed ? (
+                      <p className="w-full min-h-[44px] flex items-center justify-center gap-2 px-4 rounded-card bg-warning-soft text-warning text-sm font-bold">
+                        <ListChecks className="w-5 h-5" />{t('Đã có trong Cần xử lý ở Báo Cáo')}
+                      </p>
+                    ) : (
+                      <button
+                        onClick={() => handleAddToInbox(activeEntry)}
+                        disabled={addingToInbox}
+                        className="w-full min-h-[48px] flex items-center justify-center gap-2 px-4 py-3 rounded-card bg-warning-soft text-warning border border-warning/40 font-bold text-sm hover:bg-warning hover:text-white transition cursor-pointer disabled:opacity-60"
+                      >
+                        <ListChecks className="w-5 h-5" />
+                        <span>{addingToInbox ? t('Đang thêm…') : t('Thêm vào Cần xử lý')}</span>
+                      </button>
+                    )
+                  )}
                   {canEditEntry(activeEntry, profile, userId) && (
                     <>
                       <button

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flag, Plus, Trash2 } from 'lucide-react';
+import { Check, Flag, Plus, Trash2 } from 'lucide-react';
 import type { ExtractedData } from '../lib/types';
 import { Button } from './ui/Button';
 import { CollapsibleSection } from './CollapsibleSection';
@@ -66,10 +66,64 @@ const ArrayRowsEditor: React.FC<{
   </div>
 );
 
+/**
+ * "Does this need someone to act on it?" -- asked as an explicit yes/no at the
+ * TOP of the review and edit screens.
+ *
+ * It used to be a toggle button at the very bottom of this editor, below every
+ * collapsible section, and entries describing real problems ("AC leaking in the
+ * master bedroom") were saved unflagged -- which keeps them out of the Báo Cáo
+ * inbox, since a diary entry reaches "Cần xử lý" by being flagged.
+ */
+export const FlagQuestion: React.FC<{
+  flagged: boolean;
+  onChange: (flagged: boolean) => void;
+}> = ({ flagged, onChange }) => (
+  <div
+    className={`rounded-card border-2 p-3.5 space-y-2.5 ${
+      flagged ? 'border-danger bg-danger-soft' : 'border-border-strong bg-card'
+    }`}
+  >
+    <p className="text-sm font-bold text-ink flex items-center gap-2">
+      <Flag className={`w-4 h-4 shrink-0 ${flagged ? 'text-danger fill-current' : 'text-ink-soft'}`} />
+      {t('Có vấn đề cần người xử lý không?')}
+    </p>
+    <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('Gắn cờ Cần Chú Ý')}>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={flagged}
+        onClick={() => onChange(true)}
+        className={`min-h-[44px] rounded-[10px] border text-sm font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+          flagged ? 'bg-danger text-white border-danger' : 'bg-card text-ink-soft border-border-subtle hover:border-danger'
+        }`}
+      >
+        <Flag className="w-4 h-4" />{t('Có — gắn cờ')}
+      </button>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={!flagged}
+        onClick={() => onChange(false)}
+        className={`min-h-[44px] rounded-[10px] border text-sm font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+          !flagged ? 'bg-accent text-accent-ink border-accent' : 'bg-card text-ink-soft border-border-subtle hover:border-accent'
+        }`}
+      >
+        <Check className="w-4 h-4" />{t('Không')}
+      </button>
+    </div>
+    <p className="text-xs text-ink-soft">
+      {t('Mục gắn cờ sẽ vào danh sách "Cần xử lý" ở Báo Cáo, để giao người và theo dõi đến khi xong.')}
+    </p>
+  </div>
+);
+
 export const ExtractionEditor: React.FC<{
   value: ExtractedData;
   onChange: React.Dispatch<React.SetStateAction<ExtractedData>>;
-}> = ({ value: extraction, onChange: setExtraction }) => {
+  /** The flag is asked at the top of the screen with FlagQuestion instead. */
+  hideFlag?: boolean;
+}> = ({ value: extraction, onChange: setExtraction, hideFlag }) => {
   const updateMaterial = (idx: number, field: string, value: string) => {
     setExtraction((prev) => ({
       ...prev,
@@ -368,6 +422,8 @@ export const ExtractionEditor: React.FC<{
         />
       </CollapsibleSection>
 
+      {!hideFlag && (
+        <>
       {/* Flag */}
       <button
         onClick={() => setExtraction((p) => ({ ...p, is_flagged: !p.is_flagged }))}
@@ -383,6 +439,8 @@ export const ExtractionEditor: React.FC<{
         </span>
       </button>
       <p className="text-xs text-ink-soft -mt-2">{t('Mục gắn cờ sẽ tự vào danh sách To-Do tuần và phần "Cần chú ý" của báo cáo ngày.')}</p>
+        </>
+      )}
     </>
   );
 };
