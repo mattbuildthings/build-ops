@@ -21,7 +21,7 @@ import {
   Image as ImageIcon
 } from 'lucide-react';
 import { ExtractedData, Project, UserProfile, Weather } from '../lib/types';
-import { blobToBase64, createEntry, uploadMediaToSupabase } from '../lib/offlineStore';
+import { createEntry, uploadMediaToSupabase } from '../lib/offlineStore';
 import { ReceiptCaptureModal } from '../components/ReceiptCaptureModal';
 import { downscaleImage, PHOTO_MAX_EDGE } from '../lib/imageScale';
 import { canShareFiles, saveFilesToDevice } from '../lib/saveToDevice';
@@ -34,7 +34,7 @@ import {
   type ExpenseFormMode
 } from '../components/ExpenseFormModal';
 import { addToOfflineQueue } from '../lib/offlineDb';
-import { analyzeAudio, extractFromText } from '../lib/geminiFallback';
+import { analyzeRecording, extractFromText } from '../lib/geminiFallback';
 import { getNextLogNumber, canWrite, displayName } from '../lib/session';
 import { fetchWeather, formatWeather, isAdverseWeather } from '../lib/weather';
 import { Toast } from '../components/Toast';
@@ -76,6 +76,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  /** Storage path of audioBlob once the AI step has uploaded it (reused on save). */
+  const [uploadedVoicePath, setUploadedVoicePath] = useState<string | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
 
@@ -218,7 +220,11 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
         mimeType = 'audio/ogg';
       }
 
-      const mediaRecorder = new MediaRecorder(stream, { mimeType });
+      // 32kbps is plenty for speech and keeps a several-minute memo to a
+      // few MB. Browsers default to 128kbps+ for AAC, four times the size for
+      // no gain in what the AI can hear -- and more to push up a site
+      // connection. A browser that ignores the hint just records larger.
+      const mediaRecorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32_000 });
       mediaRecorderRef.current = mediaRecorder;
 
       mediaRecorder.ondataavailable = (event) => {
@@ -228,6 +234,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       mediaRecorder.onstop = () => {
         const finalBlob = new Blob(audioChunksRef.current, { type: mimeType });
         setAudioBlob(finalBlob);
+        setUploadedVoicePath(null);
         setAudioUrl(URL.createObjectURL(finalBlob));
         stream.getTracks().forEach((track) => track.stop());
       };
@@ -253,6 +260,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
 
   const clearAudio = () => {
     setAudioBlob(null);
+    setUploadedVoicePath(null);
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     setAudioUrl(null);
     setRecordingTime(0);
@@ -384,8 +392,9 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
 
     setIsAnalyzing(true);
     try {
-      const base64 = await blobToBase64(audioBlob);
-      const result = await analyzeAudio(base64, audioBlob.type);
+      const result = await analyzeRecording(audioBlob);
+      // Kept even on failure: the upload worked, so saving can reuse it.
+      if (result.audioPath) setUploadedVoicePath(result.audioPath);
 
       if (result.error) throw new Error(result.error);
 
@@ -466,8 +475,10 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
     try {
       const logNumber = await getNextLogNumber(activeProject);
 
-      let voiceUrl: string | null = null;
-      if (audioBlob) {
+      // The AI step already uploaded this recording; reuse that copy rather
+      // than uploading the same file a second time.
+      let voiceUrl: string | null = uploadedVoicePath;
+      if (audioBlob && !voiceUrl) {
         voiceUrl = await uploadMediaToSupabase(audioBlob, 'voice-memos', 'voice.mp4');
       }
 
