@@ -137,3 +137,52 @@ export async function updateTodo(
   const { error } = await supabase.from('todo_items').update(patch).eq('id', id);
   if (error) throw error;
 }
+
+/** The entry's to-do, if it has one (open, done or dismissed). */
+export async function fetchTodoForEntry(entryId: string): Promise<TodoItem | null> {
+  const { data, error } = await supabase.from('todo_items').select('*').eq('entry_id', entryId).maybeSingle();
+  if (error) {
+    console.warn('Could not load the entry to-do:', error);
+    return null;
+  }
+  return (data as TodoItem) ?? null;
+}
+
+/**
+ * "Thêm vào Cần xử lý": puts a diary entry on the Báo Cáo inbox without
+ * flagging -- or otherwise editing -- the entry itself, so it works on a
+ * filed, locked entry too (todo_items is a separate table; the lock trigger
+ * guards diary_entries only). One to-do per entry (unique entry_id): an
+ * existing one that was marked done or dismissed is reopened, keeping its
+ * text, assignee and due date.
+ */
+export async function addEntryToInbox(entry: DiaryEntry): Promise<TodoItem> {
+  const existing = await fetchTodoForEntry(entry.id);
+  if (existing) {
+    const { data, error } = await supabase
+      .from('todo_items')
+      .update({ is_done: false, dismissed: false })
+      .eq('id', existing.id)
+      .select()
+      .single();
+    if (error) throw error;
+    return data as TodoItem;
+  }
+  const { data, error } = await supabase
+    .from('todo_items')
+    .insert({
+      entry_id: entry.id,
+      week_start: mondayOf(new Date()),
+      text:
+        entry.extracted_data?.summary_bullet ||
+        entry.extracted_data?.summary_vi ||
+        entry.transcription ||
+        t('Nhật ký cần xử lý'),
+      sort_order: 1000,
+      is_done: false
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  return data as TodoItem;
+}

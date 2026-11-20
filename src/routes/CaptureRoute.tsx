@@ -40,7 +40,7 @@ import { fetchWeather, formatWeather, isAdverseWeather } from '../lib/weather';
 import { Toast } from '../components/Toast';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { ExtractionEditor } from '../components/ExtractionEditor';
+import { ExtractionEditor, FlagQuestion } from '../components/ExtractionEditor';
 import { t } from '../lib/i18n';
 
 interface CaptureRouteProps {
@@ -71,6 +71,12 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   onGoToProjects
 }) => {
   const [phase, setPhase] = useState<Phase>('capture');
+  // Each phase starts at the top. The review screen opens from a button at the
+  // bottom of a long capture form, and without this a phone lands mid-review,
+  // past the flag question that has to be answered first.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [phase]);
 
   // Voice
   const [isRecording, setIsRecording] = useState(false);
@@ -416,8 +422,19 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
     try {
       const result = await extractFromText(transcript);
       if (result.error) throw new Error(result.error);
-      setExtraction({ ...emptyExtraction(), ...(result.extracted_data || {}) });
-      showToast(t('Đã trích xuất lại theo văn bản đã sửa.'), 'success');
+      // A flag the person already set is kept even if the AI would not raise
+      // one; the AI can add a flag, never silently remove theirs.
+      setExtraction((prev) => ({
+        ...emptyExtraction(),
+        ...(result.extracted_data || {}),
+        is_flagged: Boolean(prev.is_flagged || result.extracted_data?.is_flagged)
+      }));
+      showToast(
+        result.extracted_data?.is_flagged
+          ? t('AI đã phân tích và đề xuất gắn cờ Cần chú ý.')
+          : t('AI đã phân tích nội dung.'),
+        'success'
+      );
     } catch (err: any) {
       showToast(t('Lỗi trích xuất lại: ') + (err.message || t('Thử lại')), 'error');
     } finally {
@@ -940,6 +957,13 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             </div>
           </div>
 
+          {/* The one question that decides whether this reaches someone's
+              to-do list. First on the screen, answered explicitly. */}
+          <FlagQuestion
+            flagged={Boolean(extraction.is_flagged)}
+            onChange={(flagged) => setExtraction((p) => ({ ...p, is_flagged: flagged }))}
+          />
+
           {/* Context summary */}
           <div className="card-alt p-3 space-y-1.5">
             <div className="flex items-center gap-2 text-sm font-bold text-ink">
@@ -964,14 +988,20 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
           {/* Transcript */}
           <div className="card p-4 space-y-2">
             <div className="flex items-center justify-between border-b border-border pb-2">
-              <h3 className="text-sm font-bold text-ink">{t('Văn bản ghi âm')}</h3>
+              <h3 className="text-sm font-bold text-ink">{audioBlob ? t('Văn bản ghi âm') : t('Nội dung nhật ký')}</h3>
               <Button
-                variant="secondary"
+                variant={audioBlob ? 'secondary' : 'primary'}
                 size="sm"
                 onClick={handleReExtract}
                 disabled={isReExtracting || !transcript.trim()}
-                icon={<RefreshCw className={`w-4 h-4 ${isReExtracting ? 'animate-spin' : ''}`} />}
-              >{t('Trích xuất lại')}</Button>
+                icon={
+                  audioBlob ? (
+                    <RefreshCw className={`w-4 h-4 ${isReExtracting ? 'animate-spin' : ''}`} />
+                  ) : (
+                    <Sparkles className={`w-4 h-4 ${isReExtracting ? 'animate-pulse' : ''}`} />
+                  )
+                }
+              >{isReExtracting ? t('Đang phân tích…') : audioBlob ? t('Trích xuất lại') : t('AI phân tích')}</Button>
             </div>
             <textarea
               value={transcript}
@@ -980,7 +1010,11 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
               placeholder={t('Không có ghi âm — bạn có thể gõ nội dung nhật ký ở đây.')}
               className="field w-full px-3 py-2.5 text-sm leading-relaxed resize-y"
             />
-            <p className="text-xs text-ink-soft">{t('Sửa tên vật tư, số lượng hoặc tên thợ nếu AI nghe nhầm, rồi bấm "Trích xuất lại".')}</p>
+            <p className="text-xs text-ink-soft">
+              {audioBlob
+                ? t('Sửa tên vật tư, số lượng hoặc tên thợ nếu AI nghe nhầm, rồi bấm "Trích xuất lại".')
+                : t('Gõ nội dung rồi bấm "AI phân tích": AI sẽ điền hạng mục, vật tư, nhân công và đề xuất gắn cờ nếu có vấn đề.')}
+            </p>
           </div>
 
           {/* Structured extraction — editable */}
@@ -990,7 +1024,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                 <Sparkles className="w-4 h-4 text-accent" />{t('AI đề xuất — bạn xác nhận')}</h3>
             </div>
 
-            <ExtractionEditor value={extraction} onChange={setExtraction} />
+            <ExtractionEditor value={extraction} onChange={setExtraction} hideFlag />
           </div>
 
           {/* Sign-off — a deliberate act, not just whoever happened to be

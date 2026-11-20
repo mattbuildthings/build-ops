@@ -220,6 +220,22 @@ const fixtures = {
       try {
         await click(tab);
         await shot(`${label}-${tab.replace(/\s+/g, '').toLowerCase()}`);
+        if (tab === 'Ghi Nhận') {
+          // Review screen for a photo-only capture (no recording needed):
+          // the flag question must be the first thing on it.
+          const png = Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+            'base64'
+          );
+          await page.locator('input[type="file"][multiple]').setInputFiles({ name: 'site.png', mimeType: 'image/png', buffer: png });
+          await page.waitForTimeout(800);
+          await page.getByRole('button', { name: 'Xử lý AI & Kiểm tra', exact: false }).click();
+          await page.waitForTimeout(600);
+          await shot(`${label}-ghinhan-review`);
+          if (!(await page.getByText('Có vấn đề cần người xử lý không?').count())) errors.push('flag question missing on the review screen');
+          await page.getByRole('button', { name: 'Quay lại', exact: true }).click();
+          await page.waitForTimeout(300);
+        }
         if (tab === 'Tài Chính') {
           for (const ft of FINANCE_TABS) {
             await page.getByRole('tab', { name: ft, exact: true }).click();
