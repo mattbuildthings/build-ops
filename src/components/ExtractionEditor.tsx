@@ -4,6 +4,8 @@ import type { ExtractedData } from '../lib/types';
 import { Button } from './ui/Button';
 import { CollapsibleSection } from './CollapsibleSection';
 import { t } from '../lib/i18n';
+import { DIARY_CATEGORIES, normalizeDiaryCategory } from '../lib/diaryCategories';
+import { diaryCategoryText } from '../lib/diaryCategoryText';
 
 /**
  * Editor for an entry's AI-extracted content: category, materials, labour,
@@ -15,7 +17,6 @@ import { t } from '../lib/i18n';
  * React-style setter.
  */
 
-export const CATEGORIES = [t('Ép cọc'), t('Bê tông'), t('Thợ nề'), t('Xây tô'), t('Điện nước'), t('Vật tư'), t('An toàn'), t('Khác')];
 
 interface RowField {
   key: string;
@@ -171,13 +172,13 @@ export const ExtractionEditor: React.FC<{
         <label htmlFor="cat" className="block text-sm font-bold text-ink mb-1">{t('Hạng mục')}</label>
         <select
           id="cat"
-          value={extraction.category}
+          value={normalizeDiaryCategory(extraction.category)}
           onChange={(e) => setExtraction((p) => ({ ...p, category: e.target.value }))}
           className="field w-full px-3 py-2.5 text-sm font-bold cursor-pointer"
         >
-          {Array.from(new Set([extraction.category, ...CATEGORIES])).map((c) => (
+          {DIARY_CATEGORIES.map((c) => (
             <option key={c} value={c}>
-              {c}
+              {diaryCategoryText(c)}
             </option>
           ))}
         </select>

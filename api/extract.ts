@@ -6,6 +6,7 @@ import {
   MAX_TRANSCRIPT_CHARS
 } from '../src/lib/geminiConfig.js';
 import { bumpAiUsage, readAccessToken, requireUser } from '../src/lib/serverSupabase.js';
+import { diaryCategoryPromptLines, normalizeDiaryCategory } from '../src/lib/diaryCategories.js';
 
 // Deterministic trigger word check helper
 function removeVietnameseDiacritics(str: string): string {
@@ -89,12 +90,15 @@ Hãy phân tích đoạn nhật ký công trình sau và trích xuất dữ li�
 VĂN BẢN:
 "${transcription}"
 
+HẠNG MỤC ("category"): chọn ĐÚNG MỘT tên trong danh sách sau, chép nguyên văn:
+${diaryCategoryPromptLines()}
+
 CHỈ điền các mục dưới đây (delays, deliveries, equipment, visitors, safety, quantities)
 nếu văn bản có nhắc tới -- để mảng rỗng [] hoặc bỏ trống nếu không có, đừng suy diễn.
 
 YÊU CẦU TRẢ VỀ JSON THUẦN TÚY (không kèm markdown):
 {
-  "category": "Ép cọc / Bê tông / Thợ nề / Xây tô / Điện nước / Vật tư / Khác",
+  "category": "Một tên trong danh sách HẠNG MỤC ở trên",
   "materials": [
     { "item": "Tên vật tư", "quantity": "Số lượng", "unit": "Đơn vị", "note": "Ghi chú" }
   ],
@@ -158,6 +162,9 @@ YÊU CẦU TRẢ VỀ JSON THUẦN TÚY (không kèm markdown):
         code: 'malformed_ai_response'
       });
     }
+
+    // The category must be one of the fixed list, whatever the model wrote.
+    extractedData.category = normalizeDiaryCategory(extractedData.category);
 
     // Deterministic trigger word check
     const triggerCheck = checkTriggerWords(transcription);

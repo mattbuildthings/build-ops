@@ -57,6 +57,8 @@ import { ReceiptCaptureModal } from '../components/ReceiptCaptureModal';
 import { ExpenseFormModal, type ExpenseDraft, type ExpenseFormMode } from '../components/ExpenseFormModal';
 import { formatWeather } from '../lib/weather';
 import { t } from '../lib/i18n';
+import { DIARY_CATEGORIES, normalizeDiaryCategory, type DiaryCategory } from '../lib/diaryCategories';
+import { diaryCategoryText } from '../lib/diaryCategoryText';
 
 interface DiaryRouteProps {
   entries: DiaryEntry[];
@@ -153,13 +155,18 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
     return map;
   }, [projects]);
 
-  const availableCategories = useMemo(() => {
-    const categories = new Set<string>();
-    entries.forEach((e) => {
-      if (e.extracted_data?.category) categories.add(e.extracted_data.category);
-    });
-    return Array.from(categories);
-  }, [entries]);
+  // The fixed list (lib/diaryCategories.ts), always in the same order, with
+  // how many entries each has. Old wordings are mapped onto the list here.
+  const availableCategories: DiaryCategory[] = [...DIARY_CATEGORIES];
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<DiaryCategory, number>();
+    for (const e of entries) {
+      if (scopeToActiveProject && activeProject && e.entry_meta?.project_id !== activeProject.id) continue;
+      const c = normalizeDiaryCategory(e.extracted_data?.category);
+      counts.set(c, (counts.get(c) ?? 0) + 1);
+    }
+    return counts;
+  }, [entries, scopeToActiveProject, activeProject]);
 
   const filteredEntries = useMemo(() => {
     return entries.filter((entry) => {
@@ -169,13 +176,13 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
         if (entry.entry_meta?.project_id !== activeProject.id) return false;
       }
 
-      const textToMatch = `${entry.transcription || ''} ${entry.extracted_data?.category || ''} ${
+      const textToMatch = `${entry.transcription || ''} ${diaryCategoryText(entry.extracted_data?.category)} ${
         entry.extracted_data?.summary_vi || ''
       } ${entry.entry_meta?.log_number || ''} ${displayName(profiles[entry.created_by || ''])}`;
 
       if (searchQuery && !matchVietnameseSearch(textToMatch, searchQuery)) return false;
 
-      if (selectedCategory !== 'all' && entry.extracted_data?.category !== selectedCategory) return false;
+      if (selectedCategory !== 'all' && normalizeDiaryCategory(entry.extracted_data?.category) !== selectedCategory) return false;
       if (selectedStatus !== 'all' && entry.status !== selectedStatus) return false;
 
       if (flaggedOnly) {
@@ -333,7 +340,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
   const draftFromEntry = (entry: DiaryEntry): EntryEditDraft => ({
     transcription: entry.transcription || '',
     workDate: entry.entry_meta?.work_date || '',
-    extracted: editableExtraction(entry.extracted_data, t('Khác'))
+    extracted: editableExtraction(entry.extracted_data, 'Khác')
   });
 
   const startEditing = (entry: DiaryEntry) => {
@@ -832,7 +839,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
             >
               <option value="all">{t('Tất cả hạng mục')}</option>
               {availableCategories.map((cat) => (
-                <option key={cat} value={cat}>{cat}</option>
+                <option key={cat} value={cat}>{diaryCategoryText(cat)} ({categoryCounts.get(cat) ?? 0})</option>
               ))}
             </select>
           </div>
@@ -923,7 +930,8 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
           </Chip>
           {availableCategories.map((cat) => (
             <Chip key={cat} active={selectedCategory === cat} tone="accent" onClick={() => setSelectedCategory(cat)}>
-              {cat}
+              {diaryCategoryText(cat)}
+              <span className="font-normal opacity-70">{categoryCounts.get(cat) ?? 0}</span>
             </Chip>
           ))}
         </FilterGroup>
@@ -971,7 +979,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
               {group.items.map((entry) => {
                 const ext = entry.extracted_data;
-                const category = ext?.category || t('Chưa phân loại');
+                const category = ext ? diaryCategoryText(ext.category) : t('Chưa phân loại');
                 const meta = entry.entry_meta;
                 const locked = isEntryLocked(entry);
                 const author = profiles[entry.created_by || ''];
@@ -1386,7 +1394,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                     <div className="flex items-center justify-between text-sm font-bold">
                       <span className="text-ink">{t('Hạng mục')}</span>
                       <Badge tone="neutral" className="!h-auto !px-2.5 !py-0.5 !normal-case !tracking-normal">
-                        {activeEntry.extracted_data.category}
+                        {diaryCategoryText(activeEntry.extracted_data.category)}
                       </Badge>
                     </div>
 
