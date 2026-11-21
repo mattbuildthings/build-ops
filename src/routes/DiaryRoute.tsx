@@ -662,10 +662,10 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
     };
   }, [entries, scopeToActiveProject, activeProject]);
 
-  const STATUS_FILTERS: Array<{ id: string; label: string }> = [
-    { id: 'all', label: t('Tất cả') },
-    { id: 'draft', label: t('Bản nháp') },
-    { id: 'filed', label: t('Đã lưu kho') }
+  const STATUS_FILTERS: Array<{ id: string; label: string; hint: string }> = [
+    { id: 'all', label: t('Tất cả'), hint: t('Cả bản nháp và nhật ký đã lưu kho') },
+    { id: 'draft', label: t('Bản nháp'), hint: t('Chưa lưu kho — vẫn sửa được') },
+    { id: 'filed', label: t('Đã lưu kho'), hint: t('Đã lưu kho và khóa — chỉ admin sửa được') }
   ];
 
   // How many filters differ from the defaults; shown on the phone "Lọc" button.
@@ -883,71 +883,50 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
         </div>
       )}
 
-      {/* Desk filters: chips, all visible inside the toolbar card. */}
-      <div className="hidden lg:block space-y-2">
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+      {/* Desk filters: every chip visible (they wrap -- a sideways-scrolling
+          row with a hidden scrollbar cut categories off with no hint), and each
+          group labelled so it is clear what it filters. */}
+      <div className="hidden lg:block space-y-3">
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           {activeProject && (
-            <button
-              onClick={() => setScopeToActiveProject((v) => !v)}
-              className={`px-3 py-2 rounded-full text-sm font-bold shrink-0 border transition cursor-pointer ${
-                scopeToActiveProject
-                  ? 'bg-accent text-accent-ink border-accent'
-                  : 'bg-card text-ink-soft border-border-subtle hover:text-ink'
-              }`}
-            >
-              {activeProject.code || activeProject.name}
-            </button>
+            <FilterGroup label={t('Công trình')}>
+              <Chip active={scopeToActiveProject} tone="accent" onClick={() => setScopeToActiveProject(true)}
+                title={t('Chỉ nhật ký của công trình đang chọn')}>
+                {activeProject.code || activeProject.name}
+              </Chip>
+              <Chip active={!scopeToActiveProject} tone="accent" onClick={() => setScopeToActiveProject(false)}
+                title={t('Nhật ký của mọi công trình')}>
+                {t('Tất cả công trình')}
+              </Chip>
+            </FilterGroup>
           )}
 
-          <button
-            onClick={() => setFlaggedOnly((v) => !v)}
-            className={`px-3 py-2 rounded-full text-sm font-bold shrink-0 border transition cursor-pointer flex items-center gap-1.5 ${
-              flaggedOnly
-                ? 'bg-warning text-paper border-warning'
-                : 'bg-card text-ink-soft border-border-subtle hover:text-ink'
-            }`}
-          >
-            <Flag className="w-4 h-4" />{t('Cần chú ý')}</button>
+          <FilterGroup label={t('Trạng thái')}>
+            {STATUS_FILTERS.map((s) => (
+              <Chip key={s.id} active={selectedStatus === s.id} tone="ink" onClick={() => setSelectedStatus(s.id)} title={s.hint}>
+                {s.label}
+              </Chip>
+            ))}
+          </FilterGroup>
 
-          {STATUS_FILTERS.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => setSelectedStatus(s.id)}
-              className={`px-3 py-2 rounded-full text-sm font-bold shrink-0 border transition cursor-pointer ${
-                selectedStatus === s.id
-                  ? 'bg-ink text-paper border-ink'
-                  : 'bg-card text-ink-soft border-border-subtle hover:text-ink'
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
+          <FilterGroup label={t('Gắn cờ')}>
+            <Chip active={flaggedOnly} tone="warning" onClick={() => setFlaggedOnly((v) => !v)}
+              title={t('Chỉ hiện nhật ký được gắn cờ Cần chú ý')}>
+              <Flag className="w-4 h-4" />{t('Chỉ Cần chú ý')}
+            </Chip>
+          </FilterGroup>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
-          <button
-            onClick={() => setSelectedCategory('all')}
-            className={`px-3 py-2 rounded-full text-sm font-bold shrink-0 border transition cursor-pointer ${
-              selectedCategory === 'all'
-                ? 'bg-accent text-accent-ink border-accent'
-                : 'bg-card text-ink-soft border-border-subtle hover:text-ink'
-            }`}
-          >{t('Tất cả hạng mục')}</button>
-
+        <FilterGroup label={t('Hạng mục')}>
+          <Chip active={selectedCategory === 'all'} tone="accent" onClick={() => setSelectedCategory('all')}>
+            {t('Tất cả hạng mục')}
+          </Chip>
           {availableCategories.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-2 rounded-full text-sm font-bold shrink-0 border transition cursor-pointer ${
-                selectedCategory === cat
-                  ? 'bg-accent text-accent-ink border-accent'
-                  : 'bg-card text-ink-soft border-border-subtle hover:text-ink'
-              }`}
-            >
+            <Chip key={cat} active={selectedCategory === cat} tone="accent" onClick={() => setSelectedCategory(cat)}>
               {cat}
-            </button>
+            </Chip>
           ))}
-        </div>
+        </FilterGroup>
 
         <div className="grid grid-cols-2 gap-2 lg:max-w-md">
           <div>
@@ -1782,3 +1761,36 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
     </div>
   );
 };
+
+const FilterGroup: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <div>
+    <div className="text-[11px] font-bold uppercase tracking-wider text-ink-faint mb-1.5">{label}</div>
+    <div className="flex flex-wrap items-center gap-2">{children}</div>
+  </div>
+);
+
+const CHIP_ON = {
+  accent: 'bg-accent text-accent-ink border-accent',
+  ink: 'bg-ink text-paper border-ink',
+  warning: 'bg-warning text-paper border-warning'
+} as const;
+
+const Chip: React.FC<{
+  active: boolean;
+  tone: keyof typeof CHIP_ON;
+  onClick: () => void;
+  title?: string;
+  children: React.ReactNode;
+}> = ({ active, tone, onClick, title, children }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    title={title}
+    aria-pressed={active}
+    className={`px-3 py-2 rounded-full text-sm font-bold border transition cursor-pointer flex items-center gap-1.5 ${
+      active ? CHIP_ON[tone] : 'bg-card text-ink-soft border-border-subtle hover:text-ink'
+    }`}
+  >
+    {children}
+  </button>
+);
