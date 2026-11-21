@@ -169,6 +169,14 @@ Its priority flags and drag order live in `inbox_item_state`, keyed
 "dự kiến" and never counted as spent or committed. Công Trình is reached from
 the project picker, the daily digest from Nhật Ký.
 
+Phase 7 (2026-11-21) made Đối Tác one list. "Thêm đối tác" writes a
+`project_contacts` row: name (must match invoices exactly), `role` used as the
+note shown after the name — "Bob Vu (Paint)" via `contactDisplayName` — a
+`kind` (one of the four groups; overrides the group inferred from spend) and an
+http(s)-only `link` (`safeLink`; the DB CHECK enforces the same). Search is
+accent-insensitive over name, note and phone (`vendorMatches`). The invoice and
+quote forms load partner names as suggestions so new rows reconcile.
+
 **There is no cron.** `/api/generate-digest` is caller-driven. A `vercel.json`
 cron used to fire at 14:00 UTC and was rejected on every run, because Vercel
 crons send no `Authorization` header. It was deleted rather than given

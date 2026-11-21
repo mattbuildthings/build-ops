@@ -240,9 +240,15 @@ export interface TodoItem {
 export interface ProjectContact {
   id: string;
   project_id: string;
+  /** The real name. Invoices and quotes match on this, exactly. */
   name: string;
+  /** Short note shown after the name -- usually what they sell: "Bob Vu (Paint)". */
   role?: string | null;
   phone?: string | null;
+  /** Which Đối Tác group: 'crew' | 'materials' | 'ffe' | 'other'. */
+  kind?: 'crew' | 'materials' | 'ffe' | 'other' | null;
+  /** Website / Facebook / Zalo / shop page; http(s) only (DB check). */
+  link?: string | null;
   created_at?: string;
 }
 

@@ -1,5 +1,7 @@
 import type { ExpenseCategory } from './expenseTypes';
 import type { Expense, VendorQuotation } from './expenses';
+import type { ProjectContact } from './types';
+import { removeVietnameseDiacritics } from './vietnamese';
 
 /**
  * Vendors for the Đối Tác tab, derived -- there is no vendor table. A vendor
@@ -25,9 +27,47 @@ export function groupForCategory(c: ExpenseCategory): VendorGroup {
   return 'other';
 }
 
+/** "Bob Vu (Paint)" -- the name plus its note, wherever a partner is shown. */
+export function contactDisplayName(c: Pick<ProjectContact, 'name' | 'role'>): string {
+  const note = c.role?.trim();
+  return note ? `${c.name} (${note})` : c.name;
+}
+
+/**
+ * Only http(s) links are ever rendered as clickable (the database enforces
+ * the same). Returns the URL to use, or null. A bare "facebook.com/..." gets
+ * https:// added, since that is what people paste.
+ */
+export function safeLink(raw: string | null | undefined): string | null {
+  const v = raw?.trim();
+  if (!v) return null;
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(v) ? v : `https://${v}`;
+  try {
+    const u = new URL(withScheme);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    if (!u.hostname.includes('.')) return null;
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** Short label for a link: its host without "www.", e.g. "facebook.com". */
+export function linkLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
 export interface VendorSummary {
   name: string;
+  /** name + note when a partner record exists, else just the name. */
+  displayName: string;
   group: VendorGroup;
+  /** The hand-entered partner record for this name, when there is one. */
+  contact?: ProjectContact;
   paid: number;
   invoiceCount: number;
   /** Sum of SIGNED contracts. */
@@ -43,7 +83,14 @@ export interface VendorSummary {
   quotes: VendorQuotation[];
 }
 
-export function buildVendors(expenses: Expense[], quotes: VendorQuotation[]): VendorSummary[] {
+export function buildVendors(
+  expenses: Expense[],
+  quotes: VendorQuotation[],
+  contacts: ProjectContact[] = []
+): VendorSummary[] {
+  // A partner added by hand is the same vendor as invoices / quotes under the
+  // same exact name; one added before any invoice still gets a card.
+  const contactByName = new Map(contacts.map((c) => [c.name, c]));
   const byName = new Map<string, { ex: Expense[]; q: VendorQuotation[] }>();
   const slot = (name: string) => {
     let s = byName.get(name);
@@ -52,6 +99,7 @@ export function buildVendors(expenses: Expense[], quotes: VendorQuotation[]): Ve
   };
   for (const e of expenses) if (!e.deletedAt && e.merchant.trim()) slot(e.merchant).ex.push(e);
   for (const q of quotes) if (q.vendorName.trim()) slot(q.vendorName).q.push(q);
+  for (const c of contacts) if (c.name.trim()) slot(c.name);
 
   return [...byName.entries()]
     .map(([name, { ex, q }]) => {
@@ -64,9 +112,13 @@ export function buildVendors(expenses: Expense[], quotes: VendorQuotation[]): Ve
       const paid = ex.reduce((s, e) => s + e.amount, 0);
       const contracted = q.filter((x) => x.status === 'signed').reduce((s, x) => s + x.amount, 0);
       const dates = [...ex.map((e) => e.date), ...q.map((x) => x.date)].sort();
+      const contact = contactByName.get(name);
       return {
         name,
-        group: top ? groupForCategory(top) : 'other',
+        displayName: contact ? contactDisplayName(contact) : name,
+        // A type someone chose by hand wins over the one inferred from spend.
+        group: contact?.kind ?? (top ? groupForCategory(top) : 'other'),
+        contact,
         paid,
         invoiceCount: ex.length,
         contracted,
@@ -74,7 +126,7 @@ export function buildVendors(expenses: Expense[], quotes: VendorQuotation[]): Ve
         remaining: contracted - paid,
         overContract: contracted > 0 && paid > contracted,
         manDays: ex.reduce((s, e) => s + (e.manDays ?? 0), 0),
-        lastDate: dates[dates.length - 1] ?? '',
+        lastDate: dates[dates.length - 1] ?? contact?.created_at?.slice(0, 10) ?? '',
         expenses: [...ex].sort((a, b) => (a.date < b.date ? 1 : -1)),
         quotes: [...q].sort((a, b) => (a.date < b.date ? 1 : -1))
       };
@@ -98,4 +150,17 @@ export function recentVendorActivity(expenses: Expense[], quotes: VendorQuotatio
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (a.at < b.at ? 1 : -1)))
     .slice(0, limit)
     .map(({ at: _at, ...rest }) => rest as unknown as VendorActivity);
+}
+
+/**
+ * Đối Tác search: name, note ("what they sell") and phone, ignoring case and
+ * Vietnamese accents -- "son" finds "Sơn Hà" -- and spaces in phone numbers.
+ */
+export function vendorMatches(v: VendorSummary, query: string): boolean {
+  const q = removeVietnameseDiacritics(query);
+  if (!q) return true;
+  const text = removeVietnameseDiacritics(`${v.name} ${v.contact?.role ?? ''}`);
+  if (text.includes(q)) return true;
+  const digits = query.replace(/\D/g, '');
+  return digits.length >= 3 && (v.contact?.phone ?? '').replace(/\D/g, '').includes(digits);
 }

@@ -25,14 +25,25 @@ export async function fetchContacts(projectId: string): Promise<ProjectContact[]
 
 export async function saveContact(
   projectId: string,
-  c: { id?: string; name: string; role?: string; phone?: string }
+  c: {
+    id?: string;
+    name: string;
+    role?: string;
+    phone?: string;
+    kind?: ProjectContact['kind'];
+    link?: string | null;
+  }
 ): Promise<ProjectContact> {
-  const row = {
+  const row: Record<string, unknown> = {
     project_id: projectId,
     name: c.name.trim(),
     role: c.role?.trim() || null,
     phone: c.phone?.trim() || null
   };
+  // Only sent when the caller set them, so a quick add from a task (name and
+  // note only) never clears a type or link added on the Đối Tác screen.
+  if (c.kind !== undefined) row.kind = c.kind || null;
+  if (c.link !== undefined) row.link = c.link || null;
   const q = c.id
     ? supabase.from('project_contacts').update(row).eq('id', c.id).select().single()
     : supabase.from('project_contacts').insert(row).select().single();

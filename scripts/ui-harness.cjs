@@ -135,7 +135,7 @@ const fixtures = {
   ],
   inbox_item_state: [],
   project_contacts: [
-    { id: '44444444-4444-4444-4444-444444444444', project_id: PROJ, name: 'Anh Bình', role: 'Đội cốp pha', phone: '0903 123 456', created_at: '2026-11-01T00:00:00Z' }
+    { id: '44444444-4444-4444-4444-444444444444', project_id: PROJ, name: 'Anh Bình', role: 'Đội cốp pha', phone: '0903 123 456', kind: 'crew', link: 'https://www.facebook.com/copha.anhbinh', created_at: '2026-11-01T00:00:00Z' }
   ],
   daily_digests: [], ai_usage_counters: [], sync_logs: [],
   entry_revisions: [
@@ -253,10 +253,21 @@ const fixtures = {
           await page.getByRole('button', { name: 'Xem lịch sử', exact: true }).first().click();
           await page.waitForTimeout(300);
           await shot(`${label}-doitac-open`);
-          await page.getByRole('tab', { name: 'Người & đội', exact: false }).click();
-          await page.waitForTimeout(300);
-          await shot(`${label}-doitac-nguoi`);
-          await page.getByRole('tab', { name: 'Nhà cung cấp & thầu', exact: false }).click();
+          // Search matches the note ("what they sell"), ignoring accents.
+          const search = page.getByPlaceholder('Tìm tên, sản phẩm', { exact: false });
+          await search.fill('cop pha');
+          await page.waitForTimeout(200);
+          if (!(await page.getByText('Anh Bình', { exact: false }).count())) throw new Error('Đối Tác search by note found nothing');
+          await shot(`${label}-doitac-search`);
+          await search.fill('');
+          // The add-partner form.
+          await page.getByRole('button', { name: 'Thêm đối tác', exact: true }).first().click();
+          await page.locator('#partner-name').fill('Bob Vu');
+          await page.locator('#partner-note').fill('Sơn');
+          await page.waitForTimeout(200);
+          await shot(`${label}-doitac-form`);
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(200);
         }
         if (tab === 'Báo Cáo') {
           // Inbox: the to-do editor (assign to a team member or a Đối Tác person).
