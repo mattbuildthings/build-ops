@@ -120,6 +120,18 @@ The nine-code construction expense taxonomy (`phần_thô_vật_tư`,
 `hoàn_thiện_nhân_công`, …) is the shared vocabulary for both expenses and
 voice-note extraction. Keep them emitting the same codes.
 
+**Diary categories are one fixed list**, `src/lib/diaryCategories.ts`: Xây thô ·
+Xây hoàn thiện · Điện nước (MEP) · Vật tư · Thiết bị / Máy móc · An toàn lao
+động (HSE) · Tiến độ / Thời tiết · Khác. The extract prompt is built from it,
+`/api/extract` passes whatever the model returns through
+`normalizeDiaryCategory`, and the editor and Nhật Ký chips list exactly it.
+There used to be three lists (prompt, editor, whatever old rows held) and the
+filter built its chips from the values it found, so each new AI wording became
+a new chip. Old wordings are mapped **at read time**, not rewritten — most old
+entries are filed and locked. Always store the Vietnamese name; the editor once
+stored `t('Khác')`, i.e. "Other" in English mode. These are NOT the nine-code
+expense taxonomy, which budgets money.
+
 ## Working across two machines
 
 Developed from both a MacBook Air and a Windows PC. `.nvmrc`, `.gitattributes`

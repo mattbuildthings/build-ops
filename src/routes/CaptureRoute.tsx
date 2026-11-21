@@ -54,7 +54,7 @@ interface CaptureRouteProps {
 const MAX_PHOTOS = 10;
 
 const emptyExtraction = (): ExtractedData => ({
-  category: t('Khác'),
+  category: 'Khác',
   materials: [],
   labor: [],
   summary_bullet: '',
