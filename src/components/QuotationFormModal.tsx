@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from '../lib/expenseTypes';
 import { categoryLabel } from '../lib/expenseLabels';
@@ -15,6 +15,8 @@ import { Dialog } from './ui/Dialog';
 import { Input } from './ui/Input';
 import { Select } from './ui/Select';
 import { t } from '../lib/i18n';
+import type { ProjectContact } from '../lib/types';
+import { fetchContacts } from '../lib/inboxData';
 
 /**
  * Record a vendor contract or quotation.
@@ -84,6 +86,10 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [contacts, setContacts] = useState<ProjectContact[]>([]);
+  useEffect(() => {
+    void fetchContacts(projectId).then(setContacts);
+  }, [projectId]);
 
   /** Distinct merchants already in the ledger, most-spent first. */
   const knownVendors = useMemo(() => {
@@ -92,8 +98,11 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
       if (e.deletedAt || !e.merchant.trim()) continue;
       totals.set(e.merchant, (totals.get(e.merchant) ?? 0) + e.amount);
     }
-    return [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
-  }, [expenses]);
+    const fromLedger = [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+    // Partners first: a name typed on Đối Tác is the one to match.
+    const fromPartners = contacts.map((c) => c.name).filter((n) => n.trim());
+    return [...new Set([...fromPartners, ...fromLedger])];
+  }, [expenses, contacts]);
 
   const amount = parseVnd(amountStr);
   const trimmed = vendorName.trim();

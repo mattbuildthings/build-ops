@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, FilePlus, HardHat, Pencil, Phone, Search, Trash2, UserPlus, Users } from 'lucide-react';
+import { ChevronDown, ExternalLink, FilePlus, HardHat, Pencil, Phone, Search, Trash2, UserPlus, Users } from 'lucide-react';
 import type { Project, ProjectContact, UserProfile } from '../lib/types';
 import { fetchExpenses, fetchVendorQuotations, formatVnd, type Expense, type VendorQuotation } from '../lib/expenses';
-import { buildVendors, VENDOR_GROUPS, type VendorGroup } from '../lib/vendors';
-import { deleteContact, fetchContacts, saveContact } from '../lib/inboxData';
+import { buildVendors, linkLabel, safeLink, vendorMatches, VENDOR_GROUPS, type VendorGroup } from '../lib/vendors';
+import { PartnerFormModal } from '../components/PartnerFormModal';
+import { deleteContact, fetchContacts } from '../lib/inboxData';
 import { categoryLabel } from '../lib/expenseLabels';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -12,14 +13,15 @@ import { QuotationFormModal } from '../components/QuotationFormModal';
 import { getLanguage, t } from '../lib/i18n';
 
 /**
- * Đối Tác — everyone the project deals with.
+ * Đối Tác — everyone the project deals with, in one list.
  *
- *   Nhà cung cấp & thầu  derived from invoices and quotations (no vendor
- *                        table: a vendor IS a merchant / vendor name), in the
- *                        old app's four groups, with contract vs paid.
- *   Người & đội          people and crews who are not vendors and may not have
- *                        an app account (project_contacts). Assignable to
- *                        tasks in the Báo Cáo inbox.
+ * A partner card comes from any of three places, merged by exact name: an
+ * invoice merchant, a quotation vendor, or a partner record added by hand
+ * ("Thêm đối tác", project_contacts). The hand-added record supplies what
+ * invoices cannot: a note on what they sell ("Bob Vu (Paint)"), a type, a
+ * phone number and a link. Search covers name, note and phone. Grouped into
+ * the old app's four types, which map onto the nine budget categories
+ * (lib/vendors.ts), so Đối Tác and Tài Chính always reconcile.
  */
 
 interface PartnersRouteProps {
@@ -27,8 +29,6 @@ interface PartnersRouteProps {
   profile: UserProfile | null;
   onGoToProjects: () => void;
 }
-
-type View = 'vendors' | 'people';
 
 const initials = (name: string) =>
   name
@@ -43,7 +43,6 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
   const canWrite = profile?.role === 'admin' || profile?.role === 'user';
   const en = getLanguage() === 'en';
 
-  const [view, setView] = useState<View>('vendors');
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [quotes, setQuotes] = useState<VendorQuotation[]>([]);
   const [contacts, setContacts] = useState<ProjectContact[]>([]);
@@ -52,7 +51,7 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
   const [group, setGroup] = useState<VendorGroup | 'all'>('all');
   const [open, setOpen] = useState<string | null>(null);
   const [quoteForm, setQuoteForm] = useState<{ vendor?: string; existing?: VendorQuotation } | null>(null);
-  const [contactForm, setContactForm] = useState<{ id?: string; name: string; role: string; phone: string } | null>(null);
+  const [partnerForm, setPartnerForm] = useState<{ existing?: ProjectContact; lockedName?: string; defaultKind?: VendorGroup } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -72,12 +71,8 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
     void load();
   }, [load]);
 
-  const vendors = useMemo(() => buildVendors(expenses, quotes), [expenses, quotes]);
-  const visible = vendors.filter(
-    (v) =>
-      (group === 'all' || v.group === group) &&
-      (!search.trim() || v.name.toLowerCase().includes(search.trim().toLowerCase()))
-  );
+  const vendors = useMemo(() => buildVendors(expenses, quotes, contacts), [expenses, quotes, contacts]);
+  const visible = vendors.filter((v) => (group === 'all' || v.group === group) && vendorMatches(v, search));
   const totalPaid = vendors.reduce((s, v) => s + v.paid, 0);
   const overCount = vendors.filter((v) => v.overContract).length;
   const groupLabel = (g: VendorGroup) => {
@@ -85,20 +80,9 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
     return en ? x.en : t(x.vi);
   };
 
-  const submitContact = async () => {
-    if (!projectId || !contactForm || !contactForm.name.trim()) return;
-    try {
-      await saveContact(projectId, contactForm);
-      setContactForm(null);
-      setError(null);
-      void load();
-    } catch (err: any) {
-      setError(t('Không lưu được: ') + (err.message || ''));
-    }
-  };
-
+  /** Removes the partner record only; their invoices and quotes stay. */
   const removeContact = async (c: ProjectContact) => {
-    if (!window.confirm(`${t('Xóa')} ${c.name}?`)) return;
+    if (!window.confirm(`${t('Xóa thông tin đối tác')} ${c.name}? ${t('Hóa đơn và báo giá vẫn được giữ.')}`)) return;
     try {
       await deleteContact(c.id);
       void load();
@@ -123,7 +107,7 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
         <div>
           <h1 className="text-xl font-bold text-ink tracking-tight">{t('Đối Tác')}</h1>
           <p className="text-sm text-ink-faint mt-0.5">
-            {activeProject.name} · {t('nhà cung cấp, thầu, người & đội thi công')}
+            {activeProject.name} · {t('nhà cung cấp, thầu, thợ & đội thi công')}
           </p>
         </div>
         {canWrite && (
@@ -131,34 +115,18 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
             <Button variant="secondary" size="sm" onClick={() => setQuoteForm({})} icon={<FilePlus className="w-4 h-4" />}>
               {t('Thêm báo giá / hợp đồng')}
             </Button>
-            <Button variant="primary" size="sm" onClick={() => { setView('people'); setContactForm({ name: '', role: '', phone: '' }); }} icon={<UserPlus className="w-4 h-4" />}>
-              {t('Thêm người / đội')}
+            <Button variant="primary" size="sm" onClick={() => setPartnerForm({})} icon={<UserPlus className="w-4 h-4" />}>
+              {t('Thêm đối tác')}
             </Button>
           </div>
         )}
-      </div>
-
-      <div role="tablist" className="grid grid-cols-2 lg:inline-grid gap-1 p-1 rounded-[10px] bg-card-alt">
-        {([['vendors', t('Nhà cung cấp & thầu'), vendors.length], ['people', t('Người & đội'), contacts.length]] as const).map(([id, label, n]) => (
-          <button
-            key={id}
-            role="tab"
-            aria-selected={view === id}
-            onClick={() => setView(id)}
-            className={`h-9 px-3 lg:px-5 rounded-[8px] text-sm font-semibold whitespace-nowrap truncate transition cursor-pointer ${
-              view === id ? 'bg-card text-ink shadow-sm' : 'text-ink-soft hover:text-ink'
-            }`}
-          >
-            {label} <span className="text-ink-faint font-normal">({n})</span>
-          </button>
-        ))}
       </div>
 
       {error && <p className="text-sm text-danger">{error}</p>}
 
       {loading ? (
         <p className="text-sm text-ink-faint py-8 text-center">{t('Đang tải…')}</p>
-      ) : view === 'vendors' ? (
+      ) : (
         <>
           <div className="grid grid-cols-3 gap-2.5">
             <StatTile small label={t('Tổng đã trả')} value={formatVnd(totalPaid)} sub={`${vendors.length} ${t('đối tác')}`} />
@@ -172,7 +140,7 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder={t('Tìm đối tác…')}
+                placeholder={t('Tìm tên, sản phẩm, SĐT…')}
                 aria-label={t('Tìm đối tác')}
                 className="field w-full pl-9 pr-3 py-2.5 text-sm"
               />
@@ -197,7 +165,7 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
           {visible.length === 0 ? (
             <div className="bg-card border border-dashed border-border-subtle rounded-[12px] p-8 text-center text-sm text-ink-faint">
               {vendors.length === 0
-                ? t('Chưa có đối tác nào. Đối tác tự xuất hiện khi lưu hóa đơn hoặc nhập báo giá.')
+                ? t('Chưa có đối tác nào. Bấm "Thêm đối tác", hoặc đối tác sẽ tự xuất hiện khi lưu hóa đơn / nhập báo giá.')
                 : t('Không có đối tác nào khớp bộ lọc.')}
             </div>
           ) : (
@@ -213,14 +181,60 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
                           {initials(v.name)}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="font-bold text-ink truncate" title={v.name}>{v.name}</p>
+                          <p className="font-bold text-ink truncate" title={v.displayName}>
+                            {v.name}
+                            {v.contact?.role?.trim() && <span className="font-semibold text-accent"> ({v.contact.role.trim()})</span>}
+                          </p>
                           <p className="text-xs text-ink-faint">
                             {groupLabel(v.group)} · {v.invoiceCount} {t('hóa đơn')}
                             {v.quotes.length > 0 && ` · ${v.quotes.length} ${t('báo giá')}`}
                           </p>
                         </div>
                         {v.overContract && <Badge tone="danger">{t('Vượt HĐ')}</Badge>}
+                        {canWrite && (
+                          <div className="flex gap-1 shrink-0">
+                            <button
+                              className="icon-btn icon-btn-sm"
+                              aria-label={v.contact ? t('Sửa đối tác') : t('Thêm thông tin đối tác')}
+                              title={v.contact ? t('Sửa đối tác') : t('Thêm thông tin (ghi chú, loại, điện thoại, link)')}
+                              onClick={() =>
+                                setPartnerForm(
+                                  v.contact
+                                    ? { existing: v.contact }
+                                    : { lockedName: v.name, defaultKind: v.group }
+                                )
+                              }
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            {v.contact && (
+                              <button className="icon-btn icon-btn-sm hover:text-danger" aria-label={t('Xóa thông tin đối tác')} onClick={() => removeContact(v.contact!)}>
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
+                      {(v.contact?.phone || safeLink(v.contact?.link)) && (
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 mb-2.5 text-sm">
+                          {v.contact?.phone && (
+                            <span className="flex items-center gap-1.5 text-ink-soft select-all">
+                              <Phone className="w-3.5 h-3.5 shrink-0" />{v.contact.phone}
+                            </span>
+                          )}
+                          {safeLink(v.contact?.link) && (
+                            <a
+                              href={safeLink(v.contact?.link)!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center gap-1.5 font-semibold text-accent hover:underline min-w-0"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{linkLabel(safeLink(v.contact?.link)!)}</span>
+                            </a>
+                          )}
+                        </div>
+                      )}
                       <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-sm">
                         <dt className="text-ink-faint">{t('Giá trị hợp đồng')}</dt>
                         <dd className="font-mono tabular-nums text-right">{v.contracted > 0 ? formatVnd(v.contracted) : '—'}</dd>
@@ -313,77 +327,18 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
             </ul>
           )}
         </>
-      ) : (
-        <>
-          <p className="text-sm text-ink-soft">
-            {t('Người và đội không phải nhà cung cấp, có thể không có tài khoản — VD: đội cốp pha, giám sát, kiến trúc sư. Có thể giao việc cho họ ở Báo Cáo.')}
-          </p>
-          {contactForm && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void submitContact();
-              }}
-              className="bg-card border border-accent rounded-[12px] p-3.5 grid lg:grid-cols-[1fr_1fr_1fr_auto] gap-2 items-end"
-            >
-              <label className="text-xs font-bold text-ink-soft flex flex-col gap-1">
-                {t('Họ tên / tên đội')}
-                <input id="contact-name" autoFocus required value={contactForm.name} onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })} className="field px-3 py-2 text-sm font-normal" />
-              </label>
-              <label className="text-xs font-bold text-ink-soft flex flex-col gap-1">
-                {t('Vai trò')}
-                <input id="contact-role" value={contactForm.role} placeholder="Đội cốp pha" onChange={(e) => setContactForm({ ...contactForm, role: e.target.value })} className="field px-3 py-2 text-sm font-normal" />
-              </label>
-              <label className="text-xs font-bold text-ink-soft flex flex-col gap-1">
-                {t('Số điện thoại')}
-                <input id="contact-phone" type="tel" value={contactForm.phone} onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })} className="field px-3 py-2 text-sm font-normal" />
-              </label>
-              <div className="flex gap-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setContactForm(null)}>{t('Hủy')}</Button>
-                <Button type="submit" variant="primary" size="sm">{t('Lưu')}</Button>
-              </div>
-            </form>
-          )}
-          {contacts.length === 0 && !contactForm ? (
-            <div className="bg-card border border-dashed border-border-subtle rounded-[12px] p-8 text-center text-sm text-ink-faint">
-              {t('Chưa có người hay đội nào.')}
-              {canWrite && (
-                <div className="mt-3">
-                  <Button variant="primary" size="sm" onClick={() => setContactForm({ name: '', role: '', phone: '' })} icon={<UserPlus className="w-4 h-4" />}>
-                    {t('Thêm người / đội')}
-                  </Button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <ul className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
-              {contacts.map((c) => (
-                <li key={c.id} className="min-w-0 bg-card border border-border-subtle rounded-[12px] p-3.5 shadow-sm flex gap-3 items-start">
-                  <span className="w-9 h-9 rounded-full bg-accent text-accent-ink font-bold text-sm grid place-items-center shrink-0">{initials(c.name)}</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold text-ink truncate">{c.name}</p>
-                    {c.role && <p className="text-xs text-ink-faint">{c.role}</p>}
-                    {c.phone && (
-                      <p className="text-sm text-ink-soft mt-1 flex items-center gap-1 select-all">
-                        <Phone className="w-3.5 h-3.5" />{c.phone}
-                      </p>
-                    )}
-                  </div>
-                  {canWrite && (
-                    <div className="flex gap-1 shrink-0">
-                      <button className="icon-btn icon-btn-sm" aria-label={t('Sửa')} onClick={() => setContactForm({ id: c.id, name: c.name, role: c.role || '', phone: c.phone || '' })}>
-                        <Pencil className="w-4 h-4" />
-                      </button>
-                      <button className="icon-btn icon-btn-sm hover:text-danger" aria-label={t('Xóa')} onClick={() => removeContact(c)}>
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
+      )}
+
+      {partnerForm && projectId && (
+        <PartnerFormModal
+          projectId={projectId}
+          existing={partnerForm.existing}
+          lockedName={partnerForm.lockedName}
+          defaultKind={partnerForm.defaultKind}
+          takenNames={contacts.map((c) => c.name)}
+          onClose={() => setPartnerForm(null)}
+          onSaved={() => void load()}
+        />
       )}
 
       {quoteForm && projectId && (

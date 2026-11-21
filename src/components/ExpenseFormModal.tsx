@@ -10,6 +10,7 @@ import { Dialog } from './ui/Dialog';
 import { Input } from './ui/Input';
 import { Select } from './ui/Select';
 import { t } from '../lib/i18n';
+import { fetchContacts } from '../lib/inboxData';
 
 /**
  * One form for every way an expense is created or changed.
@@ -89,6 +90,10 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
 }) => {
   const [draft, setDraft] = useState<ExpenseDraft>(() => ({ ...emptyDraft(), ...initial }));
   const [saving, setSaving] = useState(false);
+  const [partnerNames, setPartnerNames] = useState<string[]>([]);
+  useEffect(() => {
+    void fetchContacts(projectId).then((cs) => setPartnerNames(cs.map((c) => c.name)));
+  }, [projectId]);
   const [error, setError] = useState<string | null>(null);
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
 
@@ -253,7 +258,12 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
           value={draft.merchant}
           onChange={(e) => set('merchant', e.target.value)}
           placeholder={t('ĐẠI LÝ XI MĂNG MINH ĐỨC')}
+          list="partner-names"
         />
+        {/* Partners added on Đối Tác, so a hand-typed merchant matches them exactly. */}
+        <datalist id="partner-names">
+          {partnerNames.map((n) => <option key={n} value={n} />)}
+        </datalist>
 
         <Select
           label={t('Hạng mục *')}

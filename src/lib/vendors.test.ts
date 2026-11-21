@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildVendors, groupForCategory, recentVendorActivity } from './vendors';
+import { buildVendors, contactDisplayName, groupForCategory, linkLabel, recentVendorActivity, safeLink, vendorMatches } from './vendors';
+import type { ProjectContact } from './types';
 import type { Expense, VendorQuotation } from './expenses';
 
 const ex = (merchant: string, category: any, amount: number, date: string, extra: Partial<Expense> = {}): Expense =>
@@ -48,5 +49,45 @@ describe('recentVendorActivity', () => {
       2
     );
     expect(out.map((x) => `${x.kind}:${x.vendor}`)).toEqual(['invoice:B', 'quote:C']);
+  });
+});
+
+const contact = (name: string, extra: Partial<ProjectContact> = {}): ProjectContact =>
+  ({ id: `c-${name}`, project_id: 'p', name, created_at: '2026-11-21T00:00:00Z', ...extra }) as ProjectContact;
+
+describe('partners (project_contacts) in the vendor list', () => {
+  it('shows the note after the name', () => {
+    expect(contactDisplayName({ name: 'Bob Vu', role: 'Paint' })).toBe('Bob Vu (Paint)');
+    expect(contactDisplayName({ name: 'Bob Vu', role: '  ' })).toBe('Bob Vu');
+  });
+
+  it('merges a partner with invoices under the same exact name, and lists one with none', () => {
+    const vs = buildVendors(
+      [ex('Bob Vu', 'hoàn_thiện_nhân_công', 500, '2026-11-10')],
+      [],
+      [contact('Bob Vu', { role: 'Paint', kind: 'materials' }), contact('Sơn Hà', { kind: 'materials', role: 'Sơn nước' })]
+    );
+    const bob = vs.find((v) => v.name === 'Bob Vu')!;
+    expect(bob).toMatchObject({ displayName: 'Bob Vu (Paint)', group: 'materials', paid: 500, invoiceCount: 1 });
+    expect(vs.find((v) => v.name === 'Sơn Hà')).toMatchObject({ paid: 0, invoiceCount: 0, group: 'materials' });
+  });
+
+  it('searches name, note and phone, ignoring accents and spaces', () => {
+    const [son] = buildVendors([], [], [contact('Sơn Hà', { role: 'Sơn nước', phone: '0903 123 456' })]);
+    expect(vendorMatches(son, 'son ha')).toBe(true);
+    expect(vendorMatches(son, 'nuoc')).toBe(true);
+    expect(vendorMatches(son, '0903123')).toBe(true);
+    expect(vendorMatches(son, 'paint')).toBe(false);
+  });
+});
+
+describe('safeLink', () => {
+  it('accepts web links, adds https to a bare domain, rejects anything else', () => {
+    expect(safeLink('https://facebook.com/bobvu')).toBe('https://facebook.com/bobvu');
+    expect(safeLink('shopee.vn/son-ha')).toBe('https://shopee.vn/son-ha');
+    expect(safeLink('javascript:alert(1)')).toBeNull();
+    expect(safeLink('data:text/html,x')).toBeNull();
+    expect(safeLink('not a link')).toBeNull();
+    expect(linkLabel('https://www.facebook.com/bobvu')).toBe('facebook.com');
   });
 });
