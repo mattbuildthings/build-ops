@@ -15,7 +15,8 @@ import {
   ChevronDown,
   MapPin,
   Plus,
-  AlertTriangle
+  AlertTriangle,
+  User as UserIcon
 } from 'lucide-react';
 import { Project, roleLabel, UserProfile } from '../lib/types';
 import { initials } from '../lib/session';
@@ -47,6 +48,8 @@ interface NavbarProps {
   onAddExpense?: () => void;
   /** Jumps directly to Tài Chính → Ngân sách from the sidebar budget widget. */
   onOpenBudget?: () => void;
+  /** Opens self-service Profile & Password modal. */
+  onOpenProfile?: () => void;
   /** Returns false if the user cancels leaving an unsaved capture draft. */
   confirmLeave?: () => boolean;
 }
@@ -121,7 +124,7 @@ const OnlineStatusPill: React.FC<
 const HeaderControls: React.FC<
   Pick<
     NavbarProps,
-    'isOnline' | 'offlineQueue' | 'onRetryQueueItem' | 'profile' | 'onSignOut' | 'theme' | 'onToggleTheme' | 'confirmLeave' | 'onNavigate'
+    'isOnline' | 'offlineQueue' | 'onRetryQueueItem' | 'profile' | 'onSignOut' | 'theme' | 'onToggleTheme' | 'confirmLeave' | 'onNavigate' | 'onOpenProfile'
   > & { showStatus?: boolean }
 > = ({
   isOnline,
@@ -133,6 +136,7 @@ const HeaderControls: React.FC<
   onToggleTheme,
   confirmLeave,
   onNavigate,
+  onOpenProfile,
   showStatus = false
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -235,6 +239,20 @@ const HeaderControls: React.FC<
                 <p className="font-bold text-sm text-ink truncate">{profile.display_name || t('Không tên')}</p>
                 <p className="text-ink-faint mt-0.5">{roleLabel(profile.role)}</p>
               </div>
+              {onOpenProfile && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenProfile();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[10px] text-left font-semibold text-ink hover:bg-card-alt transition cursor-pointer whitespace-nowrap"
+                >
+                  <UserIcon className="w-4 h-4 text-accent shrink-0" />
+                  <span>{t('Hồ sơ & Mật khẩu')}</span>
+                </button>
+              )}
               <button
                 type="button"
                 role="menuitem"

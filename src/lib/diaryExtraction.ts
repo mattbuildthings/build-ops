@@ -51,6 +51,8 @@ Hãy phân tích đoạn nhật ký công trình sau và trích xuất dữ li�
 VĂN BẢN:
 "${transcription}"
 
+NGÔN NGỮ: GIỮ NGUYÊN NGÔN NGỮ GỐC của văn bản cho toàn bộ nội dung trích xuất (summary_bullet, materials, labor, delays, deliveries, equipment, visitors, safety, quantities). TUYỆT ĐỐI KHÔNG DỊCH (DO NOT TRANSLATE): nếu văn bản viết bằng tiếng Anh thì trả về tiếng Anh; viết bằng tiếng Việt thì trả về tiếng Việt; pha trộn ngôn ngữ thì giữ nguyên. Riêng trường "category" chọn đúng tên trong danh sách bên dưới.
+
 HẠNG MỤC ("category"): chọn ĐÚNG MỘT tên trong danh sách sau, chép nguyên văn:
 ${diaryCategoryPromptLines()}
 

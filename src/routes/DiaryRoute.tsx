@@ -29,7 +29,9 @@ import {
   History,
   Filter,
   Sparkles,
-  ListChecks
+  ListChecks,
+  Printer,
+  WifiOff
 } from 'lucide-react';
 import { DiaryEntry, EntryFlag, Project, UserProfile } from '../lib/types';
 import { supabase } from '../lib/supabase';
@@ -37,6 +39,8 @@ import { matchVietnameseSearch } from '../lib/vietnamese';
 import { Toast } from '../components/Toast';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { Dialog } from '../components/ui/Dialog';
+import { printDiaryReport, type DiaryExportMode } from '../lib/diaryExport';
 import { processAudioWithGemini } from '../lib/geminiFallback';
 import { removeFromOfflineQueue } from '../lib/offlineDb';
 import { canDeleteEntry, canEditEntry, canUnlockEntry, displayName, isEntryLocked } from '../lib/session';
@@ -69,6 +73,12 @@ interface DiaryRouteProps {
   /** Set when the to-do list's "view source entry" action fires; opens that entry's detail sheet once. */
   openEntryId?: string | null;
   onOpenEntryHandled?: () => void;
+  /** Pagination & offline cache props (Phase 4). */
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
+  offlineCachedAt?: string | null;
+  onRequestAllProjects?: () => void;
 }
 
 export const DiaryRoute: React.FC<DiaryRouteProps> = ({
@@ -80,7 +90,12 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
   activeProject,
   onRefresh,
   openEntryId,
-  onOpenEntryHandled
+  onOpenEntryHandled,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
+  offlineCachedAt = null,
+  onRequestAllProjects
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -96,7 +111,17 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
   const [entryToDelete, setEntryToDelete] = useState<DiaryEntry | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [retryingEntryId, setRetryingEntryId] = useState<string | null>(null);
+  const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
+  const [showExportDialog, setShowExportDialog] = useState(false);
+  const [exportMode, setExportMode] = useState<DiaryExportMode>('internal');
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [lightbox, setLightbox] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!scopeToActiveProject) {
+      onRequestAllProjects?.();
+    }
+  }, [scopeToActiveProject, onRequestAllProjects]);
 
   // "This photo is actually an invoice", on an entry that is already saved.
   // Capture-time conversion lives in CaptureRoute; this is the same journey
@@ -566,6 +591,79 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
     }
   };
 
+  const untranscribedDrafts = useMemo(
+    () =>
+      entries.filter((e) => {
+        if (scopeToActiveProject && activeProject && e.entry_meta?.project_id !== activeProject.id) return false;
+        return Boolean(e.voice_url) && !(e.transcription || '').trim();
+      }),
+    [entries, scopeToActiveProject, activeProject]
+  );
+
+  const handleTranscribeAll = async () => {
+    if (batchProgress || retryingEntryId || untranscribedDrafts.length === 0) return;
+    const queue = [...untranscribedDrafts];
+    setBatchProgress({ done: 0, total: queue.length });
+    let succeeded = 0;
+
+    for (let i = 0; i < queue.length; i++) {
+      const entry = queue[i];
+      setRetryingEntryId(entry.id);
+      try {
+        let result;
+        if (entry.voice_url!.startsWith('data:')) {
+          const match = entry.voice_url!.match(/^data:([^;]+);base64,/);
+          result = await processAudioWithGemini(entry.id, {
+            audioBase64: entry.voice_url!,
+            mimeType: match ? match[1] : 'audio/mp4'
+          });
+        } else {
+          const path = storagePathFor(entry.voice_url!);
+          if (path) {
+            result = await processAudioWithGemini(entry.id, { audioPath: path });
+          }
+        }
+        if (result && !result.error) succeeded += 1;
+      } catch {
+        /* continue with remaining drafts */
+      }
+      setBatchProgress({ done: i + 1, total: queue.length });
+      if (i < queue.length - 1) {
+        // Short breather between calls to stay friendly to free-tier rate limits.
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
+
+    setRetryingEntryId(null);
+    setBatchProgress(null);
+    onRefresh();
+    if (succeeded > 0) {
+      showToast(`${t('Đã chép lời')} ${succeeded}/${queue.length} ${t('bản ghi âm.')}`, 'success');
+    } else {
+      showToast(t('Không chép lời được bản ghi nào. Kiểm tra mạng rồi thử lại.'), 'error');
+    }
+  };
+
+  const handleExportPdf = async () => {
+    if (exportingPdf || filteredEntries.length === 0) return;
+    setExportingPdf(true);
+    try {
+      const dateRangeLabel =
+        startDate || endDate ? `${startDate || '…'} → ${endDate || '…'}` : undefined;
+      await printDiaryReport(filteredEntries, {
+        project: scopeToActiveProject ? activeProject : null,
+        profiles,
+        mode: exportMode,
+        dateRangeLabel
+      });
+      setShowExportDialog(false);
+    } catch (err: any) {
+      showToast(t('Không xuất được PDF: ') + (err?.message || t('Thử lại')), 'error');
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   /**
    * Turn a site photo on a saved entry into an invoice.
    *
@@ -720,7 +818,63 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
             {scopeToActiveProject && activeProject ? ` · ${activeProject.name}` : t(' · tất cả công trình')}
           </p>
         </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={onRefresh}
+            icon={<RefreshCw className="w-4 h-4" />}
+            aria-label={t('Làm mới')}
+            title={t('Làm mới')}
+          >
+            <span className="hidden sm:inline">{t('Làm mới')}</span>
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setShowExportDialog(true)}
+            disabled={filteredEntries.length === 0}
+            icon={<Printer className="w-4 h-4" />}
+          >
+            {t('Xuất PDF')}
+          </Button>
+        </div>
       </div>
+
+      {offlineCachedAt && (
+        <div className="rounded-[12px] bg-warning-soft border border-warning/30 px-3 py-2 flex items-center gap-2 text-xs text-ink">
+          <WifiOff className="w-4 h-4 text-warning shrink-0" />
+          <span>
+            {t('Chế độ ngoại tuyến — đang xem bản lưu lúc')}{' '}
+            <strong className="font-mono">
+              {new Date(offlineCachedAt).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}
+            </strong>
+          </span>
+        </div>
+      )}
+
+      {untranscribedDrafts.length > 0 && (
+        <div className="rounded-[12px] bg-accent-soft border border-accent/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs text-ink min-w-0">
+            <Sparkles className="w-4 h-4 text-accent shrink-0" />
+            <span>
+              <strong>{untranscribedDrafts.length}</strong> {t('bản ghi âm đồng bộ chưa được AI chép lời.')}
+            </span>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleTranscribeAll}
+            disabled={batchProgress !== null || retryingEntryId !== null}
+            icon={<RefreshCw className={`w-3.5 h-3.5 ${batchProgress ? 'animate-spin' : ''}`} />}
+          >
+            {batchProgress
+              ? `${t('Đang xử lý')} ${batchProgress.done}/${batchProgress.total}…`
+              : t('Chép lời tất cả')}
+          </Button>
+        </div>
+      )}
 
       {/* Desk KPI row, same tiles as Chi Phí. The two actionable ones are
           buttons that apply their filter. */}
@@ -750,7 +904,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
       </div>
 
       {/* Search + filters. One toolbar card at desk width, as on Chi Phí. */}
-      <div className="space-y-4 lg:space-y-3 lg:bg-surface lg:border lg:border-border lg:rounded-[12px] lg:p-3.5 lg:shadow-sm">
+      <div className="space-y-3 lg:bg-surface lg:border lg:border-border lg:rounded-[12px] lg:p-3.5 lg:shadow-sm">
       <div className="flex gap-2">
       <div className="relative flex-1 min-w-0">
         <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-soft" />
@@ -779,15 +933,56 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
           aria-expanded={showMobileFilters}
           className={`lg:hidden shrink-0 inline-flex items-center gap-1.5 px-3 rounded-[10px] border text-sm font-bold transition cursor-pointer ${
             showMobileFilters || activeFilterCount > 0
-              ? 'bg-accent text-accent-ink border-accent'
-              : 'bg-card text-ink border-border-strong'
+              ? 'bg-cta text-cta-ink border-cta'
+              : 'bg-paper text-ink border-border-strong'
           }`}
         >
           <Filter className="w-4 h-4" />
           {t('Lọc')}
           {activeFilterCount > 0 && (
-            <span className="bg-cta text-cta-ink rounded-full text-xs leading-5 px-1.5">{activeFilterCount}</span>
+            <span className="bg-paper text-cta rounded-full text-xs leading-5 px-1.5">{activeFilterCount}</span>
           )}
+        </button>
+      </div>
+
+      {/* Mobile quick-status pills: lets phone users see & filter Flagged / Drafts in 1 tap. */}
+      <div className="flex lg:hidden flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => {
+            setFlaggedOnly(false);
+            setSelectedStatus('all');
+          }}
+          className={`px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+            !flaggedOnly && selectedStatus === 'all'
+              ? 'bg-cta text-cta-ink border-cta'
+              : 'bg-paper text-ink border-border-strong'
+          }`}
+        >
+          {t('Tất cả')} ({kpi.total})
+        </button>
+        <button
+          type="button"
+          onClick={() => setFlaggedOnly((v) => !v)}
+          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+            flaggedOnly
+              ? 'bg-cta text-cta-ink border-cta'
+              : 'bg-paper text-ink border-border-strong'
+          }`}
+        >
+          <Flag className="w-3.5 h-3.5" />
+          <span>{t('Cần chú ý')} ({kpi.flagged})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSelectedStatus(selectedStatus === 'draft' ? 'all' : 'draft')}
+          className={`px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+            selectedStatus === 'draft'
+              ? 'bg-cta text-cta-ink border-cta'
+              : 'bg-paper text-ink border-border-strong'
+          }`}
+        >
+          {t('Bản nháp')} ({kpi.drafts})
         </button>
       </div>
 
@@ -1098,7 +1293,83 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
               })}
             </div>
           ))}
+
+          {hasMore && onLoadMore && (
+            <div className="pt-2 flex justify-center">
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={onLoadMore}
+                disabled={loadingMore}
+                icon={loadingMore ? <RefreshCw className="w-4 h-4 animate-spin" /> : undefined}
+              >
+                {loadingMore ? t('Đang tải thêm…') : t('Tải thêm nhật ký')}
+              </Button>
+            </div>
+          )}
         </div>
+      )}
+
+      {showExportDialog && (
+        <Dialog
+          title={t('Xuất báo cáo nhật ký (PDF)')}
+          onClose={() => !exportingPdf && setShowExportDialog(false)}
+          footer={
+            <>
+              <Button
+                variant="ghost"
+                onClick={() => setShowExportDialog(false)}
+                disabled={exportingPdf}
+              >
+                {t('Hủy')}
+              </Button>
+              <Button
+                variant="primary"
+                onClick={handleExportPdf}
+                disabled={exportingPdf}
+                icon={<Printer className="w-4 h-4" />}
+              >
+                {exportingPdf ? t('Đang chuẩn bị…') : t('In / Lưu PDF')}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-3 pb-1">
+            <p className="text-xs text-ink-soft">
+              {t('Sẽ xuất')} <strong>{filteredEntries.length}</strong> {t('nhật ký theo bộ lọc hiện tại.')}
+            </p>
+            <div className="grid gap-2">
+              <button
+                type="button"
+                onClick={() => setExportMode('internal')}
+                className={`p-3 rounded-[12px] border text-left transition cursor-pointer ${
+                  exportMode === 'internal'
+                    ? 'bg-accent-soft border-accent'
+                    : 'bg-paper border-border-strong hover:bg-card-alt'
+                }`}
+              >
+                <p className="text-sm font-bold text-ink">{t('Báo cáo nội bộ đầy đủ')}</p>
+                <p className="text-xs text-ink-soft mt-0.5">
+                  {t('Bao gồm toàn bộ nội dung, vật tư, nhân công, chậm trễ, an toàn, ảnh và dấu xác nhận.')}
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setExportMode('client')}
+                className={`p-3 rounded-[12px] border text-left transition cursor-pointer ${
+                  exportMode === 'client'
+                    ? 'bg-accent-soft border-accent'
+                    : 'bg-paper border-border-strong hover:bg-card-alt'
+                }`}
+              >
+                <p className="text-sm font-bold text-ink">{t('Báo cáo gửi chủ đầu tư')}</p>
+                <p className="text-xs text-ink-soft mt-0.5">
+                  {t('Bản gọn sạch gồm tóm tắt tiến độ, nhân công, vật tư, hình ảnh hiện trường; ẩn cờ cảnh báo nội bộ.')}
+                </p>
+              </button>
+            </div>
+          </div>
+        </Dialog>
       )}
 
       {/* Detail sheet */}

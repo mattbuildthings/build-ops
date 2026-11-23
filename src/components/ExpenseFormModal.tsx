@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Sparkles } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp, ExternalLink, Maximize2, Sparkles, X } from 'lucide-react';
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from '../lib/expenseTypes';
 import { categoryLabel } from '../lib/expenseLabels';
 import { createExpense, formatVnd, updateExpense, type Expense } from '../lib/expenses';
@@ -96,6 +96,8 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   }, [projectId]);
   const [error, setError] = useState<string | null>(null);
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
+  const [receiptExpanded, setReceiptExpanded] = useState(true);
+  const [zoomReceipt, setZoomReceipt] = useState(false);
 
   const path = imagePath ?? existing?.imagePath ?? null;
 
@@ -218,13 +220,74 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
         )}
 
         {receiptUrl && (
-          <a href={receiptUrl} target="_blank" rel="noreferrer" className="block">
+          <div className="rounded-[10px] border border-border bg-card-alt overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-border/70">
+              <button
+                type="button"
+                onClick={() => setReceiptExpanded((v) => !v)}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-ink cursor-pointer"
+              >
+                {receiptExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                <span>{receiptExpanded ? t('Ẩn ảnh hóa đơn') : t('Xem ảnh hóa đơn')}</span>
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setZoomReceipt(true)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline cursor-pointer"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  <span>{t('Phóng to')}</span>
+                </button>
+                <a
+                  href={receiptUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center text-ink-soft hover:text-accent"
+                  title={t('Mở ảnh gốc')}
+                  aria-label={t('Mở ảnh gốc')}
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+            {receiptExpanded && (
+              <button
+                type="button"
+                onClick={() => setZoomReceipt(true)}
+                className="block w-full p-2 cursor-zoom-in"
+                aria-label={t('Phóng to')}
+              >
+                <img
+                  src={receiptUrl}
+                  alt={t('Hóa đơn')}
+                  className="w-full max-h-52 object-contain rounded-[6px] bg-paper"
+                />
+              </button>
+            )}
+          </div>
+        )}
+
+        {zoomReceipt && receiptUrl && (
+          <div
+            className="fixed inset-0 z-[70] bg-black/85 flex flex-col items-center justify-center p-4"
+            onClick={() => setZoomReceipt(false)}
+          >
+            <button
+              type="button"
+              onClick={() => setZoomReceipt(false)}
+              className="absolute top-4 right-4 w-10 h-10 rounded-full bg-paper/90 text-ink flex items-center justify-center shadow-lg cursor-pointer"
+              aria-label={t('Đóng')}
+            >
+              <X className="w-5 h-5" />
+            </button>
             <img
               src={receiptUrl}
               alt={t('Hóa đơn')}
-              className="w-full max-h-52 object-contain rounded-[8px] border-2 border-border bg-card-alt"
+              className="max-w-full max-h-[85vh] object-contain rounded-[10px]"
+              onClick={(e) => e.stopPropagation()}
             />
-          </a>
+          </div>
         )}
 
         {/* Amount — the field that matters most, so it leads and is biggest */}

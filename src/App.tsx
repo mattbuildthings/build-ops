@@ -1,18 +1,14 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { Navbar, DesktopTopbar, RouteId } from './components/Navbar';
 import { useProjectSnapshot } from './lib/projectSnapshot';
 import { AuthScreen } from './components/AuthScreen';
 import { CaptureRoute } from './routes/CaptureRoute';
-import { DiaryRoute } from './routes/DiaryRoute';
-import { ExpensesRoute } from './routes/ExpensesRoute';
-import { DashboardRoute } from './routes/DashboardRoute';
-import { PartnersRoute } from './routes/PartnersRoute';
 import type { FinanceTab } from './routes/ExpensesRoute';
-import { ProjectsRoute } from './routes/ProjectsRoute';
 import { DiaryEntry, Project, UserProfile } from './lib/types';
 import { supabase } from './lib/supabase';
 import { processOfflineQueue, retryOfflineQueueItem } from './lib/offlineStore';
 import { OfflineQueueItem, getOfflineQueue, migrateLegacyLocalStorageQueue } from './lib/offlineDb';
+import { readDiaryCache, saveDiaryCache } from './lib/offlineCache';
 import {
   fetchAllProfiles,
   fetchOrCreateProfile,
@@ -23,6 +19,17 @@ import {
 import { User } from '@supabase/supabase-js';
 import { t } from './lib/i18n';
 import { captureInviteTokenFromUrl, claimInvite, clearPendingInviteToken, getPendingInviteToken } from './lib/invites';
+
+const DiaryRoute = lazy(() => import('./routes/DiaryRoute').then((m) => ({ default: m.DiaryRoute })));
+const ExpensesRoute = lazy(() => import('./routes/ExpensesRoute').then((m) => ({ default: m.ExpensesRoute })));
+const DashboardRoute = lazy(() => import('./routes/DashboardRoute').then((m) => ({ default: m.DashboardRoute })));
+const PartnersRoute = lazy(() => import('./routes/PartnersRoute').then((m) => ({ default: m.PartnersRoute })));
+const ProjectsRoute = lazy(() => import('./routes/ProjectsRoute').then((m) => ({ default: m.ProjectsRoute })));
+const ProfileSettingsModal = lazy(() =>
+  import('./components/ProfileSettingsModal').then((m) => ({ default: m.ProfileSettingsModal }))
+);
+
+const DIARY_PAGE_SIZE = 60;
 
 const ROUTES: RouteId[] = ['capture', 'diary', 'expenses', 'partners', 'reports', 'projects'];
 // Keeps the siteop_ prefix on purpose: renaming the key would silently
@@ -90,6 +97,10 @@ export function App() {
   const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
   const [offlineQueue, setOfflineQueue] = useState<OfflineQueueItem[]>([]);
   const [entries, setEntries] = useState<DiaryEntry[]>([]);
+  const [hasMoreEntries, setHasMoreEntries] = useState(false);
+  const [loadingMoreEntries, setLoadingMoreEntries] = useState(false);
+  const [diaryCachedAt, setDiaryCachedAt] = useState<string | null>(null);
+  const [diaryScopeAll, setDiaryScopeAll] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(() => getStoredProjectId());
   const [profiles, setProfiles] = useState<Record<string, UserProfile>>({});
@@ -100,6 +111,8 @@ export function App() {
   // Set by the to-do list's "view source entry" action; DiaryRoute opens the
   // matching entry's detail sheet once it mounts with this id, then clears it.
   const [pendingEntryId, setPendingEntryId] = useState<string | null>(null);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
 
   // --- Theme ---------------------------------------------------------------
   useEffect(() => {
@@ -115,57 +128,125 @@ export function App() {
   }, [theme]);
 
   // --- Data ----------------------------------------------------------------
-  const fetchEntries = useCallback(async () => {
-    try {
-      const { data, error } = await supabase
-        .from('diary_entries')
-        .select(
-          `
-          *,
-          entry_flags (*),
-          entry_meta (*),
-          entry_photos (*)
-        `
-        )
-        .order('created_at', { ascending: false })
-        .limit(500);
+  const fetchEntries = useCallback(
+    async (opts?: { projectId?: string | null; append?: boolean; offset?: number; allProjects?: boolean }) => {
+      const useAll = opts?.allProjects ?? diaryScopeAll;
+      const scopeId = useAll ? null : (opts?.projectId !== undefined ? opts.projectId : activeProjectId);
+      const offset = opts?.offset ?? 0;
+      const append = Boolean(opts?.append);
+      const cacheKey = scopeId || 'all';
 
-      if (error) {
-        console.warn('Supabase fetch entries error:', error);
+      if (!navigator.onLine && !append) {
+        const cached = readDiaryCache(cacheKey);
+        if (cached) {
+          setEntries(cached.entries);
+          setDiaryCachedAt(cached.savedAt);
+          setHasMoreEntries(false);
+        }
         return;
       }
 
-      if (data) {
-        // entry_meta is 1:1 (entry_id is its primary key) but PostgREST may
-        // still hand it back as a single-element array depending on how the
-        // relationship is detected -- normalise both shapes.
-        const normalised = (data as any[]).map((row) => ({
-          ...row,
-          entry_meta: Array.isArray(row.entry_meta) ? row.entry_meta[0] ?? null : row.entry_meta ?? null,
-          entry_photos: (row.entry_photos || []).sort(
-            (a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0)
-          )
-        })) as DiaryEntry[];
+      if (append) setLoadingMoreEntries(true);
+      try {
+        const selectClause = scopeId
+          ? `*, entry_flags (*), entry_meta!inner (*), entry_photos (*)`
+          : `*, entry_flags (*), entry_meta (*), entry_photos (*)`;
 
-        setEntries(normalised);
+        let query = supabase
+          .from('diary_entries')
+          .select(selectClause)
+          .order('created_at', { ascending: false })
+          .range(offset, offset + DIARY_PAGE_SIZE - 1);
+
+        if (scopeId) {
+          query = query.eq('entry_meta.project_id', scopeId);
+        }
+
+        const { data, error } = await query;
+
+        if (error) {
+          console.warn('Supabase fetch entries error:', error);
+          if (!append) {
+            const cached = readDiaryCache(cacheKey);
+            if (cached) {
+              setEntries(cached.entries);
+              setDiaryCachedAt(cached.savedAt);
+              setHasMoreEntries(false);
+            }
+          }
+          return;
+        }
+
+        if (data) {
+          const normalised = (data as any[]).map((row) => ({
+            ...row,
+            entry_meta: Array.isArray(row.entry_meta) ? row.entry_meta[0] ?? null : row.entry_meta ?? null,
+            entry_photos: (row.entry_photos || []).sort(
+              (a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0)
+            )
+          })) as DiaryEntry[];
+
+          setDiaryCachedAt(null);
+          setHasMoreEntries(normalised.length === DIARY_PAGE_SIZE);
+
+          if (append) {
+            setEntries((prev) => {
+              const seen = new Set(prev.map((e) => e.id));
+              const merged = [...prev, ...normalised.filter((e) => !seen.has(e.id))];
+              return merged;
+            });
+          } else {
+            setEntries(normalised);
+            saveDiaryCache(cacheKey, normalised);
+          }
+        }
+      } catch (err) {
+        console.warn('Fetch entries exception:', err);
+        if (!append) {
+          const cached = readDiaryCache(cacheKey);
+          if (cached) {
+            setEntries(cached.entries);
+            setDiaryCachedAt(cached.savedAt);
+            setHasMoreEntries(false);
+          }
+        }
+      } finally {
+        if (append) setLoadingMoreEntries(false);
       }
-    } catch (err) {
-      console.warn('Fetch entries exception:', err);
+    },
+    [activeProjectId, diaryScopeAll]
+  );
+
+  const handleLoadMoreEntries = useCallback(() => {
+    if (loadingMoreEntries || !hasMoreEntries) return;
+    void fetchEntries({ append: true, offset: entries.length });
+  }, [loadingMoreEntries, hasMoreEntries, fetchEntries, entries.length]);
+
+  const handleRequestAllProjects = useCallback(() => {
+    if (!diaryScopeAll) {
+      setDiaryScopeAll(true);
+      void fetchEntries({ allProjects: true, offset: 0 });
     }
-  }, []);
+  }, [diaryScopeAll, fetchEntries]);
 
   const loadProjects = useCallback(async () => {
     const list = await fetchProjects();
     setProjects(list);
 
     // Keep the stored selection only while it is still visible to this user.
+    let resolvedId: string | null = null;
     setActiveProjectId((current) => {
-      if (current && list.some((p) => p.id === current)) return current;
+      if (current && list.some((p) => p.id === current)) {
+        resolvedId = current;
+        return current;
+      }
       const firstActive = list.find((p) => p.is_active) || list[0];
       const next = firstActive?.id ?? null;
       storeProjectId(next);
+      resolvedId = next;
       return next;
     });
+    return resolvedId;
   }, []);
 
   const loadWorkspace = useCallback(
@@ -186,7 +267,8 @@ export function App() {
       ]);
       setProfile(me);
       setProfiles(all);
-      await Promise.all([loadProjects(), fetchEntries()]);
+      const projId = await loadProjects();
+      await fetchEntries({ projectId: projId });
     },
     [loadProjects, fetchEntries]
   );
@@ -207,7 +289,7 @@ export function App() {
   const openEntryInDiary = useCallback((entryId: string) => {
     setPendingEntryId(entryId);
     setCurrentRoute('diary');
-  }, []);
+  }, [setCurrentRoute]);
 
   // --- Auth ----------------------------------------------------------------
   useEffect(() => {
@@ -221,9 +303,13 @@ export function App() {
       setAuthChecked(true);
     });
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
       setAuthChecked(true);
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecoveryMode(true);
+        setShowProfileModal(true);
+      }
     });
 
     return () => authListener.subscription.unsubscribe();
@@ -235,6 +321,8 @@ export function App() {
       setProfiles({});
       setProjects([]);
       setEntries([]);
+      setHasMoreEntries(false);
+      setDiaryCachedAt(null);
       return;
     }
     loadWorkspace(user);
@@ -272,6 +360,10 @@ export function App() {
     }
     setActiveProjectId(projectId);
     storeProjectId(projectId);
+    if (projectId !== activeProjectId) {
+      setDiaryScopeAll(false);
+      void fetchEntries({ projectId, allProjects: false, offset: 0 });
+    }
   };
 
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? null;
@@ -349,8 +441,18 @@ export function App() {
     snapshot,
     onAddExpense: handleAddExpense,
     onOpenBudget: handleOpenBudget,
+    onOpenProfile: () => {
+      setPasswordRecoveryMode(false);
+      setShowProfileModal(true);
+    },
     confirmLeave: currentRoute === 'capture' ? confirmLeaveCapture : undefined
   };
+
+  const routeFallback = (
+    <div className="py-16 flex items-center justify-center">
+      <span className="inline-block w-7 h-7 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
 
   // Phone: a column -- header, content, floating tab bar (unchanged).
   // Desk: a sidebar beside a column of top bar + content.
@@ -380,76 +482,101 @@ export function App() {
           />
         )}
 
-        {currentRoute === 'diary' && (
-          <DiaryRoute
-            entries={entries}
-            profiles={profiles}
-            profile={profile}
-            userId={user.id}
-            projects={projects}
-            activeProject={activeProject}
-            onRefresh={fetchEntries}
-            openEntryId={pendingEntryId}
-            onOpenEntryHandled={() => setPendingEntryId(null)}
-          />
-        )}
+        <Suspense fallback={routeFallback}>
+          {currentRoute === 'diary' && (
+            <DiaryRoute
+              entries={entries}
+              profiles={profiles}
+              profile={profile}
+              userId={user.id}
+              projects={projects}
+              activeProject={activeProject}
+              onRefresh={() => fetchEntries()}
+              openEntryId={pendingEntryId}
+              onOpenEntryHandled={() => setPendingEntryId(null)}
+              hasMore={hasMoreEntries}
+              loadingMore={loadingMoreEntries}
+              onLoadMore={handleLoadMoreEntries}
+              offlineCachedAt={diaryCachedAt}
+              onRequestAllProjects={handleRequestAllProjects}
+            />
+          )}
 
-        {currentRoute === 'expenses' && (
-          <ExpensesRoute
-            activeProject={activeProject}
-            profile={profile}
-            profiles={profiles}
-            onGoToProjects={() => setCurrentRoute('projects')}
-            captureRequested={captureRequested}
-            onCaptureRequestHandled={() => setCaptureRequested(false)}
-            tab={financeTab}
-            onTabChange={setFinanceTab}
-            openExpenseId={pendingExpenseId}
-            onOpenExpenseHandled={() => setPendingExpenseId(null)}
-          />
-        )}
+          {currentRoute === 'expenses' && (
+            <ExpensesRoute
+              activeProject={activeProject}
+              profile={profile}
+              profiles={profiles}
+              onGoToProjects={() => setCurrentRoute('projects')}
+              captureRequested={captureRequested}
+              onCaptureRequestHandled={() => setCaptureRequested(false)}
+              tab={financeTab}
+              onTabChange={setFinanceTab}
+              openExpenseId={pendingExpenseId}
+              onOpenExpenseHandled={() => setPendingExpenseId(null)}
+            />
+          )}
 
-        {currentRoute === 'partners' && (
-          <PartnersRoute
-            activeProject={activeProject}
-            profile={profile}
-            onGoToProjects={() => setCurrentRoute('projects')}
-            onOpenExpense={handleOpenExpense}
-          />
-        )}
+          {currentRoute === 'partners' && (
+            <PartnersRoute
+              activeProject={activeProject}
+              profile={profile}
+              onGoToProjects={() => setCurrentRoute('projects')}
+              onOpenExpense={handleOpenExpense}
+            />
+          )}
 
-        {currentRoute === 'reports' && (
-          <DashboardRoute
-            activeProject={activeProject}
-            projects={projects}
-            onSelectProject={handleSelectProject}
-            profile={profile}
-            profiles={profiles}
-            entries={entries}
-            onGoToProjects={() => setCurrentRoute('projects')}
-            onNavigate={setCurrentRoute}
-            onOpenEntry={openEntryInDiary}
-            onOpenExpense={handleOpenExpense}
-            onOpenFinance={(tab) => {
-              setFinanceTab(tab);
-              setCurrentRoute('expenses');
-            }}
-          />
-        )}
+          {currentRoute === 'reports' && (
+            <DashboardRoute
+              activeProject={activeProject}
+              projects={projects}
+              onSelectProject={handleSelectProject}
+              profile={profile}
+              profiles={profiles}
+              entries={entries}
+              onGoToProjects={() => setCurrentRoute('projects')}
+              onNavigate={setCurrentRoute}
+              onOpenEntry={openEntryInDiary}
+              onOpenExpense={handleOpenExpense}
+              onOpenFinance={(tab) => {
+                setFinanceTab(tab);
+                setCurrentRoute('expenses');
+              }}
+            />
+          )}
 
-        {currentRoute === 'projects' && (
-          <ProjectsRoute
-            projects={projects}
-            profile={profile}
-            profiles={profiles}
-            activeProject={activeProject}
-            onSelectProject={handleSelectProject}
-            onProjectsChanged={() => {
-              loadProjects();
-              if (user) fetchAllProfiles().then(setProfiles);
-            }}
-          />
-        )}
+          {currentRoute === 'projects' && (
+            <ProjectsRoute
+              projects={projects}
+              profile={profile}
+              profiles={profiles}
+              activeProject={activeProject}
+              onSelectProject={handleSelectProject}
+              onProjectsChanged={() => {
+                loadProjects();
+                if (user) fetchAllProfiles().then(setProfiles);
+              }}
+            />
+          )}
+
+          {showProfileModal && profile && (
+            <ProfileSettingsModal
+              profile={profile}
+              userEmail={user.email}
+              recoveryMode={passwordRecoveryMode}
+              onClose={() => {
+                setShowProfileModal(false);
+                setPasswordRecoveryMode(false);
+              }}
+              onProfileUpdated={() => {
+                if (user) {
+                  void fetchOrCreateProfile(user.id, user.email).then(setProfile);
+                  void fetchAllProfiles().then(setProfiles);
+                }
+              }}
+            />
+          )}
+        </Suspense>
 
       </main>
       </div>
