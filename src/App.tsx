@@ -4,7 +4,6 @@ import { useProjectSnapshot } from './lib/projectSnapshot';
 import { AuthScreen } from './components/AuthScreen';
 import { CaptureRoute } from './routes/CaptureRoute';
 import { DiaryRoute } from './routes/DiaryRoute';
-import { DigestRoute } from './routes/DigestRoute';
 import { ExpensesRoute } from './routes/ExpensesRoute';
 import { DashboardRoute } from './routes/DashboardRoute';
 import { PartnersRoute } from './routes/PartnersRoute';
@@ -60,12 +59,6 @@ export function App() {
     return ok;
   }, []);
 
-  // Sub-view of Nhật Ký. Not a route of its own: the digest is a reading of
-  // the diary, reached from its header, so it must not be bookmarkable past
-  // the tab, and it resets when the tab changes -- otherwise leaving and
-  // coming back lands on the digest instead of the diary it was opened from.
-  const [showDigest, setShowDigest] = useState(false);
-
   // Cross-screen hand-offs from the Báo Cáo dashboard: which Tài Chính view
   // to show, and an invoice to open there. One-shot; the target clears it.
   const [financeTab, setFinanceTab] = useState<FinanceTab>('ledger');
@@ -78,7 +71,6 @@ export function App() {
       }
       window.location.hash = `#/${route}`;
       setCurrentRouteState(route);
-      setShowDigest(false);
     },
     [currentRoute, confirmLeaveCapture]
   );
@@ -88,7 +80,6 @@ export function App() {
       const hash = window.location.hash.replace('#/', '').replace('#', '');
       if ((ROUTES as string[]).includes(hash)) {
         setCurrentRouteState(hash as RouteId);
-        setShowDigest(false);
       }
     };
     window.addEventListener('hashchange', handleHashChange);
@@ -377,7 +368,7 @@ export function App() {
           />
         )}
 
-        {currentRoute === 'diary' && !showDigest && (
+        {currentRoute === 'diary' && (
           <DiaryRoute
             entries={entries}
             profiles={profiles}
@@ -388,25 +379,7 @@ export function App() {
             onRefresh={fetchEntries}
             openEntryId={pendingEntryId}
             onOpenEntryHandled={() => setPendingEntryId(null)}
-            onOpenDigest={() => setShowDigest(true)}
           />
-        )}
-
-        {currentRoute === 'diary' && showDigest && (
-          <>
-            <button
-              onClick={() => setShowDigest(false)}
-              className="mx-4 lg:mx-5 mt-3 text-sm text-ink-soft hover:text-ink transition"
-            >
-              ← {t('Nhật ký')}
-            </button>
-            <DigestRoute
-              activeProject={activeProject}
-              profiles={profiles}
-              onRefresh={fetchEntries}
-              onOpenEntry={openEntryInDiary}
-            />
-          </>
         )}
 
         {currentRoute === 'expenses' && (

@@ -69,8 +69,6 @@ interface DiaryRouteProps {
   /** Set when the to-do list's "view source entry" action fires; opens that entry's detail sheet once. */
   openEntryId?: string | null;
   onOpenEntryHandled?: () => void;
-  /** Opens the daily digest (a reading of the diary; it lives under this tab). */
-  onOpenDigest?: () => void;
 }
 
 export const DiaryRoute: React.FC<DiaryRouteProps> = ({
@@ -82,8 +80,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
   activeProject,
   onRefresh,
   openEntryId,
-  onOpenEntryHandled,
-  onOpenDigest
+  onOpenEntryHandled
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -723,17 +720,6 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
             {scopeToActiveProject && activeProject ? ` · ${activeProject.name}` : t(' · tất cả công trình')}
           </p>
         </div>
-        {onOpenDigest && (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={onOpenDigest}
-            icon={<Sparkles className="w-4 h-4" />}
-            className="shrink-0"
-          >
-            {t('Tổng hợp ngày')}
-          </Button>
-        )}
       </div>
 
       {/* Desk KPI row, same tiles as Chi Phí. The two actionable ones are
