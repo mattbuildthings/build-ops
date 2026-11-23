@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   Building2,
   Plus,
@@ -10,13 +10,19 @@ import {
   ChevronRight,
   CheckCircle2,
   Archive,
-  Clock
+  Clock,
+  UserPlus,
+  Copy,
+  Check,
+  Trash2
 } from 'lucide-react';
 import { ASSIGNABLE_ROLES, Project, roleLabel, UserProfile, UserRole } from '../lib/types';
 import { supabase } from '../lib/supabase';
 import { Toast } from '../components/Toast';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { InviteUserModal } from '../components/InviteUserModal';
+import { buildInviteUrl, fetchInvites, revokeInvite, type UserInvite } from '../lib/invites';
 import {
   fetchProjectMemberIds,
   isAdmin,
@@ -58,7 +64,10 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
   const [form, setForm] = useState({ ...BLANK });
   const [saving, setSaving] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [showTeam, setShowTeam] = useState(false);
+  const [showTeam, setShowTeam] = useState(true);
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [invites, setInvites] = useState<UserInvite[]>([]);
+  const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
   const [savingRole, setSavingRole] = useState<string | null>(null);
   const [membersFor, setMembersFor] = useState<string | null>(null);
   const [memberIds, setMemberIds] = useState<string[]>([]);
@@ -76,6 +85,36 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
 
   const manager = isManager(profile);
   const admin = isAdmin(profile);
+
+  const loadInvites = useCallback(async () => {
+    if (!admin) return;
+    setInvites(await fetchInvites());
+  }, [admin]);
+
+  useEffect(() => {
+    void loadInvites();
+  }, [loadInvites]);
+
+  const handleCopyInvite = async (inv: UserInvite) => {
+    try {
+      await navigator.clipboard.writeText(buildInviteUrl(inv.token));
+      setCopiedInviteId(inv.id);
+      showToast(t('Đã chép link mời.'), 'success');
+      setTimeout(() => setCopiedInviteId((cur) => (cur === inv.id ? null : cur)), 2000);
+    } catch {
+      showToast(t('Không chép được link.'), 'error');
+    }
+  };
+
+  const handleRevokeInvite = async (inv: UserInvite) => {
+    try {
+      await revokeInvite(inv.id);
+      setInvites((prev) => prev.filter((x) => x.id !== inv.id));
+      showToast(t('Đã thu hồi link mời.'), 'info');
+    } catch (err: any) {
+      showToast(t('Lỗi: ') + (err?.message || t('Thử lại')), 'error');
+    }
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -279,14 +318,23 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
         onClose={() => setToast((prev) => ({ ...prev, open: false }))}
       />
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="hidden lg:block text-xl font-bold text-ink tracking-tight">{t('Công Trình')}</h2>
           <p className="text-sm text-ink-soft">{projects.length} {t('công trình bạn có quyền xem')}</p>
         </div>
 
         {manager && (
-          <Button onClick={openCreate} icon={<Plus className="w-4 h-4" />} className="shrink-0">{t('Thêm')}</Button>
+          <div className="flex flex-wrap gap-2">
+            {admin && (
+              <Button variant="secondary" size="sm" onClick={() => setShowInviteModal(true)} icon={<UserPlus className="w-4 h-4" />}>
+                {t('Mời người dùng')}
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" onClick={openCreate} icon={<Plus className="w-4 h-4" />}>
+              {t('Thêm')}
+            </Button>
+          </div>
         )}
       </div>
 
@@ -465,47 +513,123 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
       {/* Team & roles — admin only */}
       {admin && (
         <div className="card p-4 space-y-3">
-          <button
-            onClick={() => setShowTeam((v) => !v)}
-            className="w-full flex items-center justify-between gap-2 cursor-pointer"
-          >
-            <span className="flex items-center gap-2 text-sm font-bold text-ink">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setShowTeam((v) => !v)}
+              className="flex items-center gap-2 text-sm font-bold text-ink cursor-pointer"
+            >
               <Users className="w-4 h-4 text-accent" />
-              {t('Nhân sự & phân quyền')} ({teamList.length})
-            </span>
-            <ChevronRight className={`w-5 h-5 text-ink-soft transition ${showTeam ? 'rotate-90' : ''}`} />
-          </button>
+              <span>{t('Nhân sự & phân quyền')} ({teamList.length})</span>
+              <ChevronRight className={`w-4 h-4 text-ink-soft transition ${showTeam ? 'rotate-90' : ''}`} />
+            </button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowInviteModal(true)}
+              icon={<UserPlus className="w-4 h-4" />}
+            >
+              {t('Tạo link mời')}
+            </Button>
+          </div>
 
           {showTeam && (
-            <div className="space-y-2 pt-2 border-t border-border">
-              {teamList.map((u) => (
-                <div
-                  key={u.user_id}
-                  className="flex items-center justify-between gap-2 p-2.5 rounded-[12px] bg-card-alt border border-border"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-ink truncate">{u.display_name || t('Không tên')}</p>
-                    {u.company && <p className="text-xs text-ink-soft truncate">{u.company}</p>}
-                  </div>
-
-                  <select
-                    value={u.role}
-                    disabled={savingRole === u.user_id}
-                    onChange={(e) => changeRole(u.user_id, e.target.value as UserRole)}
-                    className="field px-2.5 py-2 text-sm font-bold cursor-pointer shrink-0"
-                  >
-                    {ASSIGNABLE_ROLES.map((r) => (
-                      <option key={r} value={r}>
-                        {roleLabel(r)}
-                      </option>
-                    ))}
-                  </select>
+            <div className="space-y-3 pt-2 border-t border-border">
+              {invites.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-ink-faint">
+                    {t('Link mời đang chờ')} ({invites.length})
+                  </p>
+                  {invites.map((inv) => {
+                    const siteNames =
+                      inv.role === 'admin'
+                        ? t('Mọi công trình')
+                        : inv.project_ids
+                            .map((id) => {
+                              const prj = projects.find((p) => p.id === id);
+                              return prj ? prj.code || prj.name : null;
+                            })
+                            .filter(Boolean)
+                            .join(', ') || '—';
+                    return (
+                      <div
+                        key={inv.id}
+                        className="flex items-center justify-between gap-2 p-2.5 rounded-[12px] bg-paper border border-border"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <Badge tone={inv.role === 'admin' ? 'danger' : inv.role === 'user' ? 'primary' : 'neutral'}>
+                              {roleLabel(inv.role)}
+                            </Badge>
+                            {inv.note && <span className="text-xs font-bold text-ink truncate">{inv.note}</span>}
+                          </div>
+                          <p className="text-xs text-ink-faint truncate mt-1">{siteNames}</p>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyInvite(inv)}
+                            className="icon-btn icon-btn-sm border border-border bg-card hover:text-accent"
+                            title={t('Chép link mời')}
+                            aria-label={t('Chép link mời')}
+                          >
+                            {copiedInviteId === inv.id ? <Check className="w-4 h-4 text-positive" /> : <Copy className="w-4 h-4" />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleRevokeInvite(inv)}
+                            className="icon-btn icon-btn-sm border border-border bg-card hover:text-danger"
+                            title={t('Thu hồi')}
+                            aria-label={t('Thu hồi')}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              ))}
+              )}
+
+              <div className="space-y-2">
+                {teamList.map((u) => (
+                  <div
+                    key={u.user_id}
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-[12px] bg-card-alt border border-border"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-ink truncate">{u.display_name || t('Không tên')}</p>
+                      {u.company && <p className="text-xs text-ink-soft truncate">{u.company}</p>}
+                    </div>
+
+                    <select
+                      value={u.role}
+                      disabled={savingRole === u.user_id}
+                      onChange={(e) => changeRole(u.user_id, e.target.value as UserRole)}
+                      className="field px-2.5 py-2 text-sm font-bold cursor-pointer shrink-0"
+                    >
+                      {ASSIGNABLE_ROLES.map((r) => (
+                        <option key={r} value={r}>
+                          {roleLabel(r)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
               <p className="text-xs text-ink-soft">{t('Khách chỉ xem, không ghi được nhật ký. Người dùng ghi nhật ký trên công trình được phân công. Quản trị xem được mọi công trình, quản lý công trình/nhân sự, và mở khóa được nhật ký đã lưu kho.')}</p>
             </div>
           )}
         </div>
+      )}
+
+      {showInviteModal && admin && (
+        <InviteUserModal
+          projects={projects}
+          activeProjectId={activeProject?.id}
+          onClose={() => setShowInviteModal(false)}
+          onCreated={(inv) => setInvites((prev) => [inv, ...prev])}
+        />
       )}
 
 

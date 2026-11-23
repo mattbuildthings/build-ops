@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Lock, Mail, AlertCircle, HardHat, User as UserIcon } from 'lucide-react';
+import { Lock, Mail, AlertCircle, HardHat, User as UserIcon, UserPlus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/i18n';
+import { captureInviteTokenFromUrl } from '../lib/invites';
 import { Button } from './ui/Button';
 
 interface AuthScreenProps {
@@ -18,13 +19,14 @@ interface AuthScreenProps {
  */
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
   const { language, setLanguage, t } = useLanguage();
+  const [hasInvite] = useState<boolean>(() => Boolean(captureInviteTokenFromUrl()));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [mode, setMode] = useState<'login' | 'signup'>(() => (hasInvite ? 'signup' : 'login'));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,6 +103,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
           </h1>
           <p className="text-sm text-ink-soft">{t('auth.loginSubtitle')}</p>
         </div>
+
+        {hasInvite && (
+          <div className="p-3 rounded-[12px] bg-accent-soft border border-accent/30 flex items-start gap-2.5 text-xs text-ink">
+            <UserPlus className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+            <span>{t('Bạn được mời tham gia Build Ops. Tạo tài khoản (hoặc đăng nhập) để nhận quyền đã được phân công.')}</span>
+          </div>
+        )}
 
         {errorMsg && (
           <div className="p-3 rounded-[12px] bg-danger/12 border border-danger/40 flex items-start gap-2.5 text-sm text-danger">

@@ -22,6 +22,7 @@ import {
 } from './lib/session';
 import { User } from '@supabase/supabase-js';
 import { t } from './lib/i18n';
+import { captureInviteTokenFromUrl, claimInvite, clearPendingInviteToken, getPendingInviteToken } from './lib/invites';
 
 const ROUTES: RouteId[] = ['capture', 'diary', 'expenses', 'partners', 'reports', 'projects'];
 // Keeps the siteop_ prefix on purpose: renaming the key would silently
@@ -169,6 +170,16 @@ export function App() {
 
   const loadWorkspace = useCallback(
     async (currentUser: User) => {
+      const pendingToken = captureInviteTokenFromUrl() || getPendingInviteToken();
+      if (pendingToken) {
+        try {
+          await claimInvite(pendingToken);
+        } catch (err) {
+          console.warn('Invite claim skipped/failed:', err);
+        } finally {
+          clearPendingInviteToken();
+        }
+      }
       const [me, all] = await Promise.all([
         fetchOrCreateProfile(currentUser.id, currentUser.email),
         fetchAllProfiles()
@@ -200,6 +211,7 @@ export function App() {
 
   // --- Auth ----------------------------------------------------------------
   useEffect(() => {
+    captureInviteTokenFromUrl();
     // One-time carry-over from the old localStorage+base64 queue before the
     // first read of it, so nothing captured on a previous version is lost.
     migrateLegacyLocalStorageQueue().then(refreshOfflineQueue);
