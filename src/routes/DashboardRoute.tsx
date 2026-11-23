@@ -57,7 +57,7 @@ import { useSignedDiaryMedia } from '../lib/diaryMedia';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
 import { WeeklyReportPanel } from '../components/WeeklyReportPanel';
-import { getLanguage, t } from '../lib/i18n';
+import { dateLocale, getLanguage, t } from '../lib/i18n';
 
 /**
  * Báo Cáo — the project dashboard (designed in the 2026-11-20 preview).
@@ -89,11 +89,12 @@ interface DashboardRouteProps {
 
 type Filter = 'all' | 'todo' | 'inv' | 'draft';
 
-const KIND_LABEL: Record<InboxItem['kind'], string> = {
-  todo: t('Sự cố'),
-  inv: t('Hóa đơn'),
-  draft: t('Nhật ký nháp')
-};
+const kindLabel = (kind: InboxItem['kind']): string =>
+  ({
+    todo: t('Sự cố'),
+    inv: t('Hóa đơn'),
+    draft: t('Nhật ký nháp')
+  })[kind];
 const KIND_STYLE: Record<InboxItem['kind'], { chip: string; edge: string }> = {
   todo: { chip: 'bg-danger-soft text-danger', edge: 'border-l-danger' },
   inv: { chip: 'bg-warning-soft text-warning', edge: 'border-l-warning' },
@@ -398,7 +399,7 @@ export const DashboardRoute: React.FC<DashboardRouteProps> = ({
         </span>
         <div className="min-w-0">
           <span className={`inline-block text-[10.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${st.chip}`}>
-            {KIND_LABEL[item.kind]}
+            {kindLabel(item.kind)}
           </span>
           <p className="font-semibold text-ink mt-1 break-words">{title}</p>
           <p className="text-xs text-ink-faint mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">{meta}</p>
@@ -483,7 +484,7 @@ export const DashboardRoute: React.FC<DashboardRouteProps> = ({
           <h1 className="text-xl font-bold text-ink tracking-tight">{t('Báo Cáo')}</h1>
           <p className="text-sm text-ink-faint mt-0.5">
             {t('Tổng quan công trình')}
-            {loadedAt && ` · ${t('cập nhật lúc')} ${loadedAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`}
+            {loadedAt && ` · ${t('cập nhật lúc')} ${loadedAt.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -638,7 +639,7 @@ export const DashboardRoute: React.FC<DashboardRouteProps> = ({
                             {e.entry_meta?.log_number && (
                               <span className="font-mono font-bold text-accent bg-accent-soft px-1 rounded">{e.entry_meta.log_number}</span>
                             )}
-                            {new Date(e.created_at).toLocaleString('vi-VN', { weekday: 'short', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
+                            {new Date(e.created_at).toLocaleString(dateLocale(), { weekday: 'short', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
                             {isFlagged(e) && <span className="text-danger font-bold flex items-center gap-0.5"><Flag className="w-3 h-3" />{t('Cần chú ý')}</span>}
                           </span>
                           <span className="block text-sm text-ink truncate">{e.extracted_data?.summary_vi || e.transcription || t('Chưa có ghi chép văn bản.')}</span>

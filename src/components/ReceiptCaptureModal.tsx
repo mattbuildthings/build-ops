@@ -230,7 +230,7 @@ async function callOcr(imageDataUrl: string): Promise<Record<string, any>> {
     if (res.status === 401) {
       throw new Error(t('Phiên đăng nhập đã hết hạn. Đăng nhập lại rồi thử lại.'));
     }
-    throw new Error(body.error || `Máy chủ trả về lỗi ${res.status}.`);
+    throw new Error(body.error || `${t('Máy chủ trả về lỗi')} ${res.status}.`);
   }
 
   return res.json();

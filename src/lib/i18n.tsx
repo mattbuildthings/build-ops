@@ -100,6 +100,19 @@ const translations: Record<Language, Record<string, string>> = {
     'Lỗi khi thử lại chuyển văn bản: ': 'Could not retry the transcription: ',
     'Lỗi khi xóa nhật ký: ': 'Could not delete the log: ',
     'Lỗi khi xử lý ghi âm: ': 'Could not process the recording: ',
+    'Không xử lý được ghi âm': 'Could not process recording',
+    'Nhập tay (bỏ qua AI)': 'Enter manually (skip AI)',
+    'Gemini API đang chạm giới hạn gói miễn phí (429). Đợi 1 phút rồi thử lại hoặc kiểm tra model đang cấu hình.':
+      'Gemini API hit the free-tier rate/quota limit (429). Wait 1 minute and retry, or check the configured model.',
+    'Model Gemini đang quá tải (503). Thử lại sau ít phút.':
+      'Gemini model is currently overloaded (503). Try again in a moment.',
+    'AI phản hồi quá chậm (hết thời gian chờ 60 giây). Thử lại sau ít phút.':
+      'AI response timed out after 60s. Try again in a moment.',
+    'Model Gemini cấu hình không tồn tại (404). Kiểm tra biến GEMINI_MODEL trên Vercel.':
+      'Configured Gemini model was not found (404). Check GEMINI_MODEL in Vercel.',
+    'Khóa GEMINI_API_KEY trên máy chủ không hợp lệ hoặc không có quyền gọi model này.':
+      'Server GEMINI_API_KEY is invalid or lacks permission for this model.',
+    'AI phản hồi lỗi. Thử lại sau ít phút.': 'AI returned an error. Try again in a moment.',
     'Lỗi phân công: ': 'Could not assign: ',
     'Lỗi trích xuất lại: ': 'Could not re-extract: ',
     'Lỗi đổi vai trò: ': 'Could not change the role: ',
@@ -647,6 +660,218 @@ const translations: Record<Language, Record<string, string>> = {
     '— Chọn công trình —': '— Choose a site —',
     '🏦 Ngân hàng': '🏦 Bank',
     '💵 Tiền mặt': '💵 Cash',
+
+    // BudgetView & Finance
+    'Ngân sách theo hạng mục': 'Budget by category',
+    'Báo giá & hợp đồng (dự kiến) bên cạnh hóa đơn (thực chi), cho từng hạng mục.': 'Quotes & contracts (committed) alongside invoices (actual spend), per category.',
+    'Thêm báo giá': 'Add quote',
+    'Đặt ngân sách': 'Set budget',
+    'hạng mục vượt ngân sách': 'categories over budget',
+    'Tổng ngân sách': 'Total budget',
+    'ngân sách': 'of budget',
+    'Đã ký, chưa trả': 'Signed, unpaid',
+    'Dự kiến (báo giá nháp)': 'Projected (draft quotes)',
+    'hợp đồng': 'contracts',
+    'Vượt': 'Over',
+    'dự kiến': 'projected',
+    'Chưa có báo giá hay hợp đồng nào.': 'No quotes or contracts yet.',
+    'cần kiểm tra': 'needs review',
+
+    // CashFlowPanel
+    'Mọi con số dòng tiền đều tính từ đây.': 'All cash flow numbers are calculated from here.',
+    'Đã rút': 'Withdrawn',
+    'từ ngân hàng sang tiền mặt.': 'from bank to cash.',
+    'Chưa có giao dịch vốn nào.': 'No capital transactions yet.',
+    'Chủ đầu tư chuyển đợt 2': 'Client transfer tranche 2',
+    'Đây là điểm bắt đầu, không phải số dư hiện tại. Mọi khoản chi và giao dịch vốn đều được tính từ hai con số này:': 'This is the starting point, not the current balance. Every expense and capital transaction is calculated from these two figures:',
+
+    // ExpenseFormModal / QuotationFormModal / PartnerFormModal / ReceiptCaptureModal
+    'ĐẠI LÝ XI MĂNG MINH ĐỨC': 'MINH DUC CEMENT SUPPLY',
+    'Xi Măng Holcim & Gạch Ống': 'Holcim Cement & Hollow Bricks',
+    'Xi Măng Holcim, Gạch Ống, D8 142': 'Holcim Cement, Hollow Bricks, D8 Rebar',
+    'Sơn nước': 'Interior/exterior paint',
+    'Link': 'Link',
+    'CTY CP SẮT THÉP NAM VIỆT': 'NAM VIET STEEL JSC',
+    'Khớp với nhà cung cấp đã có · đã trả': 'Matches existing vendor · paid',
+    'Sắt thép D10–D25': 'Rebar D10–D25',
+    'Thanh toán 3 đợt, bảo hành 12 tháng': '3-stage payment, 12-month warranty',
+    'Xóa hẳn hợp đồng này? Số dư đối chiếu của': 'Permanently delete this contract? The reconciled balance for',
+    'sẽ tính lại ngay — các chi phí đã trả vẫn giữ nguyên. Không khôi phục được, chỉ còn trong Lịch sử.': 'will recalculate immediately — paid expenses remain intact. This cannot be undone and is recorded in History.',
+    'Máy chủ trả về lỗi': 'Server returned error',
+
+    // ExtractionEditor
+    'Có vấn đề cần người xử lý không?': 'Is there an issue that needs follow-up?',
+    'Có — gắn cờ': 'Yes — flag it',
+    'Không': 'No',
+    'Mục gắn cờ sẽ vào danh sách "Cần xử lý" ở Báo Cáo, để giao người và theo dõi đến khi xong.': 'Flagged logs go into "Action Required" in Reports so they can be assigned and tracked to completion.',
+    'SL': 'Qty',
+    'Nhân công': 'Labor',
+    'Không có chậm trễ hoặc sự cố nào.': 'No delays or incidents recorded.',
+    'Không có vật tư nào được giao trong ngày.': 'No deliveries recorded today.',
+    'Không có thiết bị nào được ghi nhận.': 'No equipment recorded.',
+    'Không có khách nào đến công trình.': 'No site visitors recorded.',
+    'Không có khối lượng thi công nào được ghi nhận.': 'No work quantities recorded.',
+
+    // Navbar, OfflineQueuePanel, TodoItemRow, WeeklyReportPanel
+    'đã đóng': 'closed',
+    'Quản lý công trình': 'Manage sites',
+    'Hàng chờ đồng bộ': 'Sync queue',
+    'ảnh': 'photos',
+    'thi công': 'work date',
+    'Cao': 'High',
+    'vs tuần trước': 'vs last week',
+    'hạng mục vượt dự toán': 'categories over budget',
+    'và': 'and',
+    'nữa trong tab Tài Chính.': 'more in the Finance tab.',
+
+    // Export & Reports
+    'Số tiền (VND)': 'Amount (VND)',
+    'Dự toán (VND)': 'Budget (VND)',
+    'Thực chi (VND)': 'Spent (VND)',
+    'Còn lại (VND)': 'Remaining (VND)',
+    '% Đã dùng': '% Used',
+    'Số khoản': 'Entries',
+    'Nhà Cung Cấp': 'Vendors',
+    'Hợp đồng (VND)': 'Contracted (VND)',
+    'Đã trả (VND)': 'Paid (VND)',
+    'Xuất ngày': 'Exported',
+
+    // Gemini, Offline, Session, Weather, ErrorBoundary
+    'Phiên đăng nhập đã hết hạn — hãy đăng xuất và đăng nhập lại.': 'Your session expired — please sign out and sign back in.',
+    'Bản ghi âm quá dài để xử lý. Hãy chia thành các đoạn ngắn hơn.': 'Recording is too long to process. Please split it into shorter clips.',
+    'Đã dùng hết lượt AI hôm nay cho tài khoản này. Thử lại vào ngày mai.': 'Daily AI limit reached for this account. Try again tomorrow.',
+    'Lỗi không xác định': 'Unknown error',
+    'AI không nghe được nội dung nào trong bản ghi âm.': 'AI could not hear any speech in the recording.',
+    'Không tải được bản ghi âm lên để xử lý. Kiểm tra kết nối mạng rồi thử lại.': 'Could not upload the recording for processing. Check your connection and try again.',
+    'Nhật ký cần xử lý': 'Log needs action',
+    'Trình duyệt không hỗ trợ IndexedDB.': 'This browser does not support IndexedDB.',
+    'Không tạo được nhật ký': 'Could not create log',
+    'Đồng bộ thất bại': 'Sync failed',
+    'Không tìm thấy mục trong hàng chờ.': 'Queued item not found.',
+    'Không rõ': 'Unknown',
+    'mưa': 'rain',
+    'gió': 'wind',
+    'Gặp Lỗi Khi Tải Ứng Dụng': 'Error Loading App',
+    'Có lỗi xảy ra trong quá trình khởi chạy giao diện.': 'An error occurred while starting the interface.',
+    'Tải lại trang': 'Reload page',
+
+    // CaptureRoute
+    'AI đã phân tích và đề xuất gắn cờ Cần chú ý.': 'AI analyzed the note and suggested flagging it for attention.',
+    'AI đã phân tích nội dung.': 'AI analyzed the content.',
+    'Đã lưu kho & khóa nhật ký': 'Filed & locked log',
+    'Bản ghi này không sửa được nữa.': 'This record can no longer be edited.',
+    'Đã lưu nháp': 'Saved draft',
+    'Nhớ lưu kho khi hoàn tất.': 'Remember to file and lock when finished.',
+    'Nhưng chưa tải lên được': 'However, failed to upload',
+    'kiểm tra kết nối.': 'check your connection.',
+    'Ảnh gốc chưa được lưu vào máy.': 'Original photos were not saved to your device.',
+    'Thời lượng': 'Duration',
+    'Còn thêm được': 'You can add',
+    'ảnh.': 'more photos.',
+    'Chụp bằng ứng dụng Camera của máy rồi chọn “Thư viện” thì ảnh gốc luôn được giữ trong máy.': 'Take photos with your phone Camera app and pick from "Library" to always keep originals on your device.',
+    'Đã đạt tối đa': 'Reached maximum of',
+    'ảnh cho nhật ký này.': 'photos for this log.',
+    'ảnh gốc vào máy khi lưu nhật ký': 'original photos to device when saving log',
+    'Nhật ký chỉ giữ ảnh đã nén': 'Logs keep compressed copies',
+    'để tiết kiệm dung lượng.': 'to save storage.',
+    'Nội dung nhật ký': 'Log notes',
+    'Đang phân tích…': 'Analyzing…',
+    'AI phân tích': 'AI Analyze',
+    'Gõ nội dung rồi bấm "AI phân tích": AI sẽ điền hạng mục, vật tư, nhân công và đề xuất gắn cờ nếu có vấn đề.': 'Type notes then tap "AI Analyze": AI will fill in category, materials, labor, and flag any issues.',
+
+    // DashboardRoute (Reports)
+    'Sự cố': 'Issue',
+    'Nhật ký nháp': 'Draft log',
+    'Không lưu được thứ tự: ': 'Could not save order: ',
+    'Đã xong': 'Done',
+    'Phụ trách': 'Assignee',
+    'chưa giao': 'unassigned',
+    'Hạn': 'Due',
+    'Chưa rõ nhà cung cấp': 'Unknown vendor',
+    'AI đọc độ tin cậy thấp': 'Low AI OCR confidence',
+    'chưa lưu kho & khóa': 'not filed & locked yet',
+    'Nháp từ': 'Draft from',
+    'ngày': 'days',
+    'Ưu tiên': 'Priority',
+    'Xong': 'Done',
+    'Mở nhật ký': 'Open log',
+    'Kiểm tra': 'Review',
+    'Mở & khóa': 'Open & lock',
+    'Tích ô Ưu tiên hoặc kéo việc vào đây để đưa lên đầu.': 'Check Priority or drag items here to pin them to the top.',
+    'Không còn việc nào khác.': 'No other items.',
+    'Tổng quan công trình': 'Project overview',
+    'cập nhật lúc': 'updated at',
+    'Báo cáo tuần': 'Weekly report',
+    'Cần xử lý': 'Action required',
+    'việc': 'items',
+    'Lọc việc': 'Filter items',
+    'Sự cố công trình': 'Site issues',
+    'Không còn việc nào cần xử lý.': 'Nothing needs attention right now.',
+    'Kéo ⠿ để sắp xếp, hoặc kéo giữa hai nhóm. Việc tự tạo từ dữ liệu và tự biến mất khi được xử lý.': 'Drag ⠿ to reorder, or drag between groups. Items are generated automatically and clear once resolved.',
+    'Chọn "Tất cả" để kéo sắp xếp.': 'Select "All" to drag and reorder.',
+    'Tài chính': 'Finance',
+    'Mở Tài Chính': 'Open Finance',
+    'Đã chi đến nay': 'Spent to date',
+    'Trong ngân sách': 'Within budget',
+    'Tiền mặt & ngân hàng': 'Cash & bank',
+    'Số dư ngân hàng': 'Bank balance',
+    'đã chuyển khoản': 'transferred',
+    'đã chi tiền mặt': 'paid in cash',
+    'còn nợ HĐ': 'unpaid on contracts',
+    'Đủ chi trong': 'Runway',
+    'tuần': 'weeks',
+    'Chưa đủ dữ liệu': 'Not enough data',
+    'chi TB': 'avg burn',
+    'tuần qua': 'past weeks',
+    'Chưa có số dư đầu kỳ.': 'No opening balance set.',
+    'Hoạt động công trình': 'Site activity',
+    'Xem tất cả': 'View all',
+    'Chưa có nhật ký nào.': 'No logs yet.',
+    'Đối tác gần đây': 'Recent partners',
+    'Chưa có hóa đơn hay báo giá nào.': 'No invoices or quotes yet.',
+    'nháp': 'draft',
+    'Hoàn tác': 'Undo',
+    'Chép cho Google Sheets': 'Copy for Google Sheets',
+    'In / PDF': 'Print / PDF',
+    'Nội dung': 'Details',
+    '— Chưa giao —': '— Unassigned —',
+    'Nhóm dự án (có tài khoản)': 'Project team (has account)',
+    'Đối tác: người & đội': 'Partners: people & crews',
+    '+ Thêm người mới…': '+ Add new person…',
+    'Người này sẽ được lưu vào tab Đối Tác (Người & đội), không cần tài khoản.': 'This person will be saved in the Partners tab (People & crews) without needing an account.',
+    'Họ tên / tên đội': 'Full name / crew name',
+    'Vai trò, VD: Đội cốp pha': 'Role, e.g. Formwork crew',
+
+    // DiaryRoute
+    'Đã thêm vào Cần xử lý ở Báo Cáo.': 'Added to Action Required in Reports.',
+    'Không thêm được: ': 'Could not add: ',
+    'AI đã phân tích và đề xuất gắn cờ Cần chú ý. Kiểm tra rồi bấm Lưu.': 'AI analyzed the note and suggested flagging it. Review and tap Save.',
+    'AI đã phân tích nội dung. Kiểm tra rồi bấm Lưu.': 'AI analyzed the content. Review and tap Save.',
+    'AI không phân tích được: ': 'AI could not analyze: ',
+    'nhật ký': 'logs',
+    'Tổng hợp ngày': 'Daily digest',
+    'Đã khóa lúc': 'Locked at',
+    'Lưu kho lúc': 'Filed at',
+    'Ký xác nhận': 'Signed off by',
+    'Ảnh hiện trường': 'Site photos',
+    'người': 'workers',
+    'hoạt động': 'active',
+    'chờ': 'idle',
+    'Họp đầu giờ': 'Toolbox talk',
+    'Quan sát': 'Observations',
+    'Đã có trong Cần xử lý ở Báo Cáo': 'Already in Action Required (Reports)',
+    'Đang thêm…': 'Adding…',
+    'Thêm vào Cần xử lý': 'Add to Action Required',
+    'cùng toàn bộ ảnh và ghi âm sẽ bị xóa vĩnh viễn.': 'along with all its photos and audio recordings will be permanently deleted.',
+
+    // DigestRoute & ProjectsRoute
+    'tiến độ & cần chú ý': 'progress & action items',
+    'To-Do Tuần Này': 'Weekly To-Do',
+    'Tự động ghi thời tiết': 'Auto weather stamp',
+    'Cấp quyền': 'Grant role',
+    'Nhân sự & phân quyền': 'Team & roles',
+    'Nhà phố Vĩnh Hội': 'Vinh Hoi Townhouse',
+    'Hiện tại': 'Current',
   },
   vi: {
     'auth.brandTagline': 'buildops',
@@ -710,6 +935,11 @@ export function getLanguage(): Language {
   return currentLanguage;
 }
 
+/** Browser locale string matching the active language for date/time formatting. */
+export function dateLocale(): string {
+  return currentLanguage === 'en' ? 'en-US' : 'vi-VN';
+}
+
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -720,6 +950,9 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       localStorage.setItem(LANGUAGE_KEY, language);
     } catch {
       /* blocked storage — the choice just won't persist across reloads */
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = language;
     }
   }, [language]);
 

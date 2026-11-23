@@ -363,12 +363,12 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
                         <span className="truncate">{p.address}</span>
                       </p>
                     )}
-                    {p.client_name && <p className="text-sm text-ink-soft">Chủ đầu tư: {p.client_name}</p>}
+                    {p.client_name && <p className="text-sm text-ink-soft">{t('Chủ đầu tư')}: {p.client_name}</p>}
 
                     <p className="text-xs text-ink-soft flex items-center gap-1.5">
                       <CloudSun className="w-3.5 h-3.5 shrink-0" />
                       {p.latitude != null && p.longitude != null
-                        ? `Tự động ghi thời tiết (${p.latitude}, ${p.longitude})`
+                        ? `${t('Tự động ghi thời tiết')} (${p.latitude}, ${p.longitude})`
                         : t('Chưa có toạ độ — nhật ký sẽ không có thời tiết')}
                     </p>
                   </div>
@@ -471,7 +471,7 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
                       onClick={() => approveUser(u.user_id, r)}
                       className="px-3 py-2 rounded-[12px] border border-border text-xs font-bold text-ink hover:border-border-strong transition disabled:opacity-50"
                     >
-                      Cấp quyền · {roleLabel(r)}
+                      {t('Cấp quyền')} · {roleLabel(r)}
                     </button>
                   ))}
 
@@ -498,7 +498,7 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
           >
             <span className="flex items-center gap-2 text-sm font-bold text-ink">
               <Users className="w-4 h-4 text-accent" />
-              Nhân sự &amp; phân quyền ({teamList.length})
+              {t('Nhân sự & phân quyền')} ({teamList.length})
             </span>
             <ChevronRight className={`w-5 h-5 text-ink-soft transition ${showTeam ? 'rotate-90' : ''}`} />
           </button>
@@ -628,7 +628,7 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
                 {weatherPreview && (
                   <p className="text-sm text-info flex items-center gap-1.5">
                     <CloudSun className="w-4 h-4 shrink-0" />
-                    Hiện tại: {weatherPreview}
+                    {t('Hiện tại')}: {weatherPreview}
                   </p>
                 )}
               </div>

@@ -127,11 +127,11 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
                 <TrendingDown className="w-3 h-3 mr-1" />
               )}
               {report.changePct >= 0 ? '+' : ''}
-              {report.changePct.toFixed(0)}% vs tuần trước
+              {report.changePct.toFixed(0)}% {t('vs tuần trước')}
             </Badge>
           )}
           {report.manDays > 0 && (
-            <span className="text-xs text-ink-faint font-mono">{report.manDays} công</span>
+            <span className="text-xs text-ink-faint font-mono">{report.manDays} {t('công')}</span>
           )}
         </div>
 
@@ -157,7 +157,7 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-danger shrink-0" />
             <span className="text-sm font-bold text-ink">
-              {report.overBudget.length} hạng mục vượt dự toán
+              {report.overBudget.length} {t('hạng mục vượt dự toán')}
             </span>
           </div>
           <ul className="grid gap-1.5 mt-2">
@@ -165,7 +165,7 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
               <li key={c.category} className="text-xs">
                 <span className="text-ink-soft">{categoryLabel(c.category)}</span>
                 <span className="float-right font-mono text-danger tabular-nums">
-                  vượt {formatVnd(-c.remaining)}
+                  {t('vượt')} {formatVnd(-c.remaining)}
                 </span>
               </li>
             ))}
@@ -178,7 +178,7 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
       {report.needsCheck.length > 0 && (
         <Card padding="p-3">
           <span className="text-sm font-bold text-ink">
-            {report.needsCheck.length} {t('khoản')} cần kiểm tra
+            {report.needsCheck.length} {t('khoản')} {t('cần kiểm tra')}
           </span>
           <ul className="grid gap-1.5 mt-2">
             {report.needsCheck.slice(0, 5).map((e) => (
@@ -192,7 +192,7 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
           </ul>
           {report.needsCheck.length > 5 && (
             <p className="text-xs text-ink-faint mt-1.5">
-              …và {report.needsCheck.length - 5} {t('khoản')} nữa trong tab Chi Phí.
+              …{t('và')} {report.needsCheck.length - 5} {t('khoản')} {t('nữa trong tab Tài Chính.')}
             </p>
           )}
         </Card>
@@ -221,7 +221,7 @@ export const WeeklyReportPanel: React.FC<WeeklyReportPanelProps> = ({
                 </div>
                 <p className="text-xs text-ink-faint font-mono mt-1">
                   {c.sharePct.toFixed(0)}% · {c.count} {t('khoản')}
-                  {c.manDays > 0 ? ` · ${c.manDays} công` : ''}
+                  {c.manDays > 0 ? ` · ${c.manDays} ${t('công')}` : ''}
                 </p>
               </li>
             ))}

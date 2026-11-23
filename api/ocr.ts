@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { generateWithLimits } from '../src/lib/geminiCall.js';
+import { formatGeminiRouteError, generateWithLimits } from '../src/lib/geminiCall.js';
 import {
   AI_DAILY_CALL_LIMIT,
   MAX_IMAGE_BASE64_CHARS,
@@ -201,6 +201,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json(parsed);
   } catch (error: any) {
     console.error('OCR API error:', error);
-    return res.status(500).json({ error: error.message || 'OCR failed' });
+    const formatted = formatGeminiRouteError(error, 'OCR failed');
+    return res.status(formatted.status).json(formatted.body);
   }
 }

@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { generateWithLimits } from '../src/lib/geminiCall.js';
+import { formatGeminiRouteError, generateWithLimits } from '../src/lib/geminiCall.js';
 import { AI_DAILY_CALL_LIMIT, MAX_OUTPUT_TOKENS } from '../src/lib/geminiConfig.js';
 import { bumpAiUsage, readAccessToken, requireUser } from '../src/lib/serverSupabase.js';
 
@@ -235,6 +235,7 @@ YÊU CẦU TRẢ VỀ JSON THUẦN TÚY (không kèm markdown):
     return res.status(200).json(upsertedData || digestPayload);
   } catch (error: any) {
     console.error('Generate Digest API Error:', error);
-    return res.status(500).json({ error: error.message || 'Digest generation failed' });
+    const formatted = formatGeminiRouteError(error, 'Digest generation failed');
+    return res.status(formatted.status).json(formatted.body);
   }
 }

@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { generateWithLimits } from '../src/lib/geminiCall.js';
+import { formatGeminiRouteError, generateWithLimits } from '../src/lib/geminiCall.js';
 import {
   AI_DAILY_CALL_LIMIT,
   MAX_AUDIO_BASE64_CHARS,
@@ -7,6 +7,12 @@ import {
   MAX_OUTPUT_TOKENS
 } from '../src/lib/geminiConfig.js';
 import { bumpAiUsage, readAccessToken, requireUser } from '../src/lib/serverSupabase.js';
+import { resolveAudioMime } from '../src/lib/audioMime.js';
+import {
+  buildTranscribeAndExtractPrompt,
+  finalizeExtractedData,
+  parseJsonObject
+} from '../src/lib/diaryExtraction.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
@@ -35,8 +41,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const { audioBase64, audioPath, mimeType = 'audio/mp4', entryId } = req.body || {};
-    let cleanMimeType = (mimeType || 'audio/mp4').split(';')[0].trim();
+    const { audioBase64, audioPath, mimeType, entryId, extract = false } = req.body || {};
+    let cleanMimeType: string;
     let cleanBase64: string;
 
     if (audioPath) {
@@ -52,11 +58,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (dlErr || !file) {
         return res.status(404).json({ error: `Could not read the uploaded recording: ${dlErr?.message || 'not found'}`, code: 'audio_not_found' });
       }
+      if (file.size === 0) {
+        return res.status(400).json({ error: 'Uploaded recording is empty', code: 'audio_empty' });
+      }
       if (file.size > MAX_AUDIO_BYTES) {
         return res.status(413).json({ error: 'Recording too large to transcribe', code: 'audio_too_large' });
       }
-      cleanBase64 = Buffer.from(await file.arrayBuffer()).toString('base64');
-      if (file.type && file.type.startsWith('audio/')) cleanMimeType = file.type.split(';')[0].trim();
+      const audioBuffer = Buffer.from(await file.arrayBuffer());
+      cleanMimeType = resolveAudioMime(audioBuffer, file.type, mimeType);
+      cleanBase64 = audioBuffer.toString('base64');
     } else {
       // Fallback: small recordings sent inline (when the upload failed).
       if (!audioBase64) {
@@ -68,9 +78,111 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           code: 'audio_too_large'
         });
       }
+      const dataUrlMatch = audioBase64.match(/^data:([^;]+);base64,/i);
       cleanBase64 = audioBase64.includes(';base64,') ? audioBase64.split(';base64,')[1] : audioBase64;
+      const headerBytes = Buffer.from(cleanBase64.slice(0, 64), 'base64');
+      cleanMimeType = resolveAudioMime(headerBytes, dataUrlMatch ? dataUrlMatch[1] : null, mimeType);
     }
 
+    const supabase = auth.client;
+
+    // Single-call mode: transcribe audio AND extract structured diary JSON in
+    // one Gemini request instead of two back-to-back calls. Halves free-tier
+    // quota consumption and total latency.
+    if (extract) {
+      const result = await generateWithLimits(
+        apiKey,
+        [
+          {
+            inlineData: {
+              mimeType: cleanMimeType,
+              data: cleanBase64
+            }
+          },
+          { text: buildTranscribeAndExtractPrompt() }
+        ],
+        {
+          maxOutputTokens: MAX_OUTPUT_TOKENS.transcribeAndExtract,
+          label: 'transcribe+extract',
+          json: true
+        }
+      );
+
+      let raw: Record<string, any>;
+      try {
+        raw = parseJsonObject(result.text);
+      } catch (e: any) {
+        console.error(
+          `[transcribe+extract] unparseable model response from ${result.model} after ${result.attempts} attempt(s),` +
+            ` ${result.text.length} chars:`,
+          e?.message
+        );
+        return res.status(502).json({
+          error: 'AI returned an unreadable response',
+          code: 'malformed_ai_response',
+          model: result.model,
+          durationMs: result.durationMs
+        });
+      }
+
+      const transcriptionText = String(raw.transcription ?? '').trim();
+      const { extractedData, isFlagged, flagReason } = finalizeExtractedData(raw, transcriptionText);
+
+      let existingJobNumber: string | undefined;
+      if (entryId && supabase) {
+        const { data: existingEntry } = await supabase
+          .from('diary_entries')
+          .select('extracted_data')
+          .eq('id', entryId)
+          .maybeSingle();
+
+        existingJobNumber = (existingEntry as any)?.extracted_data?.job_number;
+
+        const mergedExtracted = {
+          ...extractedData,
+          ...(existingJobNumber ? { job_number: existingJobNumber } : {}),
+          is_flagged: isFlagged,
+          flag_reason: flagReason
+        };
+
+        const { error: updateErr } = await supabase
+          .from('diary_entries')
+          .update({
+            transcription: transcriptionText,
+            extracted_data: mergedExtracted
+          })
+          .eq('id', entryId);
+
+        if (updateErr) {
+          console.error('Failed writing transcription+extraction to Supabase:', updateErr);
+        }
+
+        const summaryBulletText = extractedData.summary_bullet || transcriptionText.substring(0, 100);
+        await supabase.from('entry_flags').insert({
+          entry_id: entryId,
+          summary_bullet: summaryBulletText,
+          is_flagged: isFlagged,
+          flag_reason: flagReason
+        });
+      }
+
+      return res.status(200).json({
+        text: transcriptionText,
+        extracted_data: {
+          ...extractedData,
+          ...(existingJobNumber ? { job_number: existingJobNumber } : {}),
+          is_flagged: isFlagged,
+          flag_reason: flagReason
+        },
+        confidence_score: 0.95,
+        model: result.model,
+        mimeType: cleanMimeType,
+        attempts: result.attempts,
+        durationMs: result.durationMs
+      });
+    }
+
+    // Legacy transcribe-only path (kept for backwards compatibility).
     const result = await generateWithLimits(
       apiKey,
       [
@@ -81,9 +193,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           }
         },
         {
-          text: `Bạn là trợ lý ảo ghi nhận nhật ký công trình xây dựng bằng tiếng Việt.
-Hãy nghe đoạn âm thanh này và chuyển thành văn bản (transcription) tiếng Việt đầy đủ, chính xác.
-Không thêm nhận xét, chỉ trả về đúng văn bản ghi âm tiếng Việt.`
+          text: `Bạn là trợ lý ghi nhận nhật ký công trình xây dựng (construction site assistant).
+Hãy nghe đoạn âm thanh này và chép nguyên văn (verbatim) thành văn bản bằng ĐÚNG NGÔN NGỮ GỐC người nói sử dụng.
+TUYỆT ĐỐI KHÔNG DỊCH (DO NOT TRANSLATE): tiếng Anh giữ nguyên tiếng Anh, tiếng Việt giữ nguyên tiếng Việt, nói pha trộn thì giữ nguyên.
+Không thêm nhận xét, chỉ trả về đúng văn bản ghi âm.`
         }
       ],
       { maxOutputTokens: MAX_OUTPUT_TOKENS.transcribe, label: 'transcribe' }
@@ -96,8 +209,6 @@ Không thêm nhận xét, chỉ trả về đúng văn bản ghi âm tiếng Vi�
     // Update the entry directly if entryId was provided. This runs AS the
     // signed-in user: RLS is no longer USING(true), so an anonymous
     // server-side write to diary_entries is rejected outright.
-    const supabase = auth.client;
-
     if (entryId && supabase) {
       const { error: updateErr } = await supabase
         .from('diary_entries')
@@ -111,9 +222,17 @@ Không thêm nhận xét, chỉ trả về đúng văn bản ghi âm tiếng Vi�
       }
     }
 
-    return res.status(200).json({ text: transcriptionText, confidence_score: 0.95 });
+    return res.status(200).json({
+      text: transcriptionText,
+      confidence_score: 0.95,
+      model: result.model,
+      mimeType: cleanMimeType,
+      attempts: result.attempts,
+      durationMs: result.durationMs
+    });
   } catch (error: any) {
     console.error('Transcribe API error:', error);
-    return res.status(500).json({ error: error.message || 'Transcription failed' });
+    const formatted = formatGeminiRouteError(error, 'Transcription failed');
+    return res.status(formatted.status).json(formatted.body);
   }
 }

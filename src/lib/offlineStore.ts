@@ -1,6 +1,8 @@
 import { ExtractedData, Weather } from './types';
 import { supabase } from './supabase';
 import { blobToBase64, base64ToBlob } from './blobEncoding';
+import { audioFilenameForMime } from './audioMime';
+import { t } from './i18n';
 import {
   OfflineQueueItem,
   getOfflineQueue,
@@ -44,10 +46,11 @@ export async function uploadMediaToSupabase(
 ): Promise<string | null> {
   try {
     const filePath = `${folder}/${Date.now()}_${Math.random().toString(36).substring(2, 8)}_${filename}`;
+    const cleanContentType = blob.type ? blob.type.split(';')[0].trim() : undefined;
     const { data, error } = await supabase.storage.from('diary-assets').upload(filePath, blob, {
       cacheControl: '3600',
       upsert: true,
-      contentType: blob.type
+      ...(cleanContentType ? { contentType: cleanContentType } : {})
     });
 
     if (error) {
@@ -133,7 +136,7 @@ export async function createEntry(input: CreateEntryInput): Promise<{ id: string
     .single();
 
   if (error || !newEntry) {
-    return { error: error?.message || 'Không tạo được nhật ký' };
+    return { error: error?.message || t('Không tạo được nhật ký') };
   }
 
   const entryId = (newEntry as { id: string }).id;
@@ -197,7 +200,11 @@ async function syncQueueItem(item: OfflineQueueItem): Promise<{ id: string } | {
   const photoUrls: string[] = [];
 
   if (item.voiceBlob) {
-    voiceUrl = await uploadMediaToSupabase(item.voiceBlob, 'voice-memos', 'voice.mp4');
+    voiceUrl = await uploadMediaToSupabase(
+      item.voiceBlob,
+      'voice-memos',
+      audioFilenameForMime(item.voiceBlob.type || item.audioMimeType)
+    );
   }
 
   for (const photoBlob of item.photoBlobs || []) {
@@ -255,7 +262,7 @@ export async function processOfflineQueue(
       console.error('Error processing offline queue item:', err);
       await updateOfflineQueueItem(item.id, {
         status: 'failed',
-        errorMessage: err?.message || 'Đồng bộ thất bại',
+        errorMessage: err?.message || t('Đồng bộ thất bại'),
         retryCount: item.retryCount + 1
       });
       failedCount++;
@@ -268,7 +275,7 @@ export async function processOfflineQueue(
 /** Manual per-item retry, for the "Thử lại" button on a failed queue entry. */
 export async function retryOfflineQueueItem(id: string): Promise<{ success: boolean; error?: string }> {
   const item = await getOfflineQueueItem(id);
-  if (!item) return { success: false, error: 'Không tìm thấy mục trong hàng chờ.' };
+  if (!item) return { success: false, error: t('Không tìm thấy mục trong hàng chờ.') };
 
   try {
     await updateOfflineQueueItem(id, { status: 'syncing', errorMessage: null });
@@ -286,7 +293,7 @@ export async function retryOfflineQueueItem(id: string): Promise<{ success: bool
     });
     return { success: false, error: result.error };
   } catch (err: any) {
-    const message = err?.message || 'Đồng bộ thất bại';
+    const message = err?.message || t('Đồng bộ thất bại');
     await updateOfflineQueueItem(id, { status: 'failed', errorMessage: message, retryCount: item.retryCount + 1 });
     return { success: false, error: message };
   }

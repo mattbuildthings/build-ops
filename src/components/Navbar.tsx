@@ -58,12 +58,12 @@ interface NavbarProps {
 //
 // Công Trình is no longer a tab: projects are few, so they are managed from
 // the project picker ("Quản lý công trình"), which stays on every screen.
-const TABS: Array<{ id: RouteId; label: string; icon: React.ElementType }> = [
-  { id: 'capture', label: t('Ghi Nhận'), icon: Mic },
-  { id: 'diary', label: t('Nhật Ký'), icon: BookOpen },
-  { id: 'expenses', label: t('Tài Chính'), icon: Landmark },
-  { id: 'partners', label: t('Đối Tác'), icon: Users },
-  { id: 'reports', label: t('Báo Cáo'), icon: PieChart }
+const TABS: Array<{ id: RouteId; labelKey: string; icon: React.ElementType }> = [
+  { id: 'capture', labelKey: 'Ghi Nhận', icon: Mic },
+  { id: 'diary', labelKey: 'Nhật Ký', icon: BookOpen },
+  { id: 'expenses', labelKey: 'Tài Chính', icon: Landmark },
+  { id: 'partners', labelKey: 'Đối Tác', icon: Users },
+  { id: 'reports', labelKey: 'Báo Cáo', icon: PieChart }
 ];
 
 /** Online / offline-queue indicator, language, theme and sign-out. Shared by
@@ -176,7 +176,7 @@ const ProjectSelect: React.FC<
         <option key={p.id} value={p.id}>
           {p.code ? `${p.code} · ` : ''}
           {p.name}
-          {p.is_active ? '' : ' (đã đóng)'}
+          {p.is_active ? '' : ` (${t('đã đóng')})`}
         </option>
       ))}
     </select>
@@ -264,7 +264,7 @@ export const Navbar: React.FC<NavbarProps> = (props) => {
           {t('Điều hướng')}
         </p>
         <nav className="grid gap-0.5 mb-4">
-          {TABS.map(({ id, label, icon: Icon }) => {
+          {TABS.map(({ id, labelKey, icon: Icon }) => {
             const isActive = currentRoute === id;
             const count =
               id === 'expenses' && snapshot
@@ -284,7 +284,7 @@ export const Navbar: React.FC<NavbarProps> = (props) => {
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                {label}
+                {t(labelKey)}
                 {count && (
                   <span
                     className={`ml-auto text-[11px] font-bold px-1.5 rounded-full leading-5 ${
@@ -362,7 +362,7 @@ export const Navbar: React.FC<NavbarProps> = (props) => {
         aria-label={t('Điều hướng chính')}
       >
         <div className="grid grid-cols-5 gap-1">
-          {TABS.map(({ id, label, icon: Icon }) => {
+          {TABS.map(({ id, labelKey, icon: Icon }) => {
             const isActive = currentRoute === id;
             return (
               <button
@@ -376,7 +376,7 @@ export const Navbar: React.FC<NavbarProps> = (props) => {
                 }`}
               >
                 <Icon className="w-5 h-5" />
-                <span className="text-xs tracking-tight font-semibold">{label}</span>
+                <span className="text-xs tracking-tight font-semibold">{t(labelKey)}</span>
               </button>
             );
           })}

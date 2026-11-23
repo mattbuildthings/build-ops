@@ -1,7 +1,7 @@
 import React from 'react';
 import { RefreshCw, AlertCircle, Clock, X } from 'lucide-react';
 import { OfflineQueueItem } from '../lib/offlineDb';
-import { t } from '../lib/i18n';
+import { dateLocale, t } from '../lib/i18n';
 
 interface OfflineQueuePanelProps {
   items: OfflineQueueItem[];
@@ -20,7 +20,7 @@ export const OfflineQueuePanel: React.FC<OfflineQueuePanelProps> = ({ items, onR
   return (
     <div className="absolute right-4 top-[52px] z-50 w-[300px] max-h-[65vh] overflow-y-auto bg-card border border-border rounded-[16px] shadow-2xl p-3 space-y-2">
       <div className="flex items-center justify-between pb-2 border-b border-border">
-        <span className="text-sm font-bold text-ink">Hàng chờ đồng bộ ({items.length})</span>
+        <span className="text-sm font-bold text-ink">{t('Hàng chờ đồng bộ')} ({items.length})</span>
         <button onClick={onClose} className="icon-btn icon-btn-sm" aria-label={t('Đóng')}>
           <X className="w-4 h-4" />
         </button>
@@ -32,7 +32,7 @@ export const OfflineQueuePanel: React.FC<OfflineQueuePanelProps> = ({ items, onR
         items.map((item) => {
           const parts: string[] = [];
           if (item.voiceBlob) parts.push(t('Ghi âm'));
-          if (item.photoBlobs && item.photoBlobs.length > 0) parts.push(`${item.photoBlobs.length} ảnh`);
+          if (item.photoBlobs && item.photoBlobs.length > 0) parts.push(`${item.photoBlobs.length} ${t('ảnh')}`);
 
           return (
             <div key={item.id} className="p-2.5 rounded-[12px] bg-card-alt border border-border space-y-1.5">
@@ -44,8 +44,8 @@ export const OfflineQueuePanel: React.FC<OfflineQueuePanelProps> = ({ items, onR
               </div>
 
               <p className="text-xs text-ink-soft">
-                {new Date(item.createdAt).toLocaleString('vi-VN')}
-                {item.workDate ? ` · thi công ${item.workDate}` : ''}
+                {new Date(item.createdAt).toLocaleString(dateLocale())}
+                {item.workDate ? ` · ${t('thi công')} ${item.workDate}` : ''}
               </p>
 
               {item.status === 'failed' && (

@@ -120,14 +120,13 @@ export const CashFlowPanel: React.FC<CashFlowPanelProps> = ({
           <div className="min-w-0">
             <span className="label-micro">{t('Số dư đầu kỳ')}</span>
             <p className="text-sm text-ink-soft mt-1">
-              Ngân hàng{' '}
+              {t('Ngân hàng')}{' '}
               <span className="font-mono text-ink">{formatVnd(finance?.initialBankFunds ?? 0)}</span>
-              {' · '}Tiền mặt{' '}
+              {' · '}{t('Tiền mặt')}{' '}
               <span className="font-mono text-ink">{formatVnd(finance?.initialCashFunds ?? 0)}</span>
             </p>
             <p className="text-xs text-ink-faint mt-1">
-              Mọi con số dòng tiền đều tính từ đây. Đã rút {formatVnd(withdrawals)} từ ngân hàng
-              sang tiền mặt.
+              {t('Mọi con số dòng tiền đều tính từ đây.')} {t('Đã rút')} {formatVnd(withdrawals)} {t('từ ngân hàng sang tiền mặt.')}
             </p>
           </div>
           {canEdit && (
@@ -137,7 +136,7 @@ export const CashFlowPanel: React.FC<CashFlowPanelProps> = ({
       </Card>
 
       <div className="flex items-center justify-between gap-2">
-        <span className="label-micro">Nạp / rút vốn ({capital.length})</span>
+        <span className="label-micro">{t('Nạp / rút vốn')} ({capital.length})</span>
         {canEdit && (
           <Button size="sm" onClick={() => setAdding(true)} icon={<Plus className="w-4 h-4" />}>{t('Thêm')}</Button>
         )}
@@ -145,7 +144,7 @@ export const CashFlowPanel: React.FC<CashFlowPanelProps> = ({
 
       {capital.length === 0 ? (
         <p className="text-sm text-ink-soft py-6 text-center">
-          Chưa có giao dịch vốn nào.
+          {t('Chưa có giao dịch vốn nào.')}
           {canEdit ? t(' Thêm lần nạp vốn đầu tiên để theo dõi dòng tiền.') : ''}
         </p>
       ) : (
@@ -402,9 +401,9 @@ const OpeningBalanceModal: React.FC<{
         <div className="flex items-start gap-2 rounded-[8px] bg-card-alt p-2.5">
           <Wallet className="w-4 h-4 text-accent shrink-0 mt-0.5" />
           <p className="text-xs text-ink-soft">
-            Đây là điểm bắt đầu, không phải số dư hiện tại. Mọi khoản chi và giao dịch vốn đều
-            được tính từ hai con số này:{' '}
-            <span className="font-mono">{formatVnd(bankN + cashN)}</span>{t('tổng vốn ban đầu.')}</p>
+            {t('Đây là điểm bắt đầu, không phải số dư hiện tại. Mọi khoản chi và giao dịch vốn đều được tính từ hai con số này:')}{' '}
+            <span className="font-mono">{formatVnd(bankN + cashN)}</span> {t('tổng vốn ban đầu.')}
+          </p>
         </div>
         <Badge tone="warning" className="!h-auto !px-2 !py-1 !normal-case !tracking-normal">{t('Sửa số dư đầu kỳ sẽ thay đổi mọi báo cáo dòng tiền')}</Badge>
         {error && <p className="text-xs text-danger">{error}</p>}

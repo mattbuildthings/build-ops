@@ -101,7 +101,7 @@ export const PartnerFormModal: React.FC<{
             value={note}
             onChange={(e) => setNote(e.target.value)}
             autoFocus={nameLocked}
-            placeholder="Sơn nước"
+            placeholder={t('Sơn nước')}
             maxLength={60}
             className={field}
           />

@@ -35,6 +35,7 @@ import {
 } from '../components/ExpenseFormModal';
 import { addToOfflineQueue } from '../lib/offlineDb';
 import { analyzeRecording, extractFromText } from '../lib/geminiFallback';
+import { audioFilenameForMime, normalizeAudioMime } from '../lib/audioMime';
 import { getNextLogNumber, canWrite, displayName } from '../lib/session';
 import { fetchWeather, formatWeather, isAdverseWeather } from '../lib/weather';
 import { Toast } from '../components/Toast';
@@ -165,6 +166,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   const [extraction, setExtraction] = useState<ExtractedData>(emptyExtraction());
   const [signOffName, setSignOffName] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [isReExtracting, setIsReExtracting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -214,23 +216,32 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   // --- Recording -----------------------------------------------------------
   const startRecording = async () => {
     try {
+      setAnalyzeError(null);
       audioChunksRef.current = [];
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
-      let mimeType = 'audio/webm';
-      if (MediaRecorder.isTypeSupported('audio/mp4')) {
-        mimeType = 'audio/mp4';
-      } else if (MediaRecorder.isTypeSupported('audio/aac')) {
-        mimeType = 'audio/aac';
-      } else if (MediaRecorder.isTypeSupported('audio/ogg')) {
-        mimeType = 'audio/ogg';
-      }
+      const preferredTypes = [
+        'audio/mp4',
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+        'audio/ogg',
+        'audio/aac'
+      ];
+      const chosenType =
+        typeof MediaRecorder.isTypeSupported === 'function'
+          ? preferredTypes.find((type) => MediaRecorder.isTypeSupported(type))
+          : undefined;
 
       // 32kbps is plenty for speech and keeps a several-minute memo to a
       // few MB. Browsers default to 128kbps+ for AAC, four times the size for
       // no gain in what the AI can hear -- and more to push up a site
       // connection. A browser that ignores the hint just records larger.
-      const mediaRecorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32_000 });
+      const recorderOptions: MediaRecorderOptions = {
+        audioBitsPerSecond: 32_000,
+        ...(chosenType ? { mimeType: chosenType } : {})
+      };
+      const mediaRecorder = new MediaRecorder(stream, recorderOptions);
       mediaRecorderRef.current = mediaRecorder;
 
       mediaRecorder.ondataavailable = (event) => {
@@ -238,7 +249,10 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       };
 
       mediaRecorder.onstop = () => {
-        const finalBlob = new Blob(audioChunksRef.current, { type: mimeType });
+        const actualMime =
+          normalizeAudioMime(mediaRecorder.mimeType || chosenType) ||
+          (mediaRecorder.mimeType || chosenType || 'audio/mp4').split(';')[0].trim();
+        const finalBlob = new Blob(audioChunksRef.current, { type: actualMime });
         setAudioBlob(finalBlob);
         setUploadedVoicePath(null);
         setAudioUrl(URL.createObjectURL(finalBlob));
@@ -267,6 +281,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   const clearAudio = () => {
     setAudioBlob(null);
     setUploadedVoicePath(null);
+    setAnalyzeError(null);
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     setAudioUrl(null);
     setRecordingTime(0);
@@ -396,6 +411,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       return;
     }
 
+    setAnalyzeError(null);
     setIsAnalyzing(true);
     try {
       const result = await analyzeRecording(audioBlob);
@@ -409,7 +425,9 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       setPhase('review');
     } catch (err: any) {
       console.error('Analysis failed:', err);
-      showToast(t('Lỗi khi xử lý ghi âm: ') + (err.message || t('Thử lại')), 'error');
+      const message = err.message || t('Thử lại');
+      setAnalyzeError(message);
+      showToast(t('Lỗi khi xử lý ghi âm: ') + message, 'error');
     } finally {
       setIsAnalyzing(false);
     }
@@ -496,7 +514,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       // than uploading the same file a second time.
       let voiceUrl: string | null = uploadedVoicePath;
       if (audioBlob && !voiceUrl) {
-        voiceUrl = await uploadMediaToSupabase(audioBlob, 'voice-memos', 'voice.mp4');
+        voiceUrl = await uploadMediaToSupabase(audioBlob, 'voice-memos', audioFilenameForMime(audioBlob.type));
       }
 
       const photoUrls: string[] = [];
@@ -524,23 +542,23 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       if ('error' in result) throw new Error(result.error);
 
       const saved = fileAndLock
-        ? `Đã lưu kho & khóa nhật ký ${logNumber}. Bản ghi này không sửa được nữa.`
-        : `Đã lưu nháp ${logNumber}. Nhớ lưu kho khi hoàn tất.`;
+        ? `${t('Đã lưu kho & khóa nhật ký')} ${logNumber}. ${t('Bản ghi này không sửa được nữa.')}`
+        : `${t('Đã lưu nháp')} ${logNumber}. ${t('Nhớ lưu kho khi hoàn tất.')}`;
 
       // A photo or recording that did not reach storage is said out loud. The
       // entry itself is the record and is saved either way, but finding out
       // later that an image is missing is worse than being told now.
       const missing: string[] = [];
       if (audioBlob && !voiceUrl) missing.push(t('file ghi âm'));
-      if (unstoredPhotos > 0) missing.push(`${unstoredPhotos} ảnh`);
+      if (unstoredPhotos > 0) missing.push(`${unstoredPhotos} ${t('ảnh')}`);
 
       if (missing.length > 0) {
-        showToast(`${saved} Nhưng chưa tải lên được ${missing.join(t(' và '))} — kiểm tra kết nối.`, 'info');
+        showToast(`${saved} ${t('Nhưng chưa tải lên được')} ${missing.join(t(' và '))} — ${t('kiểm tra kết nối.')}`, 'info');
       } else if (!originalsKept) {
         // They dismissed the share sheet. The entry is saved and photos[] is
         // about to be cleared, so the originals are gone -- say so plainly
         // rather than let it be discovered months later.
-        showToast(`${saved} Ảnh gốc chưa được lưu vào máy.`, 'info');
+        showToast(`${saved} ${t('Ảnh gốc chưa được lưu vào máy.')}`, 'info');
       } else {
         showToast(saved, 'success');
       }
@@ -749,7 +767,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                   </button>
                   <div className="flex-1 text-left">
                     <p className="text-sm font-bold text-ink">{t('Bản ghi sẵn sàng')}</p>
-                    <p className="text-xs text-ink-soft">Thời lượng: {formatTime(recordingTime)}</p>
+                    <p className="text-xs text-ink-soft">{t('Thời lượng')}: {formatTime(recordingTime)}</p>
                   </div>
                   <button onClick={clearAudio} className="icon-btn hover:text-danger" title={t('Xóa ghi âm')}>
                     <Trash2 className="w-5 h-5" />
@@ -775,7 +793,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                   tone={photos.length >= MAX_PHOTOS ? 'warning' : 'neutral'}
                   className="!h-auto !px-2.5 !py-1 !normal-case !tracking-normal"
                 >
-                  {photos.length}/{MAX_PHOTOS} ảnh
+                  {photos.length}/{MAX_PHOTOS} {t('ảnh')}
                 </Badge>
               </div>
 
@@ -845,12 +863,14 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                     </button>
                   </div>
                   <p className="text-xs text-ink-faint text-center">
-                    Còn thêm được {MAX_PHOTOS - photos.length} ảnh. Chụp bằng ứng dụng Camera
-                    của máy rồi chọn “Thư viện” thì ảnh gốc luôn được giữ trong máy.
+                    {t('Còn thêm được')} {MAX_PHOTOS - photos.length} {t('ảnh.')}{' '}
+                    {t('Chụp bằng ứng dụng Camera của máy rồi chọn “Thư viện” thì ảnh gốc luôn được giữ trong máy.')}
                   </p>
                 </div>
               ) : (
-                <p className="text-xs text-ink-soft text-center">Đã đạt tối đa {MAX_PHOTOS} ảnh cho nhật ký này.</p>
+                <p className="text-xs text-ink-soft text-center">
+                  {t('Đã đạt tối đa')} {MAX_PHOTOS} {t('ảnh cho nhật ký này.')}
+                </p>
               )}
 
               {/* Only the downscaled copy is uploaded, so without this the
@@ -869,10 +889,10 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                   />
                   <span className="text-xs text-ink-soft leading-relaxed">
                     <strong className="text-ink">
-                      Lưu {cameraShots.length} ảnh gốc vào máy khi lưu nhật ký
+                      {t('Lưu')} {cameraShots.length} {t('ảnh gốc vào máy khi lưu nhật ký')}
                     </strong>
                     <span className="block text-ink-faint mt-0.5">
-                      Nhật ký chỉ giữ ảnh đã nén ({PHOTO_MAX_EDGE}px) để tiết kiệm dung lượng.
+                      {t('Nhật ký chỉ giữ ảnh đã nén')} ({PHOTO_MAX_EDGE}px) {t('để tiết kiệm dung lượng.')}
                       {canShareFiles(cameraShots.map((p) => p.original))
                         ? t(' Khi lưu, chọn “Lưu ảnh” trong bảng chia sẻ của máy.')
                         : t(' Ảnh gốc sẽ được tải về máy khi lưu.')}
@@ -934,6 +954,55 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                 )}
               </button>
 
+              {analyzeError && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-[12px] bg-danger/10 border border-danger/40 text-sm space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2 min-w-0">
+                      <AlertTriangle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
+                      <div className="min-w-0 space-y-1">
+                        <p className="font-bold text-danger">{t('Không xử lý được ghi âm')}</p>
+                        <p className="text-xs text-ink break-words select-all font-mono leading-relaxed">
+                          {analyzeError}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAnalyzeError(null)}
+                      className="text-ink-soft hover:text-ink p-0.5 shrink-0 cursor-pointer"
+                      aria-label={t('Đóng')}
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleAnalyze}
+                      disabled={isAnalyzing}
+                      className="px-3 py-1.5 rounded-[8px] bg-danger text-white text-xs font-bold hover:bg-danger-hover transition cursor-pointer disabled:opacity-50"
+                    >
+                      {t('Thử lại')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAnalyzeError(null);
+                        setTranscript('');
+                        setExtraction(emptyExtraction());
+                        setPhase('review');
+                      }}
+                      className="px-3 py-1.5 rounded-[8px] bg-card border border-border text-ink text-xs font-bold hover:border-border-strong transition cursor-pointer"
+                    >
+                      {t('Nhập tay (bỏ qua AI)')}
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <p className="text-xs text-ink-soft text-center">
                 {isOnline
                   ? t('Bạn sẽ được xem và sửa nội dung AI trích xuất trước khi nhật ký được lưu.')
@@ -975,7 +1044,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             </div>
             <div className="flex items-center gap-2 text-sm text-ink-soft">
               <FileText className="w-4 h-4 shrink-0" />
-              <span>Ngày thi công: {workDate}</span>
+              <span>{t('Ngày thi công')}: {workDate}</span>
             </div>
             {weatherLine && (
               <div className="flex items-center gap-2 text-sm text-ink-soft">
