@@ -187,7 +187,7 @@ export const ExtractionEditor: React.FC<{
       {/* Materials */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="label-micro">Vật tư ({extraction.materials.length})</span>
+          <span className="label-micro">{t('Vật tư')} ({extraction.materials.length})</span>
           <Button
             variant="secondary"
             size="sm"
@@ -213,14 +213,14 @@ export const ExtractionEditor: React.FC<{
                 <input
                   value={m.quantity || ''}
                   onChange={(e) => updateMaterial(idx, 'quantity', e.target.value)}
-                  placeholder="SL"
+                  placeholder={t('SL')}
                   className="field col-span-2 px-2.5 py-2 text-sm"
                 />
                 <input
                   value={m.unit || ''}
                   onChange={(e) => updateMaterial(idx, 'unit', e.target.value)}
                   placeholder={t('ĐV')}
-                  className="field col-span-1 px-2 py-2 text-sm"
+                  className="field col-span-1 px-2.5 py-2 text-sm"
                 />
               </div>
               <button
@@ -240,7 +240,7 @@ export const ExtractionEditor: React.FC<{
       {/* Labor */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="label-micro">Nhân công ({extraction.labor.length})</span>
+          <span className="label-micro">{t('Nhân công')} ({extraction.labor.length})</span>
           <Button
             variant="secondary"
             size="sm"
@@ -302,7 +302,7 @@ export const ExtractionEditor: React.FC<{
             { key: 'cause', placeholder: t('Nguyên nhân chậm trễ / sự cố'), span: 4 },
             { key: 'duration', placeholder: t('Thời gian dừng'), span: 2 }
           ]}
-          emptyLabel="Không có chậm trễ hoặc sự cố nào."
+          emptyLabel={t('Không có chậm trễ hoặc sự cố nào.')}
           onAdd={() => addArrayRow('delays', { cause: '', duration: '' })}
           onUpdate={(idx, f, v) => updateArrayRow('delays', idx, f, v)}
           onRemove={(idx) => removeArrayRow('delays', idx)}
@@ -321,7 +321,7 @@ export const ExtractionEditor: React.FC<{
             { key: 'quantity', placeholder: t('Số lượng'), span: 2 },
             { key: 'supplier', placeholder: t('Nhà cung cấp'), span: 1 }
           ]}
-          emptyLabel="Không có vật tư nào được giao trong ngày."
+          emptyLabel={t('Không có vật tư nào được giao trong ngày.')}
           onAdd={() => addArrayRow('deliveries', { item: '', quantity: '', supplier: '' })}
           onUpdate={(idx, f, v) => updateArrayRow('deliveries', idx, f, v)}
           onRemove={(idx) => removeArrayRow('deliveries', idx)}
@@ -340,7 +340,7 @@ export const ExtractionEditor: React.FC<{
             { key: 'hours_used', placeholder: t('Giờ hoạt động'), span: 2 },
             { key: 'idle_hours', placeholder: t('Giờ chờ'), span: 1 }
           ]}
-          emptyLabel="Không có thiết bị nào được ghi nhận."
+          emptyLabel={t('Không có thiết bị nào được ghi nhận.')}
           onAdd={() => addArrayRow('equipment', { name: '', hours_used: '', idle_hours: '' })}
           onUpdate={(idx, f, v) => updateArrayRow('equipment', idx, f, v)}
           onRemove={(idx) => removeArrayRow('equipment', idx)}
@@ -359,7 +359,7 @@ export const ExtractionEditor: React.FC<{
             { key: 'role', placeholder: t('Vai trò'), span: 1 },
             { key: 'purpose', placeholder: t('Mục đích đến'), span: 2 }
           ]}
-          emptyLabel="Không có khách nào đến công trình."
+          emptyLabel={t('Không có khách nào đến công trình.')}
           onAdd={() => addArrayRow('visitors', { name: '', role: '', purpose: '' })}
           onUpdate={(idx, f, v) => updateArrayRow('visitors', idx, f, v)}
           onRemove={(idx) => removeArrayRow('visitors', idx)}
@@ -416,7 +416,7 @@ export const ExtractionEditor: React.FC<{
             { key: 'installed', placeholder: t('Thực tế'), span: 1 },
             { key: 'unit', placeholder: t('ĐV'), span: 1 }
           ]}
-          emptyLabel="Không có khối lượng thi công nào được ghi nhận."
+          emptyLabel={t('Không có khối lượng thi công nào được ghi nhận.')}
           onAdd={() => addArrayRow('quantities', { item: '', planned: '', installed: '', unit: '' })}
           onUpdate={(idx, f, v) => updateArrayRow('quantities', idx, f, v)}
           onRemove={(idx) => removeArrayRow('quantities', idx)}

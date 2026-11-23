@@ -1,4 +1,5 @@
 import { Weather } from './types';
+import { getLanguage, t } from './i18n';
 
 /**
  * Automatic weather stamp for a daily log.
@@ -124,11 +125,13 @@ export async function fetchWeather(
 /** One-line rendering for cards, digests and exports. */
 export function formatWeather(w: Weather | null | undefined): string {
   if (!w) return '';
+  const en = getLanguage() === 'en';
   const bits: string[] = [];
-  if (w.label_vi) bits.push(w.label_vi);
+  const label = en ? (w.label_en || w.label_vi) : (w.label_vi || w.label_en);
+  if (label) bits.push(label);
   if (typeof w.temp_c === 'number') bits.push(`${Math.round(w.temp_c)}°C`);
-  if (typeof w.precip_mm === 'number' && w.precip_mm > 0) bits.push(`mưa ${w.precip_mm}mm`);
-  if (typeof w.wind_kph === 'number') bits.push(`gió ${Math.round(w.wind_kph)} km/h`);
+  if (typeof w.precip_mm === 'number' && w.precip_mm > 0) bits.push(`${t('mưa')} ${w.precip_mm}mm`);
+  if (typeof w.wind_kph === 'number') bits.push(`${t('gió')} ${Math.round(w.wind_kph)} km/h`);
   return bits.join(' · ');
 }
 

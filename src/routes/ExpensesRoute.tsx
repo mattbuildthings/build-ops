@@ -83,11 +83,11 @@ interface ExpensesRouteProps {
 /** Tài Chính's four views. 'ledger' is the original Chi Phí screen. */
 export type FinanceTab = 'ledger' | 'budget' | 'cashflow' | 'history';
 
-const FINANCE_TABS: Array<{ id: FinanceTab; label: string }> = [
-  { id: 'ledger', label: t('Sổ chi phí') },
-  { id: 'budget', label: t('Ngân sách') },
-  { id: 'cashflow', label: t('Dòng tiền') },
-  { id: 'history', label: t('Lịch sử') }
+const FINANCE_TABS: Array<{ id: FinanceTab; labelKey: string }> = [
+  { id: 'ledger', labelKey: 'Sổ chi phí' },
+  { id: 'budget', labelKey: 'Ngân sách' },
+  { id: 'cashflow', labelKey: 'Dòng tiền' },
+  { id: 'history', labelKey: 'Lịch sử' }
 ];
 
 /** Desk ledger page size. Phones show the whole list as cards. */
@@ -321,7 +321,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
                 tab === ft.id ? 'bg-card text-ink shadow-sm' : 'text-ink-soft hover:text-ink'
               }`}
             >
-              {ft.label}
+              {t(ft.labelKey)}
             </button>
           ))}
         </div>

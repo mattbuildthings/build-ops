@@ -2,6 +2,7 @@ import { ExtractedData, Weather } from './types';
 import { supabase } from './supabase';
 import { blobToBase64, base64ToBlob } from './blobEncoding';
 import { audioFilenameForMime } from './audioMime';
+import { t } from './i18n';
 import {
   OfflineQueueItem,
   getOfflineQueue,
@@ -135,7 +136,7 @@ export async function createEntry(input: CreateEntryInput): Promise<{ id: string
     .single();
 
   if (error || !newEntry) {
-    return { error: error?.message || 'Không tạo được nhật ký' };
+    return { error: error?.message || t('Không tạo được nhật ký') };
   }
 
   const entryId = (newEntry as { id: string }).id;
@@ -261,7 +262,7 @@ export async function processOfflineQueue(
       console.error('Error processing offline queue item:', err);
       await updateOfflineQueueItem(item.id, {
         status: 'failed',
-        errorMessage: err?.message || 'Đồng bộ thất bại',
+        errorMessage: err?.message || t('Đồng bộ thất bại'),
         retryCount: item.retryCount + 1
       });
       failedCount++;
@@ -274,7 +275,7 @@ export async function processOfflineQueue(
 /** Manual per-item retry, for the "Thử lại" button on a failed queue entry. */
 export async function retryOfflineQueueItem(id: string): Promise<{ success: boolean; error?: string }> {
   const item = await getOfflineQueueItem(id);
-  if (!item) return { success: false, error: 'Không tìm thấy mục trong hàng chờ.' };
+  if (!item) return { success: false, error: t('Không tìm thấy mục trong hàng chờ.') };
 
   try {
     await updateOfflineQueueItem(id, { status: 'syncing', errorMessage: null });
@@ -292,7 +293,7 @@ export async function retryOfflineQueueItem(id: string): Promise<{ success: bool
     });
     return { success: false, error: result.error };
   } catch (err: any) {
-    const message = err?.message || 'Đồng bộ thất bại';
+    const message = err?.message || t('Đồng bộ thất bại');
     await updateOfflineQueueItem(id, { status: 'failed', errorMessage: message, retryCount: item.retryCount + 1 });
     return { success: false, error: message };
   }

@@ -1,5 +1,6 @@
 import { ExtractedData, Weather } from './types';
 import { base64ToBlob } from './blobEncoding';
+import { t } from './i18n';
 
 /**
  * Offline capture queue, backed by IndexedDB instead of localStorage.
@@ -46,7 +47,7 @@ const LEGACY_LOCALSTORAGE_KEY = 'siteop_offline_queue_v1';
 function openQueueDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
-      reject(new Error('Trình duyệt không hỗ trợ IndexedDB.'));
+      reject(new Error(t('Trình duyệt không hỗ trợ IndexedDB.')));
       return;
     }
     const request = indexedDB.open(DB_NAME, DB_VERSION);

@@ -5,7 +5,7 @@ import type { UserProfile } from '../lib/types';
 import { displayName } from '../lib/session';
 import { Badge } from './ui/Badge';
 import { Card } from './ui/Card';
-import { t } from '../lib/i18n';
+import { dateLocale, t } from '../lib/i18n';
 
 /**
  * Lịch sử — who changed what, and when.
@@ -26,12 +26,13 @@ interface AuditLogPanelProps {
   refreshKey?: number;
 }
 
-const ACTION_LABEL: Record<AuditEntry['action'], string> = {
-  CREATE: t('Tạo mới'),
-  UPDATE: t('Sửa'),
-  DELETE: t('Xóa'),
-  RESTORE: t('Khôi phục')
-};
+const actionLabel = (action: AuditEntry['action']): string =>
+  ({
+    CREATE: t('Tạo mới'),
+    UPDATE: t('Sửa'),
+    DELETE: t('Xóa'),
+    RESTORE: t('Khôi phục')
+  })[action];
 
 const ACTION_TONE: Record<AuditEntry['action'], 'success' | 'info' | 'danger' | 'warning'> = {
   CREATE: 'success',
@@ -82,12 +83,12 @@ export const AuditLogPanel: React.FC<AuditLogPanelProps> = ({ projectId, profile
                       tone={ACTION_TONE[e.action]}
                       className="!h-auto !px-2 !py-0.5 !normal-case !tracking-normal"
                     >
-                      {ACTION_LABEL[e.action]}
+                      {actionLabel(e.action)}
                     </Badge>
                     <span className="text-sm text-ink min-w-0">{e.description}</span>
                   </div>
                   <p className="font-mono text-xs text-ink-faint mt-1">
-                    {new Date(e.createdAt).toLocaleString('vi-VN')}
+                    {new Date(e.createdAt).toLocaleString(dateLocale())}
                     {who ? ` · ${displayName(who)}` : ''}
                   </p>
                 </div>

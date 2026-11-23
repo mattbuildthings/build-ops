@@ -542,23 +542,23 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       if ('error' in result) throw new Error(result.error);
 
       const saved = fileAndLock
-        ? `Đã lưu kho & khóa nhật ký ${logNumber}. Bản ghi này không sửa được nữa.`
-        : `Đã lưu nháp ${logNumber}. Nhớ lưu kho khi hoàn tất.`;
+        ? `${t('Đã lưu kho & khóa nhật ký')} ${logNumber}. ${t('Bản ghi này không sửa được nữa.')}`
+        : `${t('Đã lưu nháp')} ${logNumber}. ${t('Nhớ lưu kho khi hoàn tất.')}`;
 
       // A photo or recording that did not reach storage is said out loud. The
       // entry itself is the record and is saved either way, but finding out
       // later that an image is missing is worse than being told now.
       const missing: string[] = [];
       if (audioBlob && !voiceUrl) missing.push(t('file ghi âm'));
-      if (unstoredPhotos > 0) missing.push(`${unstoredPhotos} ảnh`);
+      if (unstoredPhotos > 0) missing.push(`${unstoredPhotos} ${t('ảnh')}`);
 
       if (missing.length > 0) {
-        showToast(`${saved} Nhưng chưa tải lên được ${missing.join(t(' và '))} — kiểm tra kết nối.`, 'info');
+        showToast(`${saved} ${t('Nhưng chưa tải lên được')} ${missing.join(t(' và '))} — ${t('kiểm tra kết nối.')}`, 'info');
       } else if (!originalsKept) {
         // They dismissed the share sheet. The entry is saved and photos[] is
         // about to be cleared, so the originals are gone -- say so plainly
         // rather than let it be discovered months later.
-        showToast(`${saved} Ảnh gốc chưa được lưu vào máy.`, 'info');
+        showToast(`${saved} ${t('Ảnh gốc chưa được lưu vào máy.')}`, 'info');
       } else {
         showToast(saved, 'success');
       }
@@ -767,7 +767,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                   </button>
                   <div className="flex-1 text-left">
                     <p className="text-sm font-bold text-ink">{t('Bản ghi sẵn sàng')}</p>
-                    <p className="text-xs text-ink-soft">Thời lượng: {formatTime(recordingTime)}</p>
+                    <p className="text-xs text-ink-soft">{t('Thời lượng')}: {formatTime(recordingTime)}</p>
                   </div>
                   <button onClick={clearAudio} className="icon-btn hover:text-danger" title={t('Xóa ghi âm')}>
                     <Trash2 className="w-5 h-5" />
@@ -793,7 +793,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                   tone={photos.length >= MAX_PHOTOS ? 'warning' : 'neutral'}
                   className="!h-auto !px-2.5 !py-1 !normal-case !tracking-normal"
                 >
-                  {photos.length}/{MAX_PHOTOS} ảnh
+                  {photos.length}/{MAX_PHOTOS} {t('ảnh')}
                 </Badge>
               </div>
 
@@ -863,12 +863,14 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                     </button>
                   </div>
                   <p className="text-xs text-ink-faint text-center">
-                    Còn thêm được {MAX_PHOTOS - photos.length} ảnh. Chụp bằng ứng dụng Camera
-                    của máy rồi chọn “Thư viện” thì ảnh gốc luôn được giữ trong máy.
+                    {t('Còn thêm được')} {MAX_PHOTOS - photos.length} {t('ảnh.')}{' '}
+                    {t('Chụp bằng ứng dụng Camera của máy rồi chọn “Thư viện” thì ảnh gốc luôn được giữ trong máy.')}
                   </p>
                 </div>
               ) : (
-                <p className="text-xs text-ink-soft text-center">Đã đạt tối đa {MAX_PHOTOS} ảnh cho nhật ký này.</p>
+                <p className="text-xs text-ink-soft text-center">
+                  {t('Đã đạt tối đa')} {MAX_PHOTOS} {t('ảnh cho nhật ký này.')}
+                </p>
               )}
 
               {/* Only the downscaled copy is uploaded, so without this the
@@ -887,10 +889,10 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                   />
                   <span className="text-xs text-ink-soft leading-relaxed">
                     <strong className="text-ink">
-                      Lưu {cameraShots.length} ảnh gốc vào máy khi lưu nhật ký
+                      {t('Lưu')} {cameraShots.length} {t('ảnh gốc vào máy khi lưu nhật ký')}
                     </strong>
                     <span className="block text-ink-faint mt-0.5">
-                      Nhật ký chỉ giữ ảnh đã nén ({PHOTO_MAX_EDGE}px) để tiết kiệm dung lượng.
+                      {t('Nhật ký chỉ giữ ảnh đã nén')} ({PHOTO_MAX_EDGE}px) {t('để tiết kiệm dung lượng.')}
                       {canShareFiles(cameraShots.map((p) => p.original))
                         ? t(' Khi lưu, chọn “Lưu ảnh” trong bảng chia sẻ của máy.')
                         : t(' Ảnh gốc sẽ được tải về máy khi lưu.')}
@@ -1042,7 +1044,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             </div>
             <div className="flex items-center gap-2 text-sm text-ink-soft">
               <FileText className="w-4 h-4 shrink-0" />
-              <span>Ngày thi công: {workDate}</span>
+              <span>{t('Ngày thi công')}: {workDate}</span>
             </div>
             {weatherLine && (
               <div className="flex items-center gap-2 text-sm text-ink-soft">

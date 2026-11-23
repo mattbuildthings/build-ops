@@ -56,7 +56,7 @@ import { resolveDiaryMedia, storagePathFor, useSignedDiaryMedia } from '../lib/d
 import { ReceiptCaptureModal } from '../components/ReceiptCaptureModal';
 import { ExpenseFormModal, type ExpenseDraft, type ExpenseFormMode } from '../components/ExpenseFormModal';
 import { formatWeather } from '../lib/weather';
-import { t } from '../lib/i18n';
+import { dateLocale, t } from '../lib/i18n';
 import { DIARY_CATEGORIES, normalizeDiaryCategory, type DiaryCategory } from '../lib/diaryCategories';
 import { diaryCategoryText } from '../lib/diaryCategoryText';
 
@@ -702,7 +702,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
     yesterday.setDate(today.getDate() - 1);
     const isYesterday = date.toDateString() === yesterday.toDateString();
 
-    const base = date.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' });
+    const base = date.toLocaleDateString(dateLocale(), { weekday: 'long', day: '2-digit', month: '2-digit' });
     if (isToday) return `${t('Hôm nay')} · ${base}`;
     if (isYesterday) return `${t('Hôm qua')} · ${base}`;
     return base;
@@ -721,7 +721,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-ink tracking-tight">{t('Nhật Ký Công Trình')}</h1>
           <p className="text-sm text-ink-soft lg:text-ink-faint lg:mt-0.5">
-            {filteredEntries.length} nhật ký
+            {filteredEntries.length} {t('nhật ký')}
             {scopeToActiveProject && activeProject ? ` · ${activeProject.name}` : t(' · tất cả công trình')}
           </p>
         </div>
@@ -1022,7 +1022,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                           </span>
                         )}
                         <span className="text-sm text-ink-soft truncate">
-                          {new Date(entry.created_at).toLocaleTimeString('vi-VN', {
+                          {new Date(entry.created_at).toLocaleTimeString(dateLocale(), {
                             hour: '2-digit',
                             minute: '2-digit'
                           })}
@@ -1041,7 +1041,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                           <Badge
                             tone="primary"
                             className="gap-1 !h-auto !px-2.5 !py-1 !normal-case !tracking-normal"
-                            title={`Đã khóa lúc ${new Date(meta!.locked_at!).toLocaleString('vi-VN')}`}
+                            title={`${t('Đã khóa lúc')} ${new Date(meta!.locked_at!).toLocaleString(dateLocale())}`}
                           >
                             <Lock className="w-3.5 h-3.5" />{t('Đã khóa')}</Badge>
                         ) : (
@@ -1159,7 +1159,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                       )}
                     </div>
                     <p className="text-sm text-ink-soft mt-1">
-                      {new Date(activeEntry.created_at).toLocaleString('vi-VN')}
+                      {new Date(activeEntry.created_at).toLocaleString(dateLocale())}
                     </p>
                   </div>
                   <button
@@ -1190,7 +1190,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                   {meta?.work_date && (
                     <div className="flex items-center gap-2 text-ink-soft">
                       <Calendar className="w-4 h-4 shrink-0" />
-                      <span>Ngày thi công: {meta.work_date}</span>
+                      <span>{t('Ngày thi công')}: {meta.work_date}</span>
                     </div>
                   )}
                   {meta?.weather && (
@@ -1202,15 +1202,15 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                   {locked && meta?.locked_at && (
                     <div className="flex items-center gap-2 text-accent">
                       <Lock className="w-4 h-4 shrink-0" />
-                      <span>Lưu kho lúc {new Date(meta.locked_at).toLocaleString('vi-VN')}</span>
+                      <span>{t('Lưu kho lúc')} {new Date(meta.locked_at).toLocaleString(dateLocale())}</span>
                     </div>
                   )}
                   {meta?.signed_off_name && (
                     <div className="flex items-center gap-2 text-accent">
                       <CheckCircle className="w-4 h-4 shrink-0" />
                       <span>
-                        Ký xác nhận: {meta.signed_off_name}
-                        {meta.signed_off_at ? ` · ${new Date(meta.signed_off_at).toLocaleString('vi-VN')}` : ''}
+                        {t('Ký xác nhận')}: {meta.signed_off_name}
+                        {meta.signed_off_at ? ` · ${new Date(meta.signed_off_at).toLocaleString(dateLocale())}` : ''}
                       </span>
                     </div>
                   )}
@@ -1317,7 +1317,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                 {/* Photo gallery */}
                 {photos.length > 0 && (
                   <div className="space-y-2">
-                    <span className="label-micro">Ảnh hiện trường ({photos.length})</span>
+                    <span className="label-micro">{t('Ảnh hiện trường')} ({photos.length})</span>
                     <div className="grid grid-cols-3 gap-2">
                       {photos.map((p) => (
                         <div key={p.id} className="relative">
@@ -1417,7 +1417,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                         <ul className="list-disc pl-5 space-y-0.5 text-ink">
                           {activeEntry.extracted_data.labor.map((l, idx) => (
                             <li key={idx}>
-                              {l.role}: {l.count || 1} người {l.hours ? `(${l.hours})` : ''}
+                              {l.role}: {l.count || 1} {t('người')} {l.hours ? `(${l.hours})` : ''}
                               {l.note ? ` — ${l.note}` : ''}
                             </li>
                           ))}
@@ -1463,8 +1463,8 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                           {activeEntry.extracted_data.equipment!.map((eq, idx) => (
                             <li key={idx}>
                               {eq.name}
-                              {eq.hours_used ? ` — hoạt động ${eq.hours_used}` : ''}
-                              {eq.idle_hours ? `, chờ ${eq.idle_hours}` : ''}
+                              {eq.hours_used ? ` — ${t('hoạt động')} ${eq.hours_used}` : ''}
+                              {eq.idle_hours ? `, ${t('chờ')} ${eq.idle_hours}` : ''}
                             </li>
                           ))}
                         </ul>
@@ -1496,14 +1496,14 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                             <ShieldAlert className="w-3.5 h-3.5" />{t('An toàn:')}</span>
                           <ul className="list-disc pl-5 space-y-0.5 text-ink">
                             {activeEntry.extracted_data.safety.toolbox_talk && (
-                              <li>Họp đầu giờ: {activeEntry.extracted_data.safety.toolbox_talk}</li>
+                              <li>{t('Họp đầu giờ')}: {activeEntry.extracted_data.safety.toolbox_talk}</li>
                             )}
                             {activeEntry.extracted_data.safety.observations && (
-                              <li>Quan sát: {activeEntry.extracted_data.safety.observations}</li>
+                              <li>{t('Quan sát')}: {activeEntry.extracted_data.safety.observations}</li>
                             )}
                             {activeEntry.extracted_data.safety.incidents && (
                               <li className="text-danger">
-                                Sự cố: {activeEntry.extracted_data.safety.incidents}
+                                {t('Sự cố')}: {activeEntry.extracted_data.safety.incidents}
                               </li>
                             )}
                           </ul>
@@ -1624,7 +1624,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                           {' · '}
                           {displayName(profiles[r.changed_by || ''])}
                           {' · '}
-                          {new Date(r.created_at).toLocaleString('vi-VN')}
+                          {new Date(r.created_at).toLocaleString(dateLocale())}
                           {r.note && <span className="block mt-0.5">{r.note}</span>}
                         </li>
                       ))}
@@ -1742,12 +1742,12 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
               <div className="space-y-1">
                 <h3 id="delete-entry-dialog-title" className="text-base font-bold text-ink">{t('Xác nhận xóa nhật ký?')}</h3>
                 <p className="text-sm text-ink-soft leading-relaxed">
-                  Nhật ký{' '}
+                  {t('Nhật ký')}{' '}
                   <strong className="text-ink">{entryToDelete.entry_meta?.log_number || ''}</strong> {t('ghi lúc')}{' '}
                   <strong className="text-ink">
-                    {new Date(entryToDelete.created_at).toLocaleString('vi-VN')}
+                    {new Date(entryToDelete.created_at).toLocaleString(dateLocale())}
                   </strong>{' '}
-                  cùng toàn bộ ảnh và ghi âm sẽ bị xóa vĩnh viễn.
+                  {t('cùng toàn bộ ảnh và ghi âm sẽ bị xóa vĩnh viễn.')}
                 </p>
               </div>
             </div>

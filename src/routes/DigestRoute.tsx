@@ -456,7 +456,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
           <div>
             <h2 className="text-xl font-bold text-ink tracking-tight">{t('Tổng Hợp Ngày')}</h2>
             <p className="text-xs text-ink-soft">
-              {activeProject ? activeProject.name : t('Tất cả công trình')} · tiến độ &amp; cần chú ý
+              {activeProject ? activeProject.name : t('Tất cả công trình')} · {t('tiến độ & cần chú ý')}
             </p>
           </div>
 
@@ -521,7 +521,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
             <div className="flex items-center justify-between border-b border-border pb-2">
               <h3 className="text-sm font-bold text-ink flex items-center gap-2">
                 <FileCheck2 className="w-4 h-4 text-info" />{t('Section 2: 📋 Tóm Tắt (Summary)')}</h3>
-              <Badge tone="info" className="!h-auto !px-2 !py-0.5 !normal-case !tracking-normal">{t('Tiến Độ Tổng Quan')}</Badge>
+              <Badge tone="info" className="!h-auto !px-2.5 !py-0.5 !normal-case !tracking-normal">{t('Tiến Độ Tổng Quan')}</Badge>
             </div>
 
             <div className="text-xs text-ink leading-relaxed whitespace-pre-wrap font-sans">
@@ -534,7 +534,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
             <div className="flex items-center justify-between border-b border-border pb-2">
               <h3 className="label-micro text-ink flex items-center gap-1.5">
                 <ListChecks className="w-4 h-4 text-accent" />
-                To-Do Tuần Này ({todoItems.filter((t) => !t.is_done).length})
+                {t('To-Do Tuần Này')} ({todoItems.filter((item) => !item.is_done).length})
               </h3>
             </div>
 

@@ -1,5 +1,6 @@
 import type { ExpenseCategory } from './expenseTypes';
 import type { CategoryBudgets, Expense } from './expenses';
+import { t } from './i18n';
 
 /**
  * The weekly site report — "Báo cáo thứ Bảy".
@@ -67,7 +68,7 @@ export function weekBoundsFor(ref: Date | string = new Date()): WeekBounds {
     start: iso(monday),
     end: iso(sunday),
     saturday: iso(saturday),
-    label: `Tuần ${vnDate(iso(monday))} – ${vnDate(iso(sunday))}`
+    label: `${t('Tuần')} ${vnDate(iso(monday))} – ${vnDate(iso(sunday))}`
   };
 }
 

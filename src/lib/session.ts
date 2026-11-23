@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { DiaryEntry, Project, UserProfile, UserRole } from './types';
+import { t } from './i18n';
 
 /**
  * Role + project helpers.
@@ -244,8 +245,8 @@ export async function getNextLogNumber(project: Project | null): Promise<string>
 }
 
 export function displayName(profile: UserProfile | null | undefined): string {
-  if (!profile) return 'Không rõ';
-  return profile.display_name || 'Không rõ';
+  if (!profile) return t('Không rõ');
+  return profile.display_name || t('Không rõ');
 }
 
 export function initials(profile: UserProfile | null | undefined): string {

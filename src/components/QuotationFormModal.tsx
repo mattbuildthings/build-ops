@@ -209,14 +209,14 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
             string matching expenses.merchant exactly. */}
         {trimmed !== '' && exactMatch && (
           <p className="text-xs text-positive -mt-1">
-            Khớp với nhà cung cấp đã có · đã trả {formatVnd(alreadyPaid)}
+            {t('Khớp với nhà cung cấp đã có · đã trả')} {formatVnd(alreadyPaid)}
           </p>
         )}
 
         {trimmed !== '' && !exactMatch && nearMatch && (
           <div className="flex items-start gap-2 rounded-[8px] bg-warning-soft p-2.5 -mt-1">
             <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
-            <div className="text-xs text-ink-soft">{t('Gần giống')}<strong>{nearMatch}</strong>{t('đã có trong sổ.')}<button
+            <div className="text-xs text-ink-soft">{t('Gần giống')} <strong>{nearMatch}</strong> {t('đã có trong sổ.')}<button
                 type="button"
                 onClick={() => setVendorName(nearMatch)}
                 className="ml-1 underline text-accent"
@@ -278,7 +278,7 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
 
         {/* Only signed contracts count toward the balance, so say so here
             rather than letting someone wonder why a quote changed nothing. */}
-        <p className="text-xs text-ink-faint -mt-1">{t('Chỉ hợp đồng')}<strong>{t('đã ký')}</strong>{t('được tính vào số dư đối chiếu. Báo giá chỉ để tham khảo.')}</p>
+        <p className="text-xs text-ink-faint -mt-1">{t('Chỉ hợp đồng')} <strong>{t('đã ký')}</strong> {t('được tính vào số dư đối chiếu. Báo giá chỉ để tham khảo.')}</p>
 
         <Input
           label={t('Ghi chú')}
@@ -290,9 +290,7 @@ export const QuotationFormModal: React.FC<QuotationFormModalProps> = ({
         {confirmingDelete && existing && (
           <div className="rounded-[8px] bg-danger-soft p-3 space-y-2">
             <p className="text-xs text-ink-soft">
-              Xóa hẳn hợp đồng này? Số dư đối chiếu của {existing.vendorName} sẽ tính lại
-              ngay — các chi phí đã trả vẫn giữ nguyên. Không khôi phục được, chỉ còn
-              trong Lịch sử.
+              {t('Xóa hẳn hợp đồng này? Số dư đối chiếu của')} {existing.vendorName} {t('sẽ tính lại ngay — các chi phí đã trả vẫn giữ nguyên. Không khôi phục được, chỉ còn trong Lịch sử.')}
             </p>
             <div className="flex gap-2">
               <Button variant="danger" size="sm" onClick={handleDelete} disabled={saving}>

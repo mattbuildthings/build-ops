@@ -23,7 +23,8 @@ interface TodoItemRowProps {
 }
 
 const PRIORITY_ORDER: TodoPriority[] = ['low', 'normal', 'high'];
-const PRIORITY_LABEL: Record<TodoPriority, string> = { low: t('Thấp'), normal: t('Vừa'), high: 'Cao' };
+const priorityLabel = (p: TodoPriority): string =>
+  ({ low: t('Thấp'), normal: t('Vừa'), high: t('Cao') })[p];
 const PRIORITY_TONE: Record<TodoPriority, 'neutral' | 'info' | 'danger'> = {
   low: 'neutral',
   normal: 'info',
@@ -200,7 +201,7 @@ export const TodoItemRow: React.FC<TodoItemRowProps> = ({
 
         <button onClick={cyclePriority} className="cursor-pointer" title={t('Đổi mức độ ưu tiên')}>
           <Badge tone={PRIORITY_TONE[priority]} className="!h-auto !px-2 !py-0.5 !normal-case !tracking-normal">
-            {PRIORITY_LABEL[priority]}
+            {priorityLabel(priority)}
           </Badge>
         </button>
 

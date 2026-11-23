@@ -1,6 +1,7 @@
 import type { Expense, VendorQuotation } from './expenses';
 import type { CategoryTotal } from './expenseMath';
 import { categoryLabel } from './expenseLabels';
+import { getLanguage, t } from './i18n';
 
 /**
  * Export the ledger and the BVA as tabular data.
@@ -32,20 +33,20 @@ const money = (n: number) => String(Math.round(n));
 
 export function buildLedgerSheet(expenses: Expense[]): Sheet {
   return {
-    name: 'Chi Phí',
+    name: t('Chi Phí'),
     headers: [
-      'Ngày',
-      'Nhà cung cấp',
-      'Hạng mục',
-      'Hạng mục phụ',
-      'Số tiền (VND)',
-      'Số lượng',
-      'Đơn vị',
-      'Đơn giá',
-      'Công',
-      'Thanh toán',
-      'Trạng thái',
-      'Ghi chú'
+      t('Ngày'),
+      t('Nhà cung cấp'),
+      t('Hạng mục'),
+      t('Hạng mục phụ'),
+      t('Số tiền (VND)'),
+      t('Số lượng'),
+      t('Đơn vị'),
+      t('Đơn giá'),
+      t('Công'),
+      t('Thanh toán'),
+      t('Trạng thái'),
+      t('Ghi chú')
     ],
     rows: expenses
       .filter((e) => !e.deletedAt)
@@ -59,8 +60,8 @@ export function buildLedgerSheet(expenses: Expense[]): Sheet {
         e.unit ?? '',
         e.unitCost != null ? money(e.unitCost) : '',
         e.manDays != null ? String(e.manDays) : '',
-        e.paymentMethod === 'tiền_mặt' ? 'Tiền mặt' : 'Chuyển khoản',
-        e.status === 'đã_xác_minh' ? 'Đã xác minh' : 'Cần kiểm tra',
+        e.paymentMethod === 'tiền_mặt' ? t('Tiền mặt') : t('Chuyển khoản'),
+        e.status === 'đã_xác_minh' ? t('Đã xác minh') : t('Cần kiểm tra'),
         e.note
       ])
   };
@@ -69,14 +70,21 @@ export function buildLedgerSheet(expenses: Expense[]): Sheet {
 export function buildBvaSheet(totals: CategoryTotal[]): Sheet {
   return {
     name: 'BVA',
-    headers: ['Hạng mục', 'Dự toán (VND)', 'Thực chi (VND)', 'Còn lại (VND)', '% Đã dùng', 'Số khoản'],
-    rows: totals.map((t) => [
-      categoryLabel(t.category),
-      money(t.budget),
-      money(t.total),
-      money(t.remaining),
-      t.usedPct == null ? '' : t.usedPct.toFixed(1),
-      String(t.count)
+    headers: [
+      t('Hạng mục'),
+      t('Dự toán (VND)'),
+      t('Thực chi (VND)'),
+      t('Còn lại (VND)'),
+      t('% Đã dùng'),
+      t('Số khoản')
+    ],
+    rows: totals.map((row) => [
+      categoryLabel(row.category),
+      money(row.budget),
+      money(row.total),
+      money(row.remaining),
+      row.usedPct == null ? '' : row.usedPct.toFixed(1),
+      String(row.count)
     ])
   };
 }
@@ -102,8 +110,14 @@ export function buildVendorSheet(expenses: Expense[], quotes: VendorQuotation[])
   const names = [...new Set([...paid.keys(), ...contracted.keys()])];
 
   return {
-    name: 'Nhà Cung Cấp',
-    headers: ['Nhà cung cấp', 'Hợp đồng (VND)', 'Đã trả (VND)', 'Còn lại (VND)', 'Số khoản'],
+    name: t('Nhà Cung Cấp'),
+    headers: [
+      t('Nhà cung cấp'),
+      t('Hợp đồng (VND)'),
+      t('Đã trả (VND)'),
+      t('Còn lại (VND)'),
+      t('Số khoản')
+    ],
     rows: names
       .map((name) => {
         const p = paid.get(name) ?? { total: 0, count: 0 };
@@ -273,7 +287,7 @@ export function printSheets(sheets: Sheet[], projectName: string): void {
                     .map((c, i) => {
                       // Right-align anything the header marks as money or a
                       // count, so columns line up on paper.
-                      const numeric = /VND|\(₫\)|Số lượng|Số khoản|%/.test(sheet.headers[i] ?? '');
+                      const numeric = /VND|\(₫\)|Số lượng|Số khoản|Quantity|Entries|Count|%/i.test(sheet.headers[i] ?? '');
                       return `<td${numeric ? ' class="n"' : ''}>${esc(c)}</td>`;
                     })
                     .join('')}</tr>`
@@ -285,7 +299,7 @@ export function printSheets(sheets: Sheet[], projectName: string): void {
     .join('');
 
   const html = `<!doctype html>
-<html lang="vi"><head><meta charset="utf-8">
+<html lang="${getLanguage()}"><head><meta charset="utf-8">
 <title>${esc(projectName)} — ${ymd(new Date())}</title>
 <style>
   @page { margin: 14mm; }
@@ -303,7 +317,7 @@ export function printSheets(sheets: Sheet[], projectName: string): void {
 </style></head>
 <body>
   <h1>${esc(projectName)}</h1>
-  <div class="meta">Xuất ngày ${ymd(new Date())} · Build Ops</div>
+  <div class="meta">${t('Xuất ngày')} ${ymd(new Date())} · Build Ops</div>
   ${tables}
 </body></html>`;
 

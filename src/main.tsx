@@ -1,7 +1,7 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import { LanguageProvider } from './lib/i18n';
+import { LanguageProvider, t } from './lib/i18n';
 import { Button } from './components/ui/Button';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import './index.css';
@@ -34,12 +34,12 @@ class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="min-h-screen bg-paper text-ink flex items-center justify-center p-6 text-center">
           <div className="max-w-md card p-6 space-y-4">
-            <h2 className="text-lg font-bold text-danger">Gặp Lỗi Khi Tải Ứng Dụng</h2>
+            <h2 className="text-lg font-bold text-danger">{t('Gặp Lỗi Khi Tải Ứng Dụng')}</h2>
             <p className="text-xs text-ink-soft">
-              {this.state.error?.message || 'Có lỗi xảy ra trong quá trình khởi chạy giao diện.'}
+              {this.state.error?.message || t('Có lỗi xảy ra trong quá trình khởi chạy giao diện.')}
             </p>
             <Button size="sm" onClick={() => window.location.reload()}>
-              Tải lại trang
+              {t('Tải lại trang')}
             </Button>
           </div>
         </div>
