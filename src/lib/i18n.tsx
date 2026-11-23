@@ -100,6 +100,19 @@ const translations: Record<Language, Record<string, string>> = {
     'Lỗi khi thử lại chuyển văn bản: ': 'Could not retry the transcription: ',
     'Lỗi khi xóa nhật ký: ': 'Could not delete the log: ',
     'Lỗi khi xử lý ghi âm: ': 'Could not process the recording: ',
+    'Không xử lý được ghi âm': 'Could not process recording',
+    'Nhập tay (bỏ qua AI)': 'Enter manually (skip AI)',
+    'Gemini API đang chạm giới hạn gói miễn phí (429). Đợi 1 phút rồi thử lại hoặc kiểm tra model đang cấu hình.':
+      'Gemini API hit the free-tier rate/quota limit (429). Wait 1 minute and retry, or check the configured model.',
+    'Model Gemini đang quá tải (503). Thử lại sau ít phút.':
+      'Gemini model is currently overloaded (503). Try again in a moment.',
+    'AI phản hồi quá chậm (hết thời gian chờ 60 giây). Thử lại sau ít phút.':
+      'AI response timed out after 60s. Try again in a moment.',
+    'Model Gemini cấu hình không tồn tại (404). Kiểm tra biến GEMINI_MODEL trên Vercel.':
+      'Configured Gemini model was not found (404). Check GEMINI_MODEL in Vercel.',
+    'Khóa GEMINI_API_KEY trên máy chủ không hợp lệ hoặc không có quyền gọi model này.':
+      'Server GEMINI_API_KEY is invalid or lacks permission for this model.',
+    'AI phản hồi lỗi. Thử lại sau ít phút.': 'AI returned an error. Try again in a moment.',
     'Lỗi phân công: ': 'Could not assign: ',
     'Lỗi trích xuất lại: ': 'Could not re-extract: ',
     'Lỗi đổi vai trò: ': 'Could not change the role: ',

@@ -1,6 +1,7 @@
 import { ExtractedData, Weather } from './types';
 import { supabase } from './supabase';
 import { blobToBase64, base64ToBlob } from './blobEncoding';
+import { audioFilenameForMime } from './audioMime';
 import {
   OfflineQueueItem,
   getOfflineQueue,
@@ -44,10 +45,11 @@ export async function uploadMediaToSupabase(
 ): Promise<string | null> {
   try {
     const filePath = `${folder}/${Date.now()}_${Math.random().toString(36).substring(2, 8)}_${filename}`;
+    const cleanContentType = blob.type ? blob.type.split(';')[0].trim() : undefined;
     const { data, error } = await supabase.storage.from('diary-assets').upload(filePath, blob, {
       cacheControl: '3600',
       upsert: true,
-      contentType: blob.type
+      ...(cleanContentType ? { contentType: cleanContentType } : {})
     });
 
     if (error) {
@@ -197,7 +199,11 @@ async function syncQueueItem(item: OfflineQueueItem): Promise<{ id: string } | {
   const photoUrls: string[] = [];
 
   if (item.voiceBlob) {
-    voiceUrl = await uploadMediaToSupabase(item.voiceBlob, 'voice-memos', 'voice.mp4');
+    voiceUrl = await uploadMediaToSupabase(
+      item.voiceBlob,
+      'voice-memos',
+      audioFilenameForMime(item.voiceBlob.type || item.audioMimeType)
+    );
   }
 
   for (const photoBlob of item.photoBlobs || []) {

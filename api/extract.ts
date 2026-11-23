@@ -1,48 +1,16 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { generateWithLimits } from '../src/lib/geminiCall.js';
+import { formatGeminiRouteError, generateWithLimits } from '../src/lib/geminiCall.js';
 import {
   AI_DAILY_CALL_LIMIT,
   MAX_OUTPUT_TOKENS,
   MAX_TRANSCRIPT_CHARS
 } from '../src/lib/geminiConfig.js';
 import { bumpAiUsage, readAccessToken, requireUser } from '../src/lib/serverSupabase.js';
-import { diaryCategoryPromptLines, normalizeDiaryCategory } from '../src/lib/diaryCategories.js';
-
-// Deterministic trigger word check helper
-function removeVietnameseDiacritics(str: string): string {
-  if (!str) return '';
-  return str
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLowerCase()
-    .trim();
-}
-
-function checkTriggerWords(rawText: string): { isFlagged: boolean; matchedReason: string | null } {
-  if (!rawText) return { isFlagged: false, matchedReason: null };
-
-  const normalizedText = removeVietnameseDiacritics(rawText);
-
-  for (const triggerWord of ['luu y', 'quan trong', 'khan', 'gap', 'can', 'chu y', 'nho']) {
-    const regex = new RegExp(`\\b${triggerWord}\\b`, 'i');
-    if (regex.test(normalizedText)) {
-      let originalDisplay = triggerWord;
-      if (triggerWord === 'luu y') originalDisplay = 'lưu ý';
-      else if (triggerWord === 'quan trong') originalDisplay = 'quan trọng';
-      else if (triggerWord === 'khan') originalDisplay = 'khẩn';
-      else if (triggerWord === 'gap') originalDisplay = 'gấp';
-      else if (triggerWord === 'can') originalDisplay = 'cần';
-      else if (triggerWord === 'chu y') originalDisplay = 'chú ý';
-      else if (triggerWord === 'nho') originalDisplay = 'nhớ';
-
-      return { isFlagged: true, matchedReason: originalDisplay };
-    }
-  }
-
-  return { isFlagged: false, matchedReason: null };
-}
+import {
+  buildExtractionPrompt,
+  finalizeExtractedData,
+  parseJsonObject
+} from '../src/lib/diaryExtraction.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
@@ -84,50 +52,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    const prompt = `Bạn là chuyên gia quản lý công trình xây dựng tại Việt Nam.
-Hãy phân tích đoạn nhật ký công trình sau và trích xuất dữ liệu cấu trúc JSON:
-
-VĂN BẢN:
-"${transcription}"
-
-HẠNG MỤC ("category"): chọn ĐÚNG MỘT tên trong danh sách sau, chép nguyên văn:
-${diaryCategoryPromptLines()}
-
-CHỈ điền các mục dưới đây (delays, deliveries, equipment, visitors, safety, quantities)
-nếu văn bản có nhắc tới -- để mảng rỗng [] hoặc bỏ trống nếu không có, đừng suy diễn.
-
-YÊU CẦU TRẢ VỀ JSON THUẦN TÚY (không kèm markdown):
-{
-  "category": "Một tên trong danh sách HẠNG MỤC ở trên",
-  "materials": [
-    { "item": "Tên vật tư", "quantity": "Số lượng", "unit": "Đơn vị", "note": "Ghi chú" }
-  ],
-  "labor": [
-    { "role": "Vị trí thợ", "count": 1, "hours": "Thời gian", "note": "Ghi chú" }
-  ],
-  "delays": [
-    { "cause": "Nguyên nhân chậm trễ / sự cố", "duration": "Thời gian dừng việc", "note": "Ghi chú" }
-  ],
-  "deliveries": [
-    { "item": "Vật tư nhận về", "quantity": "Số lượng", "supplier": "Nhà cung cấp", "note": "Ghi chú" }
-  ],
-  "equipment": [
-    { "name": "Tên thiết bị / máy móc", "hours_used": "Giờ hoạt động", "idle_hours": "Giờ chờ/ngừng", "note": "Ghi chú" }
-  ],
-  "visitors": [
-    { "name": "Tên khách", "role": "Vai trò (chủ đầu tư/tư vấn giám sát/thanh tra...)", "purpose": "Mục đích đến" }
-  ],
-  "safety": {
-    "toolbox_talk": "Nội dung họp an toàn đầu giờ nếu có",
-    "observations": "Quan sát về an toàn lao động",
-    "incidents": "Sự cố / tai nạn an toàn nếu có"
-  },
-  "quantities": [
-    { "item": "Hạng mục", "planned": "Khối lượng kế hoạch", "installed": "Khối lượng đã thi công", "unit": "Đơn vị" }
-  ],
-  "summary_bullet": "Tóm tắt 1 câu ngắn gọn về nhật ký",
-  "is_flagged": false
-}`;
+    const prompt = buildExtractionPrompt(transcription);
 
     const result = await generateWithLimits(apiKey, [prompt], {
       maxOutputTokens: MAX_OUTPUT_TOKENS.extract,
@@ -137,47 +62,25 @@ YÊU CẦU TRẢ VỀ JSON THUẦN TÚY (không kèm markdown):
     const responseText = result.text;
 
     // Parse failures must NOT fall through to an empty-but-successful response.
-    // This previously seeded an all-empty default object and only overwrote it
-    // inside a try/catch, so a malformed or truncated reply returned HTTP 200
-    // with zero materials, zero labour and zero delays -- indistinguishable in
-    // the UI from "the AI read your log and found nothing". Now that
-    // maxOutputTokens caps the reply, truncation is a live possibility, so this
-    // has to surface rather than silently zero out the user's log.
-    // responseMimeType is application/json, so parse the whole string. The
-    // previous `match(/\{[\s\S]*\}/)` scrape took the first brace to the last,
-    // which silently mis-parses when the reply contains prose with a brace or
-    // more than one object. Truncation against maxOutputTokens is still
-    // possible, so the failure path below stays.
-    let extractedData: Record<string, any>;
+    let rawExtracted: Record<string, any>;
     try {
-      extractedData = JSON.parse(responseText);
+      rawExtracted = parseJsonObject(responseText);
     } catch (e: any) {
       console.error(
-        `[extract] unparseable model response after ${result.attempts} attempt(s),` +
+        `[extract] unparseable model response from ${result.model} after ${result.attempts} attempt(s),` +
           ` ${responseText.length} chars:`,
         e?.message
       );
       return res.status(502).json({
         error: 'AI returned an unreadable response',
-        code: 'malformed_ai_response'
+        code: 'malformed_ai_response',
+        model: result.model,
+        durationMs: result.durationMs
       });
     }
 
-    // The category must be one of the fixed list, whatever the model wrote.
-    extractedData.category = normalizeDiaryCategory(extractedData.category);
-
-    // Deterministic trigger word check
-    const triggerCheck = checkTriggerWords(transcription);
-    let finalIsFlagged = false;
-    let finalFlagReason: string | null = null;
-
-    if (triggerCheck.isFlagged) {
-      finalIsFlagged = true;
-      finalFlagReason = triggerCheck.matchedReason;
-    } else if (extractedData.is_flagged) {
-      finalIsFlagged = true;
-      finalFlagReason = 'gemini_judgment';
-    }
+    const { extractedData, isFlagged: finalIsFlagged, flagReason: finalFlagReason } =
+      finalizeExtractedData(rawExtracted, transcription);
 
     let existingJobNumber: string | undefined;
 
@@ -225,6 +128,7 @@ YÊU CẦU TRẢ VỀ JSON THUẦN TÚY (không kèm markdown):
     });
   } catch (error: any) {
     console.error('Extract API error:', error);
-    return res.status(500).json({ error: error.message || 'Extraction failed' });
+    const formatted = formatGeminiRouteError(error, 'Extraction failed');
+    return res.status(formatted.status).json(formatted.body);
   }
 }

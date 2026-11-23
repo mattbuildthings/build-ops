@@ -92,17 +92,22 @@ export const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL?.trim() |
 /**
  * Hard per-request timeout handed to the SDK's RequestOptions.
  *
- * Sized against the function budget, not picked freely: vercel.json caps these
- * functions at 60s, and the worst case here is two attempts plus the backoff
- * (25 + 1.5 + 25 = 51.5s), which has to fit inside that. Raising this means
- * raising maxDuration too, and Vercel's own ceiling depends on the plan.
+ * Raised from 25s to 60s for the free (non-pay-as-you-go) Gemini API tier,
+ * where audio transcription calls routinely take 30-55s. Inside Vercel's 60s
+ * `maxDuration` (vercel.json), geminiCall.ts also enforces
+ * GEMINI_FUNCTION_BUDGET_MS (57s) so a hung call aborts cleanly and returns a
+ * structured JSON diagnostic error instead of a bare Vercel 504 HTML page.
  *
- * On the free Gemini tier -- where calls were measured at 45-98s -- this will
- * often time out. That is the intended behaviour: a bounded, visible failure
- * with a retry beats a spinner that hangs for three minutes. Expect calls to
- * land well inside 25s once API billing is enabled.
+ * Overridable via GEMINI_TIMEOUT_MS if needed.
  */
-export const GEMINI_TIMEOUT_MS = 25_000;
+export const GEMINI_TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 60_000;
+
+/**
+ * Total wall-clock budget for generateWithLimits inside Vercel's 60s function
+ * maxDuration. Leaving ~3s of headroom lets the handler catch an abort and
+ * return JSON (with the model id and timing) before Vercel terminates it.
+ */
+export const GEMINI_FUNCTION_BUDGET_MS = 57_000;
 
 /** Attempts per call, total (not additional retries). Only retried on a
  *  retryable status -- see isRetryableGeminiError. Keep this small: each
@@ -120,6 +125,9 @@ export const GEMINI_RETRY_DELAY_MS = 1_500;
 export const MAX_OUTPUT_TOKENS = {
   transcribe: 2_048,
   extract: 2_048,
+  // Single-call audio -> transcript + structured extraction JSON. Gives plenty
+  // of room for multi-minute memos plus all extracted arrays without truncating.
+  transcribeAndExtract: 4_096,
   digest: 2_048,
   // Invoice OCR returns one flat expense object -- far smaller than a site-log
   // extraction. Measured against the sample receipts at ~250 tokens.
@@ -183,5 +191,18 @@ export const AI_DAILY_CALL_LIMIT = Number(process.env.AI_DAILY_CALL_LIMIT) || 20
 /** Retry only on transport/capacity failures, never on a 4xx we caused. */
 export function isRetryableGeminiError(err: unknown): boolean {
   const message = String((err as any)?.message || err || '');
-  return /\b(429|500|502|503|504)\b/.test(message) || /timeout|aborted|ECONNRESET|fetch failed/i.test(message);
+  return (
+    /\b(429|500|502|503|504)\b/.test(message) ||
+    /RESOURCE_EXHAUSTED|quota|overloaded|high demand|timeout|aborted|AbortError|ECONNRESET|fetch failed/i.test(message)
+  );
+}
+
+/**
+ * Detects a retired/unknown model id (404). Retrying the SAME model would
+ * waste a call, but switching to a distinct GEMINI_FALLBACK_MODEL can recover
+ * automatically when GEMINI_MODEL was pinned to a sunset snapshot.
+ */
+export function isModelNotFoundError(err: unknown): boolean {
+  const message = String((err as any)?.message || err || '');
+  return /\b404\b/.test(message) || /not found|is not supported for generateContent/i.test(message);
 }
