@@ -234,18 +234,11 @@ export function App() {
     setProjects(list);
 
     // Keep the stored selection only while it is still visible to this user.
-    let resolvedId: string | null = null;
-    setActiveProjectId((current) => {
-      if (current && list.some((p) => p.id === current)) {
-        resolvedId = current;
-        return current;
-      }
-      const firstActive = list.find((p) => p.is_active) || list[0];
-      const next = firstActive?.id ?? null;
-      storeProjectId(next);
-      resolvedId = next;
-      return next;
-    });
+    const stored = getStoredProjectId();
+    const firstActive = list.find((p) => p.is_active) || list[0];
+    const resolvedId = stored && list.some((p) => p.id === stored) ? stored : (firstActive?.id ?? null);
+    setActiveProjectId(resolvedId);
+    storeProjectId(resolvedId);
     return resolvedId;
   }, []);
 

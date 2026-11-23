@@ -1,4 +1,4 @@
-import type { DiaryEntry, Project, UserProfile } from './types';
+import type { DiaryEntry, ExtractedData, Project, UserProfile } from './types';
 import { displayName, isEntryLocked } from './session';
 import { resolveDiaryMedia } from './diaryMedia';
 import { diaryCategoryText } from './diaryCategoryText';
@@ -46,7 +46,7 @@ export async function printDiaryReport(
           return url ? { url, caption: p.caption || undefined } : null;
         })
       );
-      const valid = resolved.filter((x): x is { url: string; caption?: string } => Boolean(x));
+      const valid = resolved.filter((x): x is { url: string; caption: string | undefined } => x !== null);
       if (valid.length > 0) photoMap.set(entry.id, valid);
     })
   );
@@ -56,7 +56,7 @@ export async function printDiaryReport(
 
   const entryBlocks = visibleEntries
     .map((entry) => {
-      const ext = entry.extracted_data || {};
+      const ext: Partial<ExtractedData> = entry.extracted_data ?? {};
       const locked = isEntryLocked(entry);
       const flagged = Boolean(entry.entry_flags?.some((f) => f.is_flagged));
       const logNo = entry.entry_meta?.log_number || '';
