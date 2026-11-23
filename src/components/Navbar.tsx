@@ -229,7 +229,7 @@ const HeaderControls: React.FC<
           {menuOpen && (
             <div
               role="menu"
-              className="absolute right-0 top-10 z-50 w-52 rounded-[16px] bg-paper border border-border-strong shadow-lg p-1.5 text-xs space-y-0.5"
+              className="absolute right-0 top-10 z-50 w-52 max-w-[calc(100vw-24px)] rounded-[16px] bg-paper border border-border-strong shadow-lg p-1.5 text-xs space-y-0.5"
             >
               <div className="px-2.5 py-2 border-b border-border">
                 <p className="font-bold text-sm text-ink truncate">{profile.display_name || t('Không tên')}</p>
@@ -242,7 +242,7 @@ const HeaderControls: React.FC<
                   setMenuOpen(false);
                   onNavigate('projects');
                 }}
-                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[10px] text-left font-semibold text-ink hover:bg-card-alt transition cursor-pointer"
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[10px] text-left font-semibold text-ink hover:bg-card-alt transition cursor-pointer whitespace-nowrap"
               >
                 <Building2 className="w-4 h-4 text-accent shrink-0" />
                 <span>{t('Quản lý công trình')}</span>
@@ -254,7 +254,7 @@ const HeaderControls: React.FC<
                   setMenuOpen(false);
                   onSignOut();
                 }}
-                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[10px] text-left font-semibold text-danger hover:bg-danger-soft transition cursor-pointer"
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[10px] text-left font-semibold text-danger hover:bg-danger-soft transition cursor-pointer whitespace-nowrap"
               >
                 <LogOut className="w-4 h-4 shrink-0" />
                 <span>{t('Đăng xuất')}</span>
