@@ -66,8 +66,9 @@ export function totalsByCategory(
 /**
  * Bank and cash position.
  *
- * Cash leaves the bank only via a 'withdrawal' capital transaction, so a
- * cash-paid expense reduces cash on hand and a transfer reduces the bank.
+ * `deposit` adds to the bank, `cash_deposit` adds directly to cash on hand,
+ * and `withdrawal` moves money from the bank to cash on hand. A cash-paid
+ * expense reduces cash on hand and a transfer reduces the bank.
  */
 export function cashPosition(
   expenses: Expense[],
@@ -79,6 +80,7 @@ export function cashPosition(
 
   for (const t of capital) {
     if (t.type === 'deposit') bank += t.amount;
+    else if (t.type === 'cash_deposit') cash += t.amount;
     else {
       bank -= t.amount;
       cash += t.amount;

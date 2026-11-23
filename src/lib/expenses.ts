@@ -80,13 +80,15 @@ export interface VendorQuotation {
   createdAt: string;
 }
 
+export type CapitalTransactionType = 'deposit' | 'cash_deposit' | 'withdrawal';
+
 export interface CapitalTransaction {
   id: string;
   projectId: string;
   date: string;
   amount: number;
-  /** deposit = nạp vốn vào ngân hàng; withdrawal = rút ngân hàng nhập quỹ tiền mặt */
-  type: 'deposit' | 'withdrawal';
+  /** deposit = nạp vốn vào ngân hàng; cash_deposit = nạp vốn tiền mặt; withdrawal = rút ngân hàng nhập quỹ tiền mặt */
+  type: CapitalTransactionType;
   note: string;
   createdAt: string;
 }
@@ -485,12 +487,13 @@ export async function setCategoryBudget(
  * that funds a week of cash wages. `cashPosition()` has always consumed these
  * rows; nothing could write one.
  *
- * `deposit` adds to the bank. `withdrawal` moves bank -> cash and conserves
- * the total, which is why it is one row and not two.
+ * `deposit` adds to the bank. `cash_deposit` adds directly to cash on hand.
+ * `withdrawal` moves bank -> cash and conserves the total, which is why it is
+ * one row and not two.
  */
 export async function saveCapitalTransaction(
   projectId: string,
-  input: { date: string; amount: number; type: 'deposit' | 'withdrawal'; note?: string }
+  input: { date: string; amount: number; type: CapitalTransactionType; note?: string }
 ): Promise<boolean> {
   const { data: userData } = await supabase.auth.getUser();
   const { error } = await supabase.from('capital_transactions').insert({
@@ -528,8 +531,12 @@ export async function saveProjectFinance(
   return !error;
 }
 
-const capitalLabel = (t: CapitalTransaction['type']) =>
-  t === 'deposit' ? 'nạp vốn' : 'rút ngân hàng sang tiền mặt';
+const capitalLabel = (t: CapitalTransactionType) =>
+  t === 'deposit'
+    ? 'nạp vốn vào ngân hàng'
+    : t === 'cash_deposit'
+      ? 'nạp vốn tiền mặt'
+      : 'rút ngân hàng sang tiền mặt';
 
 /**
  * Correct a capital transaction.
@@ -542,7 +549,7 @@ const capitalLabel = (t: CapitalTransaction['type']) =>
 export async function updateCapitalTransaction(
   id: string,
   projectId: string,
-  input: { date: string; amount: number; type: 'deposit' | 'withdrawal'; note?: string }
+  input: { date: string; amount: number; type: CapitalTransactionType; note?: string }
 ): Promise<boolean> {
   const { error } = await supabase
     .from('capital_transactions')
