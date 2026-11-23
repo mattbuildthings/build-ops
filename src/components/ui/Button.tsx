@@ -16,9 +16,9 @@ export interface ButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonE
 }
 
 const SIZE_CLASSES: Record<NonNullable<ButtonProps['size']>, string> = {
-  sm: 'h-8 px-3 text-xs gap-1.5',
-  md: 'h-10 px-4 text-sm gap-2',
-  lg: 'h-12 px-5 text-base gap-2'
+  sm: 'min-h-8 py-1.5 px-3 text-xs gap-1.5',
+  md: 'min-h-10 py-2 px-4 text-sm gap-2',
+  lg: 'min-h-12 py-2.5 px-5 text-base gap-2'
 };
 
 const VARIANT_CLASSES: Record<NonNullable<ButtonProps['variant']>, string> = {
@@ -41,7 +41,7 @@ export const Button: React.FC<ButtonProps> = ({
   <button
     disabled={disabled}
     className={clsx(
-      'inline-flex items-center justify-center font-semibold rounded-[10px] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
+      'inline-flex items-center justify-center font-semibold leading-tight text-center rounded-[10px] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed [&>svg]:shrink-0',
       SIZE_CLASSES[size],
       VARIANT_CLASSES[variant],
       className

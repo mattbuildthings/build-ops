@@ -383,20 +383,24 @@ export const DashboardRoute: React.FC<DashboardRouteProps> = ({
       <li
         key={item.key}
         data-key={item.key}
-        className={`grid grid-cols-[28px_minmax(0,1fr)] lg:grid-cols-[28px_minmax(0,1fr)_auto] gap-x-3 gap-y-2 py-3 pr-3.5 border-b border-border last:border-b-0 ${
+        className={`grid ${
+          canDrag
+            ? 'grid-cols-[24px_minmax(0,1fr)] lg:grid-cols-[28px_minmax(0,1fr)_auto] pl-1.5'
+            : 'grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_auto] pl-3.5'
+        } gap-x-2.5 gap-y-2 py-3 pr-3.5 border-b border-border last:border-b-0 ${
           dragKey.current === item.key ? 'bg-accent-soft opacity-70' : ''
         }`}
       >
-        <span
-          onPointerDown={onHandleDown(item.key)}
-          className={`row-span-2 lg:row-span-1 flex items-start justify-center pt-1 text-ink-faint ${
-            canDrag ? 'cursor-grab touch-none' : ''
-          }`}
-          aria-label={canDrag ? t('Kéo để sắp xếp') : undefined}
-          title={canDrag ? t('Kéo để sắp xếp') : undefined}
-        >
-          {canDrag && <GripVertical className="w-4 h-4" />}
-        </span>
+        {canDrag && (
+          <span
+            onPointerDown={onHandleDown(item.key)}
+            className="row-span-2 lg:row-span-1 flex items-start justify-center pt-1 text-ink-faint cursor-grab touch-none"
+            aria-label={t('Kéo để sắp xếp')}
+            title={t('Kéo để sắp xếp')}
+          >
+            <GripVertical className="w-4 h-4" />
+          </span>
+        )}
         <div className="min-w-0">
           <span className={`inline-block text-[10.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${st.chip}`}>
             {kindLabel(item.kind)}
@@ -407,8 +411,8 @@ export const DashboardRoute: React.FC<DashboardRouteProps> = ({
         <div className="flex flex-wrap gap-1.5 items-start lg:justify-end">
           {canWrite && (
             <label
-              className={`inline-flex items-center gap-1.5 text-xs font-semibold border rounded-[7px] px-2 py-1 cursor-pointer whitespace-nowrap ${
-                item.priority ? 'border-danger text-danger bg-danger-soft' : 'border-border-subtle text-ink-soft bg-card'
+              className={`inline-flex items-center gap-1.5 text-xs font-semibold border rounded-[8px] px-2 py-1.5 cursor-pointer whitespace-nowrap ${
+                item.priority ? 'border-danger text-danger bg-danger-soft' : 'border-border-subtle text-ink-soft bg-paper'
               }`}
             >
               <input
@@ -478,7 +482,7 @@ export const DashboardRoute: React.FC<DashboardRouteProps> = ({
 
   return (
     <div className="w-full max-w-lg mx-auto px-4 pt-3 pb-24 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10 space-y-4">
-      {/* Header: project switcher built in, plus the two report actions. */}
+      {/* Header: project switcher on desktop (mobile already pins it in Navbar), plus report actions. */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-ink tracking-tight">{t('Báo Cáo')}</h1>
@@ -488,17 +492,19 @@ export const DashboardRoute: React.FC<DashboardRouteProps> = ({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="dash-project" className="text-xs font-semibold text-ink-faint">{t('Công trình')}</label>
-          <select
-            id="dash-project"
-            value={activeProject.id}
-            onChange={(e) => onSelectProject(e.target.value || null)}
-            className="field px-3 py-2 text-sm font-bold max-w-[220px]"
-          >
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ''}{p.name}</option>
-            ))}
-          </select>
+          <div className="hidden lg:inline-flex items-center gap-2">
+            <label htmlFor="dash-project" className="text-xs font-semibold text-ink-faint">{t('Công trình')}</label>
+            <select
+              id="dash-project"
+              value={activeProject.id}
+              onChange={(e) => onSelectProject(e.target.value || null)}
+              className="field px-3 py-2 text-sm font-bold max-w-[220px]"
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ''}{p.name}</option>
+              ))}
+            </select>
+          </div>
           <Button variant="secondary" size="sm" onClick={() => setShowWeekly(true)}>{t('Báo cáo tuần')}</Button>
           <Button variant="secondary" size="sm" onClick={() => setShowExport(true)} icon={<Download className="w-4 h-4" />}>{t('Xuất dữ liệu')}</Button>
         </div>

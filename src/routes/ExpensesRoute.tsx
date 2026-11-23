@@ -310,15 +310,15 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
           sideways scroll; at desk width it sizes to its content. */}
       <div className="flex items-center justify-between gap-3 mt-3 lg:mt-0 mb-3 lg:mb-4">
         <h1 className="hidden lg:block text-xl font-bold text-ink tracking-tight">{t('Tài Chính')}</h1>
-        <div role="tablist" aria-label={t('Tài Chính')} className="grid grid-cols-4 lg:flex gap-1 p-1 rounded-[10px] bg-card-alt w-full lg:w-auto">
+        <div role="tablist" aria-label={t('Tài Chính')} className="grid grid-cols-4 lg:flex gap-0.5 lg:gap-1 p-1 rounded-[12px] bg-card-alt w-full lg:w-auto">
           {FINANCE_TABS.map((ft) => (
             <button
               key={ft.id}
               role="tab"
               aria-selected={tab === ft.id}
               onClick={() => setTab(ft.id)}
-              className={`h-9 px-1 lg:px-4 rounded-[8px] text-sm font-semibold whitespace-nowrap truncate transition cursor-pointer ${
-                tab === ft.id ? 'bg-card text-ink shadow-sm' : 'text-ink-soft hover:text-ink'
+              className={`min-h-9 py-1.5 px-1 lg:px-4 rounded-[9px] text-[12px] sm:text-xs lg:text-sm font-semibold leading-tight text-center transition cursor-pointer ${
+                tab === ft.id ? 'bg-paper text-ink shadow-sm' : 'text-ink-soft hover:text-ink'
               }`}
             >
               {t(ft.labelKey)}

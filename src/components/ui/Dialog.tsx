@@ -59,19 +59,19 @@ export const Dialog: React.FC<DialogProps> = ({
           SIZE[size]
         )}
       >
-        <div className="flex justify-between items-center p-5 pb-3 shrink-0">
-          <div className="text-lg font-bold text-ink">{title}</div>
+        <div className="flex justify-between items-center px-4 sm:px-5 pt-4 sm:pt-5 pb-3 shrink-0 gap-2">
+          <div className="text-lg font-bold text-ink min-w-0">{title}</div>
           <button
             onClick={onClose}
-            className="text-ink-soft hover:text-ink text-2xl leading-none cursor-pointer px-1"
+            className="text-ink-soft hover:text-ink text-2xl leading-none cursor-pointer px-1 shrink-0"
             aria-label={t('Đóng')}
           >
             ×
           </button>
         </div>
-        <div className="text-sm text-ink-soft px-5 overflow-y-auto grow">{children}</div>
+        <div className="text-sm text-ink-soft px-4 sm:px-5 overflow-y-auto grow">{children}</div>
         {footer && (
-          <div className="p-5 pt-4 flex gap-3 justify-end shrink-0 border-t border-border">
+          <div className="px-4 sm:px-5 py-3.5 sm:py-4 flex flex-wrap items-center gap-2 sm:gap-3 justify-end shrink-0 border-t border-border">
             {footer}
           </div>
         )}

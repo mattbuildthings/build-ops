@@ -595,13 +595,14 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
               </div>
 
               <div className="space-y-2 p-3 rounded-card bg-card-alt border border-border">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-bold text-ink">{t('Toạ độ công trình')}</span>
                   <Button
                     variant="secondary"
                     size="sm"
                     onClick={useCurrentLocation}
                     disabled={locating}
+                    className="shrink-0"
                     icon={locating ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Crosshair className="w-4 h-4" />}
                   >{t('Vị trí hiện tại')}</Button>
                 </div>

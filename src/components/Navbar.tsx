@@ -89,31 +89,31 @@ const HeaderControls: React.FC<
   };
 
   return (
-    <div className="flex items-center gap-1.5 shrink-0 relative">
+    <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 relative">
       {offlineCount > 0 ? (
         // Clickable once there's something queued: a count alone can't
         // say whether it's waiting for signal or actually stuck.
         <button
           onClick={() => setShowQueue((v) => !v)}
-          className="pill gap-1.5 h-auto px-2.5 py-1 bg-warning-soft text-warning border border-warning/40 font-semibold text-xs cursor-pointer"
+          className="pill gap-1 h-auto px-2 py-1 bg-warning-soft text-warning border border-warning/40 font-semibold text-xs cursor-pointer"
           aria-expanded={showQueue}
           aria-label={t('Xem hàng chờ đồng bộ')}
           title={t('Xem hàng chờ đồng bộ')}
         >
-          {isOnline ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
-          <span className="hidden xs:inline">{isOnline ? 'Online' : 'Offline'}</span>
-          <span className="bg-warning text-paper font-bold px-1.5 rounded-full text-xs leading-5">
+          {isOnline ? <Wifi className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <WifiOff className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
+          <span className="hidden sm:inline">{isOnline ? 'Online' : 'Offline'}</span>
+          <span className="bg-warning text-paper font-bold px-1.5 rounded-full text-[11px] leading-4">
             {offlineCount}
           </span>
         </button>
       ) : (
         <Badge
           tone={isOnline ? 'success' : 'warning'}
-          className="gap-1.5 h-auto px-2.5 py-1 normal-case tracking-normal text-xs"
+          className="gap-1 h-auto px-2 py-1 normal-case tracking-normal text-xs"
           title={isOnline ? t('Đã kết nối') : t('Mất kết nối — nhật ký lưu trên máy')}
         >
-          {isOnline ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
-          <span className="hidden xs:inline">{isOnline ? 'Online' : 'Offline'}</span>
+          {isOnline ? <Wifi className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <WifiOff className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
+          <span className="hidden sm:inline">{isOnline ? 'Online' : 'Offline'}</span>
         </Badge>
       )}
 
@@ -128,7 +128,7 @@ const HeaderControls: React.FC<
       )}
 
       <div
-        className="inline-flex rounded-full border border-border-strong bg-paper/90 overflow-hidden text-xs font-bold shrink-0"
+        className="inline-flex rounded-full border border-border-strong bg-paper/90 overflow-hidden text-[11px] sm:text-xs font-bold shrink-0"
         role="group"
         aria-label={t('Ngôn ngữ')}
       >
@@ -137,7 +137,7 @@ const HeaderControls: React.FC<
           onClick={() => switchLanguage('vi')}
           aria-pressed={language === 'vi'}
           title="Tiếng Việt"
-          className={`px-2.5 py-1.5 transition cursor-pointer ${
+          className={`px-2 py-1 sm:px-2.5 sm:py-1.5 transition cursor-pointer ${
             language === 'vi' ? 'bg-accent text-accent-ink' : 'text-ink-soft hover:text-ink'
           }`}
         >
@@ -148,7 +148,7 @@ const HeaderControls: React.FC<
           onClick={() => switchLanguage('en')}
           aria-pressed={language === 'en'}
           title="English"
-          className={`px-2.5 py-1.5 transition cursor-pointer ${
+          className={`px-2 py-1 sm:px-2.5 sm:py-1.5 transition cursor-pointer ${
             language === 'en' ? 'bg-accent text-accent-ink' : 'text-ink-soft hover:text-ink'
           }`}
         >
@@ -158,7 +158,7 @@ const HeaderControls: React.FC<
 
       <button
         onClick={onToggleTheme}
-        className="icon-btn icon-btn-sm border border-border-subtle bg-paper/80"
+        className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] border border-border-subtle bg-paper/85 text-ink-soft hover:text-ink hover:bg-card-alt transition cursor-pointer shrink-0"
         title={theme === 'dark' ? t('Chuyển sang nền sáng (dùng ngoài trời)') : t('Chuyển sang nền tối')}
         aria-label={t('Đổi giao diện sáng/tối')}
       >
@@ -168,14 +168,14 @@ const HeaderControls: React.FC<
       {profile && (
         <button
           onClick={onSignOut}
-          className="icon-btn icon-btn-sm border border-border-subtle bg-paper/80 gap-1.5 px-2"
+          className="inline-flex items-center justify-center h-8 sm:h-9 px-1.5 sm:px-2 gap-1 sm:gap-1.5 rounded-[10px] border border-border-subtle bg-paper/85 text-ink-soft hover:text-ink hover:bg-card-alt transition cursor-pointer shrink-0"
           title={`${profile.display_name || ''} — ${t('Đăng xuất')}`}
           aria-label={t('Đăng xuất')}
         >
-          <span className="w-6 h-6 rounded-full bg-accent text-accent-ink text-xs font-bold flex items-center justify-center shrink-0">
+          <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-accent text-accent-ink text-[11px] sm:text-xs font-bold flex items-center justify-center shrink-0">
             {initials(profile)}
           </span>
-          <LogOut className="w-4 h-4" />
+          <LogOut className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
         </button>
       )}
     </div>
@@ -218,9 +218,9 @@ const ProjectSelect: React.FC<
 );
 
 const Brand: React.FC = () => (
-  <div className="text-lg font-bold tracking-tight text-ink flex items-center shrink-0">
+  <div className="text-base sm:text-lg font-bold tracking-tight text-ink flex items-center shrink-0">
     <span>buildops</span>
-    <span className="text-accent text-2xl leading-none">.</span>
+    <span className="text-accent text-xl sm:text-2xl leading-none">.</span>
   </div>
 );
 
@@ -235,18 +235,18 @@ export const Navbar: React.FC<NavbarProps> = (props) => {
     <>
       {/* Phone header with the signature sky-blue / midnight gradient wash. */}
       <header className="lg:hidden sticky top-0 z-40 w-full header-wash border-b border-border">
-        <div className="w-full px-4 py-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="w-full px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
             <Brand />
             {profile && (
-              <Badge tone="neutral" className="gap-1 bg-paper/80" title={`${t('Vai trò')}: ${roleLabel(profile.role)}`}>
+              <Badge tone="neutral" className="hidden sm:inline-flex gap-1 bg-paper/80" title={`${t('Vai trò')}: ${roleLabel(profile.role)}`}>
                 {roleLabel(profile.role)}
               </Badge>
             )}
           </div>
           <HeaderControls {...props} />
         </div>
-        <div className="w-full px-4 pb-3 flex gap-2">
+        <div className="w-full px-3 sm:px-4 pb-2.5 flex gap-2">
           <div className="flex-1 min-w-0">
             <ProjectSelect {...props} />
           </div>
@@ -398,10 +398,10 @@ export const Navbar: React.FC<NavbarProps> = (props) => {
 
       {/* Mobile navigation */}
       <nav
-        className="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-md bg-card border border-border rounded-[20px] p-1.5 shadow-lg"
+        className="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-16px)] max-w-md bg-card border border-border rounded-[20px] p-1 shadow-lg"
         aria-label={t('Điều hướng chính')}
       >
-        <div className="grid grid-cols-5 gap-1">
+        <div className="grid grid-cols-5 gap-0.5">
           {TABS.map(({ id, labelKey, icon: Icon }) => {
             const isActive = currentRoute === id;
             return (
@@ -409,14 +409,16 @@ export const Navbar: React.FC<NavbarProps> = (props) => {
                 key={id}
                 onClick={() => onNavigate(id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`flex flex-col items-center justify-center gap-1 py-2 min-h-[52px] rounded-[14px] transition-all cursor-pointer ${
+                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 min-h-[50px] min-w-0 rounded-[14px] transition-all cursor-pointer ${
                   isActive
                     ? 'text-accent font-bold bg-accent-soft'
                     : 'text-ink-faint hover:text-ink hover:bg-card-alt'
                 }`}
               >
-                <Icon className="w-5 h-5" />
-                <span className="text-xs tracking-tight font-semibold">{t(labelKey)}</span>
+                <Icon className="w-[18px] h-[18px] shrink-0" />
+                <span className="text-[11px] leading-tight tracking-tight font-semibold truncate max-w-full">
+                  {t(labelKey)}
+                </span>
               </button>
             );
           })}

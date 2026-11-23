@@ -852,26 +852,26 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
           <div className="card p-4 space-y-5">
             {/* STEP 1 — VOICE (above the fold on mobile) */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 text-sm font-bold text-ink">
-                  <span className="w-6 h-6 rounded-full bg-paper text-accent flex items-center justify-center text-xs font-bold border border-border-subtle">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-sm font-bold text-ink min-w-0">
+                  <span className="w-6 h-6 rounded-full bg-paper text-accent flex items-center justify-center text-xs font-bold border border-border-subtle shrink-0">
                     1
                   </span>
-                  {t('Thu Âm Giọng Nói')}
+                  <span className="truncate">{t('Thu Âm Giọng Nói')}</span>
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
                   {!audioUrl && !isRecording && (
                     <button
                       type="button"
                       onClick={() => setShowTips((v) => !v)}
                       aria-expanded={showTips}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-ink-soft hover:text-accent bg-paper border border-border cursor-pointer transition"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold text-ink-soft hover:text-accent bg-paper border border-border cursor-pointer transition"
                     >
-                      <HelpCircle className="w-3.5 h-3.5" />
-                      {t('Mẹo đọc')}
+                      <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t('Mẹo đọc')}</span>
                     </button>
                   )}
-                  <Badge tone={isRecording ? 'danger' : 'primary'} className="font-mono text-xs normal-case tracking-normal h-auto px-2.5 py-1">
+                  <Badge tone={isRecording ? 'danger' : 'primary'} className="font-mono text-xs normal-case tracking-normal h-auto px-2 py-0.5">
                     {formatTime(recordingTime)}
                   </Badge>
                 </div>
@@ -1268,13 +1268,14 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
 
           {/* Transcript */}
           <div className="card p-4 space-y-2">
-            <div className="flex items-center justify-between border-b border-border pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
               <h3 className="text-sm font-bold text-ink">{audioBlob ? t('Văn bản ghi âm') : t('Nội dung nhật ký')}</h3>
               <Button
                 variant={audioBlob ? 'secondary' : 'primary'}
                 size="sm"
                 onClick={handleReExtract}
                 disabled={isReExtracting || !transcript.trim()}
+                className="shrink-0"
                 icon={
                   audioBlob ? (
                     <RefreshCw className={`w-4 h-4 ${isReExtracting ? 'animate-spin' : ''}`} />

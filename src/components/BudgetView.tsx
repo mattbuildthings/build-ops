@@ -6,6 +6,7 @@ import {
   budgetRows,
   committedUnpaid,
   formatVnd,
+  formatVndCompact,
   type CategoryBudgets,
   type Expense,
   type VendorQuotation
@@ -15,7 +16,7 @@ import { Button } from './ui/Button';
 import { StatTile } from './ui/StatTile';
 import { BudgetEditorModal } from './BudgetEditorModal';
 import { QuotationFormModal } from './QuotationFormModal';
-import { t } from '../lib/i18n';
+import { getLanguage, t } from '../lib/i18n';
 
 /**
  * Tài Chính → Ngân sách. The nine categories with Limit · Signed · Spent ·
@@ -56,6 +57,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   const spent = rows.reduce((s, r) => s + r.spent, 0);
   const planned = rows.reduce((s, r) => s + r.planned, 0);
   const over = rows.filter((r) => r.limit > 0 && r.spent > r.limit);
+  const lang = getLanguage();
 
   return (
     <div className="space-y-4">
@@ -98,19 +100,19 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <StatTile label={t('Tổng ngân sách')} value={total > 0 ? formatVnd(total) : '—'} tone="info" small sub={total > 0 ? `${rows.filter((r) => r.limit > 0).length} ${t('hạng mục')}` : t('Chưa đặt ngân sách')} />
-        <StatTile label={t('Đã chi')} value={formatVnd(spent)} small sub={total > 0 ? `${Math.round((spent / total) * 100)}% ${t('ngân sách')}` : undefined} />
+        <StatTile label={t('Tổng ngân sách')} value={total > 0 ? formatVndCompact(total, lang) : '—'} tone="info" small sub={total > 0 ? `${rows.filter((r) => r.limit > 0).length} ${t('hạng mục')}` : t('Chưa đặt ngân sách')} />
+        <StatTile label={t('Đã chi')} value={formatVndCompact(spent, lang)} small sub={total > 0 ? `${Math.round((spent / total) * 100)}% ${t('ngân sách')}` : undefined} />
         <StatTile
           label={t('Còn lại')}
-          value={total > 0 ? formatVnd(total - spent) : '—'}
+          value={total > 0 ? formatVndCompact(total - spent, lang) : '—'}
           tone={total <= 0 ? 'neutral' : spent > total ? 'crit' : 'good'}
           small
         />
         <StatTile
           label={t('Đã ký, chưa trả')}
-          value={formatVnd(owed.amount)}
+          value={formatVndCompact(owed.amount, lang)}
           small
-          sub={planned > 0 ? `${t('Dự kiến (báo giá nháp)')}: ${formatVnd(planned)}` : `${owed.contracts} ${t('hợp đồng')}`}
+          sub={planned > 0 ? `${t('Dự kiến (báo giá nháp)')}: ${formatVndCompact(planned, lang)}` : `${owed.contracts} ${t('hợp đồng')}`}
         />
       </div>
 

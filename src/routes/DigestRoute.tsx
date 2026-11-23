@@ -452,8 +452,8 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
 
       {/* Title & Date Navigation */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
             <h2 className="text-xl font-bold text-ink tracking-tight">{t('Tổng Hợp Ngày')}</h2>
             <p className="text-xs text-ink-soft">
               {activeProject ? activeProject.name : t('Tất cả công trình')} · {t('tiến độ & cần chú ý')}
@@ -464,6 +464,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
             size="sm"
             onClick={() => generateDigest()}
             disabled={generating}
+            className="shrink-0"
             icon={generating ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
           >{t('Tạo Tổng Hợp')}</Button>
         </div>
@@ -472,7 +473,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
         <div className="card p-2.5 flex items-center justify-between">
           <button
             onClick={() => changeDateByDays(-1)}
-            className="icon-btn icon-btn-sm bg-surface border border-border text-ink-soft hover:text-ink hover:bg-card-alt transition cursor-pointer"
+            className="icon-btn icon-btn-sm bg-paper border border-border text-ink-soft hover:text-ink hover:bg-card-alt transition cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -489,7 +490,7 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
 
           <button
             onClick={() => changeDateByDays(1)}
-            className="icon-btn icon-btn-sm bg-surface border border-border text-ink-soft hover:text-ink hover:bg-card-alt transition cursor-pointer"
+            className="icon-btn icon-btn-sm bg-paper border border-border text-ink-soft hover:text-ink hover:bg-card-alt transition cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -505,10 +506,10 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
         <div className="space-y-4">
           {/* SECTION 1: "⚠️ CẦN CHÚ Ý" (Agenda Text) */}
           <div className="card-alt rounded-card p-5 space-y-3 relative overflow-hidden">
-            <div className="flex items-center justify-between border-b border-border pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
               <h3 className="text-sm font-bold text-ink flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-warning" />{t('Section 1: ⚠️ Cần Chú Ý (Agenda)')}</h3>
-              <Badge tone="warning" className="!h-auto !px-2.5 !py-0.5 !normal-case !tracking-normal">{t('To-Do Ngày Mai')}</Badge>
+                <AlertTriangle className="w-4 h-4 text-warning shrink-0" />{t('Section 1: ⚠️ Cần Chú Ý (Agenda)')}</h3>
+              <Badge tone="warning" className="!h-auto !px-2.5 !py-0.5 !normal-case !tracking-normal shrink-0">{t('To-Do Ngày Mai')}</Badge>
             </div>
 
             <div className="text-xs text-ink leading-relaxed whitespace-pre-wrap font-sans">
@@ -518,10 +519,10 @@ export const DigestRoute: React.FC<DigestRouteProps> = ({ activeProject, profile
 
           {/* SECTION 2: "📋 TÓM TẮT" (Summary Text) */}
           <div className="card p-5 space-y-3">
-            <div className="flex items-center justify-between border-b border-border pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
               <h3 className="text-sm font-bold text-ink flex items-center gap-2">
-                <FileCheck2 className="w-4 h-4 text-info" />{t('Section 2: 📋 Tóm Tắt (Summary)')}</h3>
-              <Badge tone="info" className="!h-auto !px-2.5 !py-0.5 !normal-case !tracking-normal">{t('Tiến Độ Tổng Quan')}</Badge>
+                <FileCheck2 className="w-4 h-4 text-info shrink-0" />{t('Section 2: 📋 Tóm Tắt (Summary)')}</h3>
+              <Badge tone="info" className="!h-auto !px-2.5 !py-0.5 !normal-case !tracking-normal shrink-0">{t('Tiến Độ Tổng Quan')}</Badge>
             </div>
 
             <div className="text-xs text-ink leading-relaxed whitespace-pre-wrap font-sans">

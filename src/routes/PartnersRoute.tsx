@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ExternalLink, FilePlus, HardHat, Pencil, Phone, Search, Trash2, UserPlus, Users } from 'lucide-react';
 import type { Project, ProjectContact, UserProfile } from '../lib/types';
-import { fetchExpenses, fetchVendorQuotations, formatVnd, type Expense, type VendorQuotation } from '../lib/expenses';
+import { fetchExpenses, fetchVendorQuotations, formatVnd, formatVndCompact, type Expense, type VendorQuotation } from '../lib/expenses';
 import { buildVendors, linkLabel, safeLink, vendorMatches, VENDOR_GROUPS, type VendorGroup } from '../lib/vendors';
 import { PartnerFormModal } from '../components/PartnerFormModal';
 import { deleteContact, fetchContacts } from '../lib/inboxData';
@@ -129,13 +129,13 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
         <p className="text-sm text-ink-faint py-8 text-center">{t('Đang tải…')}</p>
       ) : (
         <>
-          <div className="grid grid-cols-3 gap-2.5">
-            <StatTile small label={t('Tổng đã trả')} value={formatVnd(totalPaid)} sub={`${vendors.length} ${t('đối tác')}`} />
-            <StatTile small label={t('Hợp đồng đã ký')} value={formatVnd(vendors.reduce((s, v) => s + v.contracted, 0))} tone="info" />
-            <StatTile small label={t('Vượt hợp đồng')} value={`${overCount}`} tone={overCount > 0 ? 'crit' : 'neutral'} sub={t('đối tác')} />
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <StatTile small label={t('Tổng đã trả')} value={formatVndCompact(totalPaid, en ? 'en' : 'vi')} sub={`${vendors.length} ${t('đối tác')}`} />
+            <StatTile small label={t('Hợp đồng đã ký')} value={formatVndCompact(vendors.reduce((s, v) => s + v.contracted, 0), en ? 'en' : 'vi')} tone="info" />
+            <StatTile small className="col-span-2 lg:col-span-1" label={t('Vượt hợp đồng')} value={`${overCount}`} tone={overCount > 0 ? 'crit' : 'neutral'} sub={t('đối tác')} />
           </div>
 
-          <div className="bg-card border border-border-subtle rounded-[12px] p-3 space-y-3 shadow-sm">
+          <div className="bg-card border border-border rounded-[16px] p-3 space-y-3">
             <div className="relative">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
               <input
@@ -146,15 +146,15 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
                 className="field w-full pl-9 pr-3 py-2.5 text-sm"
               />
             </div>
-            <div className="grid grid-cols-2 lg:flex lg:flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               {([['all', `${t('Tất cả')} (${vendors.length})`]] as Array<[VendorGroup | 'all', string]>)
                 .concat(VENDOR_GROUPS.map((g) => [g.id, `${groupLabel(g.id)} (${vendors.filter((v) => v.group === g.id).length})`]))
                 .map(([id, label]) => (
                   <button
                     key={id}
                     onClick={() => setGroup(id)}
-                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition truncate ${
-                      group === id ? 'bg-accent border-accent text-accent-ink' : 'bg-card border-border-subtle text-ink-soft hover:border-border-strong'
+                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      group === id ? 'bg-accent border-accent text-accent-ink' : 'bg-paper border-border-subtle text-ink-soft hover:border-border-strong'
                     }`}
                   >
                     {label}

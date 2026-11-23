@@ -42,7 +42,7 @@ export const StatTile: React.FC<StatTileProps> = ({
   return (
     <div
       className={clsx(
-        'h-full bg-card border border-border rounded-[16px] px-3.5 py-3 min-w-0',
+        'h-full bg-card border border-border rounded-[16px] px-3 py-2.5 sm:px-3.5 sm:py-3 min-w-0',
         className
       )}
     >
@@ -50,7 +50,7 @@ export const StatTile: React.FC<StatTileProps> = ({
       <p
         className={clsx(
           'font-mono font-bold tabular-nums leading-tight truncate',
-          small ? 'text-base' : 'text-lg',
+          small ? 'text-sm sm:text-base' : 'text-base sm:text-lg',
           TEXT[vt]
         )}
       >
