@@ -12,7 +12,6 @@ import {
   Lock,
   FileText,
   Plus,
-  CloudSun,
   MapPin,
   AlertTriangle,
   Save,
@@ -24,7 +23,7 @@ import {
   HelpCircle,
   Calendar
 } from 'lucide-react';
-import { ExtractedData, Project, UserProfile, Weather } from '../lib/types';
+import { ExtractedData, Project, UserProfile } from '../lib/types';
 import { createEntry, uploadMediaToSupabase } from '../lib/offlineStore';
 import { ReceiptCaptureModal } from '../components/ReceiptCaptureModal';
 import { downscaleImage, PHOTO_MAX_EDGE } from '../lib/imageScale';
@@ -41,7 +40,6 @@ import { addToOfflineQueue } from '../lib/offlineDb';
 import { analyzeRecording, extractFromText } from '../lib/geminiFallback';
 import { audioFilenameForMime, normalizeAudioMime } from '../lib/audioMime';
 import { getNextLogNumber, canWrite, displayName } from '../lib/session';
-import { fetchWeather, formatWeather, isAdverseWeather } from '../lib/weather';
 import { Toast } from '../components/Toast';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -172,8 +170,6 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
 
   // Log context
   const [workDate, setWorkDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
-  const [weather, setWeather] = useState<Weather | null>(null);
-  const [weatherLoading, setWeatherLoading] = useState(false);
 
   // Review state (the human-confirm step)
   const [transcript, setTranscript] = useState('');
@@ -258,25 +254,6 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
     const secs = seconds % 60;
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
-
-  // --- Weather -------------------------------------------------------------
-  // Stamped automatically from the site's coordinates. Nobody types it, so it
-  // is always present and always consistent -- which is the whole point when a
-  // delay claim is argued from these logs a year later.
-  const loadWeather = useCallback(async () => {
-    if (!activeProject?.latitude || !activeProject?.longitude) {
-      setWeather(null);
-      return;
-    }
-    setWeatherLoading(true);
-    const w = await fetchWeather(activeProject.latitude, activeProject.longitude, workDate);
-    setWeather(w);
-    setWeatherLoading(false);
-  }, [activeProject, workDate]);
-
-  useEffect(() => {
-    loadWeather();
-  }, [loadWeather]);
 
   // --- Recording -----------------------------------------------------------
   const startMicMeter = (stream: MediaStream) => {
@@ -616,7 +593,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
         photoMimeType: photos[0]?.blob.type,
         projectId: activeProject?.id ?? null,
         workDate,
-        weather
+        weather: null
       });
 
       showToast(
@@ -675,7 +652,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
         projectId: activeProject.id,
         logNumber,
         workDate,
-        weather,
+        weather: null,
         fileAndLock,
         reviewed: true,
         signedOffName: fileAndLock ? signOffName.trim() : null
@@ -714,8 +691,6 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       setIsSaving(false);
     }
   };
-
-  const weatherLine = formatWeather(weather);
 
   // -------------------------------------------------------------------------
   if (readOnly) {
@@ -760,7 +735,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             </button>
           </div>
 
-          {/* Compact 1-line Date & Weather bar (tap to expand date picker or refresh weather). */}
+          {/* Compact 1-line Work Date bar (tap to expand and change date). */}
           {!activeProject ? (
             <div className="card p-4 space-y-3 border-warning/50">
               <div className="flex items-start gap-2.5">
@@ -776,74 +751,39 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
               </button>
             </div>
           ) : (
-            <div className="space-y-2">
-              <div className="card overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setContextExpanded((v) => !v)}
-                  aria-expanded={contextExpanded}
-                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-card-alt/60 transition cursor-pointer"
-                >
-                  <span className="flex items-center gap-2 min-w-0 text-xs font-semibold text-ink-soft">
-                    <Calendar className="w-4 h-4 text-accent shrink-0" />
-                    <span className="text-ink font-bold shrink-0">
-                      {workDate === new Date().toISOString().split('T')[0] ? t('Hôm nay') : workDate}
-                    </span>
-                    <span className="opacity-50">·</span>
-                    <CloudSun
-                      className={`w-4 h-4 shrink-0 ${isAdverseWeather(weather) ? 'text-warning' : 'text-info'}`}
-                    />
-                    <span className="truncate">
-                      {weatherLoading
-                        ? t('Đang lấy thời tiết...')
-                        : weatherLine || t('Không có toạ độ công trình')}
-                    </span>
+            <div className="card overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setContextExpanded((v) => !v)}
+                aria-expanded={contextExpanded}
+                className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-card-alt/60 transition cursor-pointer"
+              >
+                <span className="flex items-center gap-2 min-w-0 text-xs font-semibold text-ink-soft">
+                  <Calendar className="w-4 h-4 text-accent shrink-0" />
+                  <span className="shrink-0">{t('Ngày thi công')}:</span>
+                  <span className="text-ink font-bold truncate">
+                    {workDate === new Date().toISOString().split('T')[0] ? t('Hôm nay') : workDate}
                   </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-ink-faint shrink-0 transition-transform ${contextExpanded ? 'rotate-180' : ''}`}
-                  />
-                </button>
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-ink-faint shrink-0 transition-transform ${contextExpanded ? 'rotate-180' : ''}`}
+                />
+              </button>
 
-                {contextExpanded && (
-                  <div className="px-3.5 pb-3.5 pt-2.5 border-t border-border space-y-3 bg-paper-soft">
-                    <div className="flex items-center justify-between gap-3">
-                      <label htmlFor="work-date" className="text-xs font-bold text-ink-soft shrink-0">{t('Ngày thi công')}</label>
-                      <input
-                        id="work-date"
-                        type="date"
-                        value={workDate}
-                        max={new Date().toISOString().split('T')[0]}
-                        onChange={(e) => setWorkDate(e.target.value)}
-                        className="field px-3 py-1.5 text-sm font-bold"
-                      />
-                    </div>
-                    <p className="text-xs text-ink-faint">{t('Ghi lúc 5 giờ chiều về việc sáng nay? Chọn đúng ngày việc đã xảy ra.')}</p>
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">
-                      <p className="text-xs text-ink-faint">
-                        {weatherLine
-                          ? t('Tự động ghi kèm nhật ký')
-                          : t('Thêm toạ độ ở tab Công Trình để tự ghi thời tiết')}
-                      </p>
-                      {activeProject.latitude != null && (
-                        <button
-                          type="button"
-                          onClick={loadWeather}
-                          className="icon-btn icon-btn-sm border border-border-subtle bg-paper"
-                          aria-label={t('Lấy lại thời tiết')}
-                          title={t('Lấy lại thời tiết')}
-                        >
-                          <RefreshCw className={`w-4 h-4 ${weatherLoading ? 'animate-spin' : ''}`} />
-                        </button>
-                      )}
-                    </div>
+              {contextExpanded && (
+                <div className="px-3.5 pb-3.5 pt-2.5 border-t border-border space-y-2.5 bg-paper-soft">
+                  <div className="flex items-center justify-between gap-3">
+                    <label htmlFor="work-date" className="text-xs font-bold text-ink-soft shrink-0">{t('Ngày thi công')}</label>
+                    <input
+                      id="work-date"
+                      type="date"
+                      value={workDate}
+                      max={new Date().toISOString().split('T')[0]}
+                      onChange={(e) => setWorkDate(e.target.value)}
+                      className="field px-3 py-1.5 text-sm font-bold"
+                    />
                   </div>
-                )}
-              </div>
-
-              {isAdverseWeather(weather) && (
-                <div className="flex items-start gap-2 p-2.5 rounded-[12px] bg-warning-soft border border-warning/30 text-xs text-warning font-medium">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{t('Thời tiết xấu — nhớ ghi rõ hạng mục bị gián đoạn và thời gian dừng việc.')}</span>
+                  <p className="text-xs text-ink-faint">{t('Ghi lúc 5 giờ chiều về việc sáng nay? Chọn đúng ngày việc đã xảy ra.')}</p>
                 </div>
               )}
             </div>
@@ -1258,12 +1198,6 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
               <FileText className="w-4 h-4 shrink-0" />
               <span>{t('Ngày thi công')}: {workDate}</span>
             </div>
-            {weatherLine && (
-              <div className="flex items-center gap-2 text-sm text-ink-soft">
-                <CloudSun className="w-4 h-4 shrink-0" />
-                <span>{weatherLine}</span>
-              </div>
-            )}
           </div>
 
           {/* Transcript */}

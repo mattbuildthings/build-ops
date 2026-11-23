@@ -10,7 +10,6 @@ import {
   ChevronRight,
   CheckCircle2,
   Archive,
-  CloudSun,
   Clock
 } from 'lucide-react';
 import { ASSIGNABLE_ROLES, Project, roleLabel, UserProfile, UserRole } from '../lib/types';
@@ -26,7 +25,6 @@ import {
   setProjectMembership,
   setUserRole
 } from '../lib/session';
-import { fetchWeather, formatWeather } from '../lib/weather';
 import { t } from '../lib/i18n';
 
 interface ProjectsRouteProps {
@@ -60,7 +58,6 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
   const [form, setForm] = useState({ ...BLANK });
   const [saving, setSaving] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [weatherPreview, setWeatherPreview] = useState<string>('');
   const [showTeam, setShowTeam] = useState(false);
   const [savingRole, setSavingRole] = useState<string | null>(null);
   const [membersFor, setMembersFor] = useState<string | null>(null);
@@ -79,23 +76,6 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
 
   const manager = isManager(profile);
   const admin = isAdmin(profile);
-
-  // Show what the automatic weather stamp will look like for these coordinates.
-  useEffect(() => {
-    const lat = parseFloat(form.latitude);
-    const lon = parseFloat(form.longitude);
-    if (!showForm || Number.isNaN(lat) || Number.isNaN(lon)) {
-      setWeatherPreview('');
-      return;
-    }
-    let cancelled = false;
-    fetchWeather(lat, lon).then((w) => {
-      if (!cancelled) setWeatherPreview(formatWeather(w));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [form.latitude, form.longitude, showForm]);
 
   const openCreate = () => {
     setEditing(null);
@@ -364,13 +344,6 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
                       </p>
                     )}
                     {p.client_name && <p className="text-sm text-ink-soft">{t('Chủ đầu tư')}: {p.client_name}</p>}
-
-                    <p className="text-xs text-ink-soft flex items-center gap-1.5">
-                      <CloudSun className="w-3.5 h-3.5 shrink-0" />
-                      {p.latitude != null && p.longitude != null
-                        ? `${t('Tự động ghi thời tiết')} (${p.latitude}, ${p.longitude})`
-                        : t('Chưa có toạ độ — nhật ký sẽ không có thời tiết')}
-                    </p>
                   </div>
 
                   {isActive ? (
@@ -623,15 +596,6 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
                     className="field w-full px-3 py-2.5 text-sm font-mono"
                   />
                 </div>
-
-                <p className="text-xs text-ink-soft">{t('Dùng để tự động ghi thời tiết vào mỗi nhật ký — không ai phải gõ tay, nên nó luôn có mặt khi cần chứng minh ngày mưa ngừng việc.')}</p>
-
-                {weatherPreview && (
-                  <p className="text-sm text-info flex items-center gap-1.5">
-                    <CloudSun className="w-4 h-4 shrink-0" />
-                    {t('Hiện tại')}: {weatherPreview}
-                  </p>
-                )}
               </div>
             </div>
 

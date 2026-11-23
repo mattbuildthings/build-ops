@@ -16,7 +16,6 @@ import {
   Lock,
   Unlock,
   User as UserIcon,
-  CloudSun,
   MapPin,
   Image as ImageIcon,
   Truck,
@@ -55,7 +54,6 @@ import {
 import { resolveDiaryMedia, storagePathFor, useSignedDiaryMedia } from '../lib/diaryMedia';
 import { ReceiptCaptureModal } from '../components/ReceiptCaptureModal';
 import { ExpenseFormModal, type ExpenseDraft, type ExpenseFormMode } from '../components/ExpenseFormModal';
-import { formatWeather } from '../lib/weather';
 import { dateLocale, t } from '../lib/i18n';
 import { DIARY_CATEGORIES, normalizeDiaryCategory, type DiaryCategory } from '../lib/diaryCategories';
 import { diaryCategoryText } from '../lib/diaryCategoryText';
@@ -1104,13 +1102,6 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                         <div className="flex items-center gap-1.5 text-xs text-ink-soft">
                           <UserIcon className="w-3.5 h-3.5 shrink-0" />
                           <span className="truncate">{displayName(author)}</span>
-                          {meta?.weather && (
-                            <>
-                              <span className="text-border-strong">·</span>
-                              <CloudSun className="w-3.5 h-3.5 shrink-0" />
-                              <span className="truncate">{formatWeather(meta.weather)}</span>
-                            </>
-                          )}
                         </div>
                       </div>
 
@@ -1192,12 +1183,6 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                     <div className="flex items-center gap-2 text-ink-soft">
                       <Calendar className="w-4 h-4 shrink-0" />
                       <span>{t('Ngày thi công')}: {meta.work_date}</span>
-                    </div>
-                  )}
-                  {meta?.weather && (
-                    <div className="flex items-center gap-2 text-ink-soft">
-                      <CloudSun className="w-4 h-4 shrink-0" />
-                      <span>{formatWeather(meta.weather)}</span>
                     </div>
                   )}
                   {locked && meta?.locked_at && (
