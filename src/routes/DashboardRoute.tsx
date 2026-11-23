@@ -95,10 +95,10 @@ const kindLabel = (kind: InboxItem['kind']): string =>
     inv: t('Hóa đơn'),
     draft: t('Nhật ký nháp')
   })[kind];
-const KIND_STYLE: Record<InboxItem['kind'], { chip: string; edge: string }> = {
-  todo: { chip: 'bg-danger-soft text-danger', edge: 'border-l-danger' },
-  inv: { chip: 'bg-warning-soft text-warning', edge: 'border-l-warning' },
-  draft: { chip: 'bg-info-soft text-info', edge: 'border-l-info' }
+const KIND_STYLE: Record<InboxItem['kind'], { chip: string }> = {
+  todo: { chip: 'bg-danger-soft text-danger' },
+  inv: { chip: 'bg-warning-soft text-warning' },
+  draft: { chip: 'bg-info-soft text-info' }
 };
 
 const ddmm = (d?: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '');
@@ -389,7 +389,7 @@ export const DashboardRoute: React.FC<DashboardRouteProps> = ({
       >
         <span
           onPointerDown={onHandleDown(item.key)}
-          className={`row-span-2 lg:row-span-1 border-l-4 ${item.priority ? 'border-l-danger' : st.edge} flex items-start justify-center pt-1 text-ink-faint ${
+          className={`row-span-2 lg:row-span-1 flex items-start justify-center pt-1 text-ink-faint ${
             canDrag ? 'cursor-grab touch-none' : ''
           }`}
           aria-label={canDrag ? t('Kéo để sắp xếp') : undefined}
@@ -760,12 +760,10 @@ const MiniKpi: React.FC<{ label: string; value: string; sub?: string; tone?: 'ne
   className = ''
 }) => (
   <div
-    className={`border border-border-subtle border-l-[3px] rounded-[9px] px-2.5 py-2 min-w-0 bg-card ${
-      tone === 'good' ? 'border-l-positive' : tone === 'crit' ? 'border-l-danger' : tone === 'info' ? 'border-l-info' : 'border-l-accent'
-    } ${className}`}
+    className={`border border-border rounded-[12px] px-3 py-2.5 min-w-0 bg-paper ${className}`}
   >
     <p className="text-[10.5px] uppercase tracking-[0.05em] text-ink-faint font-semibold truncate">{label}</p>
-    <p className={`font-mono font-bold text-[15px] mt-0.5 whitespace-nowrap ${tone === 'good' ? 'text-positive' : tone === 'crit' ? 'text-danger' : 'text-ink'}`}>{value}</p>
+    <p className={`font-mono font-bold text-[15px] mt-0.5 whitespace-nowrap ${tone === 'good' ? 'text-positive' : tone === 'crit' ? 'text-danger' : tone === 'info' ? 'text-info' : 'text-ink'}`}>{value}</p>
     {sub && <p className={`text-[11.5px] mt-0.5 ${tone === 'good' && sub.startsWith('✓') ? 'text-positive' : 'text-ink-faint'}`}>{sub}</p>}
   </div>
 );

@@ -45,6 +45,10 @@ interface NavbarProps {
   snapshot: ProjectSnapshot | null;
   /** Opens receipt capture on Chi Phí. Absent when this user cannot write. */
   onAddExpense?: () => void;
+  /** Jumps directly to Tài Chính → Ngân sách from the sidebar budget widget. */
+  onOpenBudget?: () => void;
+  /** Returns false if the user cancels leaving an unsaved capture draft. */
+  confirmLeave?: () => boolean;
 }
 
 // Five primary destinations, the same on phone and desk (decided 2026-11-20):
@@ -69,11 +73,20 @@ const TABS: Array<{ id: RouteId; labelKey: string; icon: React.ElementType }> = 
 /** Online / offline-queue indicator, language, theme and sign-out. Shared by
  *  the phone header and the desk top bar so the two cannot drift. */
 const HeaderControls: React.FC<
-  Pick<NavbarProps, 'isOnline' | 'offlineQueue' | 'onRetryQueueItem' | 'profile' | 'onSignOut' | 'theme' | 'onToggleTheme'>
-> = ({ isOnline, offlineQueue, onRetryQueueItem, profile, onSignOut, theme, onToggleTheme }) => {
+  Pick<
+    NavbarProps,
+    'isOnline' | 'offlineQueue' | 'onRetryQueueItem' | 'profile' | 'onSignOut' | 'theme' | 'onToggleTheme' | 'confirmLeave'
+  >
+> = ({ isOnline, offlineQueue, onRetryQueueItem, profile, onSignOut, theme, onToggleTheme, confirmLeave }) => {
   const [showQueue, setShowQueue] = useState(false);
   const { language, setLanguage } = useLanguage();
   const offlineCount = offlineQueue.length;
+
+  const switchLanguage = (next: 'vi' | 'en') => {
+    if (next === language) return;
+    if (confirmLeave && !confirmLeave()) return;
+    setLanguage(next);
+  };
 
   return (
     <div className="flex items-center gap-1.5 shrink-0 relative">
@@ -95,7 +108,7 @@ const HeaderControls: React.FC<
         </button>
       ) : (
         <Badge
-          tone={isOnline ? 'primary' : 'warning'}
+          tone={isOnline ? 'success' : 'warning'}
           className="gap-1.5 h-auto px-2.5 py-1 normal-case tracking-normal text-xs"
           title={isOnline ? t('Đã kết nối') : t('Mất kết nối — nhật ký lưu trên máy')}
         >
@@ -114,18 +127,38 @@ const HeaderControls: React.FC<
         />
       )}
 
-      <button
-        onClick={() => setLanguage(language === 'vi' ? 'en' : 'vi')}
-        className="icon-btn icon-btn-sm border border-border px-2 text-xs font-bold uppercase tracking-wide"
-        title={language === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
-        aria-label={language === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
+      <div
+        className="inline-flex rounded-full border border-border-strong bg-paper/90 overflow-hidden text-xs font-bold shrink-0"
+        role="group"
+        aria-label={t('Ngôn ngữ')}
       >
-        {language === 'vi' ? 'VI' : 'EN'}
-      </button>
+        <button
+          type="button"
+          onClick={() => switchLanguage('vi')}
+          aria-pressed={language === 'vi'}
+          title="Tiếng Việt"
+          className={`px-2.5 py-1.5 transition cursor-pointer ${
+            language === 'vi' ? 'bg-accent text-accent-ink' : 'text-ink-soft hover:text-ink'
+          }`}
+        >
+          VI
+        </button>
+        <button
+          type="button"
+          onClick={() => switchLanguage('en')}
+          aria-pressed={language === 'en'}
+          title="English"
+          className={`px-2.5 py-1.5 transition cursor-pointer ${
+            language === 'en' ? 'bg-accent text-accent-ink' : 'text-ink-soft hover:text-ink'
+          }`}
+        >
+          EN
+        </button>
+      </div>
 
       <button
         onClick={onToggleTheme}
-        className="icon-btn icon-btn-sm border border-border"
+        className="icon-btn icon-btn-sm border border-border-subtle bg-paper/80"
         title={theme === 'dark' ? t('Chuyển sang nền sáng (dùng ngoài trời)') : t('Chuyển sang nền tối')}
         aria-label={t('Đổi giao diện sáng/tối')}
       >
@@ -135,7 +168,7 @@ const HeaderControls: React.FC<
       {profile && (
         <button
           onClick={onSignOut}
-          className="icon-btn icon-btn-sm border border-border gap-1.5 px-2"
+          className="icon-btn icon-btn-sm border border-border-subtle bg-paper/80 gap-1.5 px-2"
           title={`${profile.display_name || ''} — ${t('Đăng xuất')}`}
           aria-label={t('Đăng xuất')}
         >
@@ -187,12 +220,12 @@ const ProjectSelect: React.FC<
 const Brand: React.FC = () => (
   <div className="text-lg font-bold tracking-tight text-ink flex items-center shrink-0">
     <span>buildops</span>
-    <span className="text-cta text-2xl leading-none">.</span>
+    <span className="text-accent text-2xl leading-none">.</span>
   </div>
 );
 
 export const Navbar: React.FC<NavbarProps> = (props) => {
-  const { currentRoute, onNavigate, profile, snapshot, onAddExpense, activeProject } = props;
+  const { currentRoute, onNavigate, profile, snapshot, onAddExpense, onOpenBudget, activeProject } = props;
   const { language } = useLanguage();
 
   const usedPct =
@@ -200,28 +233,27 @@ export const Navbar: React.FC<NavbarProps> = (props) => {
 
   return (
     <>
-      {/* Phone header. Unchanged on a phone; at desk width the sidebar and
-          top bar below replace it. */}
-      <header className="lg:hidden sticky top-0 z-40 w-full bg-paper/95 backdrop-blur-md border-b border-border">
+      {/* Phone header with the signature sky-blue / midnight gradient wash. */}
+      <header className="lg:hidden sticky top-0 z-40 w-full header-wash border-b border-border">
         <div className="w-full px-4 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Brand />
             {profile && (
-              <Badge tone="neutral" className="gap-1" title={`${t('Vai trò')}: ${roleLabel(profile.role)}`}>
+              <Badge tone="neutral" className="gap-1 bg-paper/80" title={`${t('Vai trò')}: ${roleLabel(profile.role)}`}>
                 {roleLabel(profile.role)}
               </Badge>
             )}
           </div>
           <HeaderControls {...props} />
         </div>
-        <div className="w-full px-4 pb-2.5 flex gap-2">
+        <div className="w-full px-4 pb-3 flex gap-2">
           <div className="flex-1 min-w-0">
             <ProjectSelect {...props} />
           </div>
           <button
             type="button"
             onClick={() => onNavigate('projects')}
-            className={`icon-btn border border-border shrink-0 ${currentRoute === 'projects' ? 'bg-accent text-accent-ink' : ''}`}
+            className={`icon-btn border border-border-subtle bg-paper/85 shrink-0 ${currentRoute === 'projects' ? 'bg-accent text-accent-ink border-accent' : ''}`}
             aria-label={t('Quản lý công trình')}
             title={t('Quản lý công trình')}
           >
@@ -347,9 +379,17 @@ export const Navbar: React.FC<NavbarProps> = (props) => {
                   {formatVndCompact(Math.abs(snapshot.budget - snapshot.spent), language)}
                 </p>
               </>
+            ) : onOpenBudget ? (
+              <button
+                type="button"
+                onClick={onOpenBudget}
+                className="text-left text-xs text-accent font-semibold hover:underline mt-0.5 cursor-pointer"
+              >
+                {t('Chưa đặt ngân sách. Đặt hạn mức ở Tài Chính → Ngân sách.')}
+              </button>
             ) : (
               <p className="text-xs text-ink-faint mt-0.5">
-                {t('Chưa đặt ngân sách. Đặt hạn mức ở Báo Cáo → Dự toán.')}
+                {t('Chưa đặt ngân sách. Đặt hạn mức ở Tài Chính → Ngân sách.')}
               </p>
             )}
           </div>
@@ -371,8 +411,8 @@ export const Navbar: React.FC<NavbarProps> = (props) => {
                 aria-current={isActive ? 'page' : undefined}
                 className={`flex flex-col items-center justify-center gap-1 py-2 min-h-[52px] rounded-[14px] transition-all cursor-pointer ${
                   isActive
-                    ? 'text-accent-ink font-bold bg-accent'
-                    : 'text-ink-soft hover:text-ink hover:bg-card-alt'
+                    ? 'text-accent font-bold bg-accent-soft'
+                    : 'text-ink-faint hover:text-ink hover:bg-card-alt'
                 }`}
               >
                 <Icon className="w-5 h-5" />
@@ -396,10 +436,10 @@ export const DesktopTopbar: React.FC<NavbarProps> = (props) => {
   const { language } = useLanguage();
 
   return (
-    <div className="hidden lg:flex sticky top-0 z-30 h-14 items-center gap-2.5 px-5 border-b border-border bg-surface">
+    <div className="hidden lg:flex sticky top-0 z-30 h-14 items-center gap-2.5 px-5 border-b border-border header-wash">
       <div className="flex-1" />
       {snapshot && (
-        <div className="flex items-center gap-4 bg-card-alt border border-border rounded-[9px] px-3.5 py-1.5 shrink-0">
+        <div className="flex items-center gap-4 bg-paper/90 border border-border rounded-[12px] px-3.5 py-1.5 shrink-0">
           <div className="flex flex-col whitespace-nowrap">
             <span className="text-[10px] uppercase tracking-wider text-ink-faint font-bold">{t('Tổng chi')}</span>
             <span className="font-mono text-sm font-bold text-ink tabular-nums">
@@ -422,11 +462,9 @@ export const DesktopTopbar: React.FC<NavbarProps> = (props) => {
       )}
       <HeaderControls {...props} />
       {onAddExpense && (
-        // Orange (bg-cta) is reserved for the single most important action on
-        // a screen; across the app, that is recording a cost.
         <button
           onClick={onAddExpense}
-          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[8px] bg-cta text-cta-ink text-sm font-semibold hover:bg-cta-hover active:bg-cta-active transition cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-cta text-cta-ink text-sm font-semibold hover:bg-cta-hover active:bg-cta-active transition cursor-pointer shrink-0 shadow-sm"
         >
           <Plus className="w-4 h-4" />
           {t('Thêm chi phí')}

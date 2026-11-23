@@ -9,7 +9,7 @@ export interface CardProps {
 }
 
 export const Card: React.FC<CardProps> = ({ children, padding = 'p-6', className }) => (
-  <div className={clsx('bg-surface border border-border rounded-[12px] shadow-sm', padding, className)}>
+  <div className={clsx('bg-card border border-border rounded-[16px]', padding, className)}>
     {children}
   </div>
 );

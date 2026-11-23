@@ -141,25 +141,25 @@ export const ReceiptCaptureModal: React.FC<ReceiptCaptureModalProps> = ({
         <div className="py-10 text-center">
           <Loader2 className="w-7 h-7 mx-auto text-accent animate-spin" />
           <p className="text-sm text-ink-soft mt-3">{status}</p>
-          <p className="text-xs text-ink-faint mt-1">Có thể mất vài giây.</p>
+          <p className="text-xs text-ink-faint mt-1">{t('Có thể mất vài giây.')}</p>
         </div>
       )}
 
       {phase === 'error' && (
         <div className="py-6">
-          <div className="flex items-start gap-2 rounded-[8px] bg-danger-soft p-3">
+          <div className="flex items-start gap-2 rounded-[10px] bg-danger-soft p-3">
             <AlertTriangle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
             <div className="text-xs text-ink-soft min-w-0">
-              <p className="font-semibold text-ink">Không đọc được hóa đơn</p>
+              <p className="font-semibold text-ink">{t('Không đọc được hóa đơn')}</p>
               <p className="mt-1 break-words">{error}</p>
             </div>
           </div>
           <div className="grid gap-2 mt-4">
             <Button variant="secondary" onClick={() => setPhase('choose')}>
-              Thử ảnh khác
+              {t('Thử ảnh khác')}
             </Button>
             <Button variant="primary" onClick={onManualEntry} icon={<PenLine className="w-4 h-4" />}>
-              Nhập tay
+              {t('Nhập tay')}
             </Button>
           </div>
         </div>
@@ -173,7 +173,7 @@ export const ReceiptCaptureModal: React.FC<ReceiptCaptureModalProps> = ({
             onClick={() => cameraRef.current?.click()}
             icon={<Camera className="w-5 h-5" />}
           >
-            Chụp ảnh
+            {t('Chụp ảnh')}
           </Button>
           <Button
             variant="secondary"
@@ -181,14 +181,13 @@ export const ReceiptCaptureModal: React.FC<ReceiptCaptureModalProps> = ({
             onClick={() => fileRef.current?.click()}
             icon={<Upload className="w-5 h-5" />}
           >
-            Chọn ảnh có sẵn
+            {t('Chọn ảnh có sẵn')}
           </Button>
           <Button variant="ghost" onClick={onManualEntry} icon={<PenLine className="w-4 h-4" />}>
-            Nhập tay, không dùng ảnh
+            {t('Nhập tay, không dùng ảnh')}
           </Button>
           <p className="text-xs text-ink-faint mt-1">
-            Chụp rõ phần tổng tiền và tên nhà cung cấp. Ảnh được thu nhỏ trước khi
-            gửi để tiết kiệm dữ liệu.
+            {t('Chụp rõ phần tổng tiền và tên nhà cung cấp. Ảnh được thu nhỏ trước khi gửi để tiết kiệm dữ liệu.')}
           </p>
         </div>
       )}

@@ -24,7 +24,7 @@ const SIZE_CLASSES: Record<NonNullable<ButtonProps['size']>, string> = {
 const VARIANT_CLASSES: Record<NonNullable<ButtonProps['variant']>, string> = {
   primary: 'bg-accent text-accent-ink hover:bg-accent-hover',
   accent: 'bg-cta text-cta-ink hover:bg-cta-hover',
-  secondary: 'bg-card text-ink border-2 border-border-strong hover:border-ink-faint',
+  secondary: 'bg-paper text-ink border border-border-strong hover:bg-card-alt',
   ghost: 'bg-transparent text-accent hover:bg-accent-soft',
   danger: 'bg-danger text-white hover:bg-danger-hover'
 };
@@ -41,7 +41,7 @@ export const Button: React.FC<ButtonProps> = ({
   <button
     disabled={disabled}
     className={clsx(
-      'inline-flex items-center justify-center font-semibold rounded-[8px] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
+      'inline-flex items-center justify-center font-semibold rounded-[10px] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
       SIZE_CLASSES[size],
       VARIANT_CLASSES[variant],
       className

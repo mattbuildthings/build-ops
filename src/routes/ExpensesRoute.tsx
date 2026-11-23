@@ -515,7 +515,8 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
         >
           <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
           <span className="text-sm text-ink-soft">
-            <strong className="text-ink">{needsCheck}</strong>{t('khoản cần kiểm tra')}</span>
+            <strong className="text-ink">{needsCheck}</strong> {t('khoản cần kiểm tra')}
+          </span>
         </button>
       )}
 

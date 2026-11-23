@@ -18,7 +18,11 @@ import {
   Save,
   Receipt,
   X,
-  Image as ImageIcon
+  Image as ImageIcon,
+  ChevronDown,
+  PenLine,
+  HelpCircle,
+  Calendar
 } from 'lucide-react';
 import { ExtractedData, Project, UserProfile, Weather } from '../lib/types';
 import { createEntry, uploadMediaToSupabase } from '../lib/offlineStore';
@@ -50,9 +54,11 @@ interface CaptureRouteProps {
   profile: UserProfile | null;
   onEntrySaved: () => void;
   onGoToProjects: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 const MAX_PHOTOS = 10;
+const IDLE_MIC_BARS = [0.22, 0.22, 0.22, 0.22, 0.22, 0.22, 0.22, 0.22, 0.22, 0.22, 0.22, 0.22];
 
 const emptyExtraction = (): ExtractedData => ({
   category: 'Khác',
@@ -69,7 +75,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   activeProject,
   profile,
   onEntrySaved,
-  onGoToProjects
+  onGoToProjects,
+  onDirtyChange
 }) => {
   const [phase, setPhase] = useState<Phase>('capture');
   // Each phase starts at the top. The review screen opens from a button at the
@@ -81,12 +88,19 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
 
   // Voice
   const [isRecording, setIsRecording] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [canPause, setCanPause] = useState(false);
+  const [micLevels, setMicLevels] = useState<number[]>(IDLE_MIC_BARS);
   const [recordingTime, setRecordingTime] = useState(0);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   /** Storage path of audioBlob once the AI step has uploaded it (reused on save). */
   const [uploadedVoicePath, setUploadedVoicePath] = useState<string | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+
+  // Compact UI toggles so Record + Camera stay above the fold on mobile.
+  const [contextExpanded, setContextExpanded] = useState(false);
+  const [showTips, setShowTips] = useState(false);
 
   // Photos — a jobsite entry is rarely one picture.
   /**
@@ -179,11 +193,62 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const isPausedRef = useRef(false);
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const libraryInputRef = useRef<HTMLInputElement | null>(null);
 
   const readOnly = !canWrite(profile);
+  const hasUnsavedWork = isRecording || Boolean(audioBlob) || photos.length > 0 || Boolean(transcript.trim());
+
+  // Warn before accidental refresh / tab close when a recording, photo, or note is unsaved.
+  useEffect(() => {
+    onDirtyChange?.(hasUnsavedWork);
+  }, [hasUnsavedWork, onDirtyChange]);
+
+  useEffect(() => {
+    return () => {
+      onDirtyChange?.(false);
+    };
+  }, [onDirtyChange]);
+
+  useEffect(() => {
+    if (!hasUnsavedWork) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedWork]);
+
+  const stopMicMeter = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    setMicLevels(IDLE_MIC_BARS);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      stopMicMeter();
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          /* ignore cleanup error */
+        }
+      }
+    };
+  }, [stopMicMeter]);
 
   const showToast = (message: string, type: 'success' | 'error' | 'info') =>
     setToast({ message, type, open: true });
@@ -214,6 +279,45 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   }, [loadWeather]);
 
   // --- Recording -----------------------------------------------------------
+  const startMicMeter = (stream: MediaStream) => {
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 64;
+      analyser.smoothingTimeConstant = 0.72;
+      source.connect(analyser);
+      audioCtxRef.current = ctx;
+
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      let lastTick = 0;
+
+      const tick = (now: number) => {
+        rafRef.current = requestAnimationFrame(tick);
+        if (now - lastTick < 65) return;
+        lastTick = now;
+
+        if (isPausedRef.current) {
+          setMicLevels(IDLE_MIC_BARS);
+          return;
+        }
+
+        analyser.getByteFrequencyData(data);
+        const bars: number[] = [];
+        for (let i = 0; i < 12; i++) {
+          const bin = data[Math.min(data.length - 1, i + 1)] ?? 0;
+          bars.push(Math.max(0.18, Math.min(1, bin / 180)));
+        }
+        setMicLevels(bars);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+    } catch {
+      // Browsers without Web Audio API simply keep static idle bars.
+    }
+  };
+
   const startRecording = async () => {
     try {
       setAnalyzeError(null);
@@ -261,12 +365,38 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
 
       mediaRecorder.start(200);
       setIsRecording(true);
+      setIsPaused(false);
+      isPausedRef.current = false;
+      setCanPause(typeof mediaRecorder.pause === 'function' && typeof mediaRecorder.resume === 'function');
       setRecordingTime(0);
+      startMicMeter(stream);
 
-      timerRef.current = window.setInterval(() => setRecordingTime((prev) => prev + 1), 1000);
+      timerRef.current = window.setInterval(() => {
+        if (!isPausedRef.current) {
+          setRecordingTime((prev) => prev + 1);
+        }
+      }, 1000);
     } catch (err: any) {
       console.error('Microphone access error:', err);
       showToast(t('Vui lòng cấp quyền truy cập Micro trên Safari/Chrome.'), 'error');
+    }
+  };
+
+  const togglePauseRecording = () => {
+    const rec = mediaRecorderRef.current;
+    if (!rec || !isRecording) return;
+    try {
+      if (rec.state === 'recording') {
+        rec.pause();
+        setIsPaused(true);
+        isPausedRef.current = true;
+      } else if (rec.state === 'paused') {
+        rec.resume();
+        setIsPaused(false);
+        isPausedRef.current = false;
+      }
+    } catch {
+      /* ignore if browser blocks pause */
     }
   };
 
@@ -274,8 +404,20 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop();
       setIsRecording(false);
+      setIsPaused(false);
+      isPausedRef.current = false;
       if (timerRef.current) clearInterval(timerRef.current);
+      stopMicMeter();
     }
+  };
+
+  const handleOpenTextNote = () => {
+    if (!activeProject) {
+      showToast(t('Vui lòng chọn công trình ở thanh trên cùng trước khi lưu nhật ký.'), 'info');
+      return;
+    }
+    setSignOffName((prev) => prev || displayName(profile));
+    setPhase('review');
   };
 
   const clearAudio = () => {
@@ -600,33 +742,25 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       {/* ------------------------------ CAPTURE ------------------------------ */}
       {phase === 'capture' && (
         <>
-          <div className="text-center space-y-1">
-            <h2 className="text-xl font-bold text-ink tracking-tight">{t('Ghi Nhận')}</h2>
-            <p className="text-sm text-ink-soft">{t('Bạn muốn ghi nhận gì?')}</p>
-          </div>
-
           {/* The one decision that matters, made before the camera opens.
-              Two labelled actions rather than one photo picker: the app never
-              has to guess whether a picture is a receipt or a wall, and the
-              person holding the phone always knows. */}
-          <div className="grid grid-cols-2 gap-2">
-            <div className="card p-3 border-2 border-accent flex flex-col items-center gap-1 text-center">
-              <Mic className="w-5 h-5 text-accent" />
-              <span className="text-sm font-bold text-ink">{t('Nhật ký')}</span>
-              <span className="text-xs text-ink-faint leading-tight">{t('Thu âm & ảnh hiện trường')}</span>
+              Clean blue-outlined capsule switcher: Site Log vs Invoice OCR. */}
+          <div className="pill-switcher grid grid-cols-2 gap-1">
+            <div className="pill-switcher-active py-2 px-3 rounded-full flex items-center justify-center gap-1.5 text-sm font-bold">
+              <Mic className="w-4 h-4 text-accent shrink-0" />
+              <span className="truncate">{t('Nhật ký')}</span>
             </div>
             <button
+              type="button"
               onClick={() => activeProject && setInvoiceCapture({})}
               disabled={!activeProject}
-              className="card p-3 flex flex-col items-center gap-1 text-center hover:border-cta transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="py-2 px-3 rounded-full flex items-center justify-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Receipt className="w-5 h-5 text-cta" />
-              <span className="text-sm font-bold text-ink">{t('Hóa đơn')}</span>
-              <span className="text-xs text-ink-faint leading-tight">{t('Chụp để vào sổ chi phí')}</span>
+              <Receipt className="w-4 h-4 shrink-0" />
+              <span className="truncate">{t('Hóa đơn')}</span>
             </button>
           </div>
 
-          {/* Site + date + auto weather */}
+          {/* Compact 1-line Date & Weather bar (tap to expand date picker or refresh weather). */}
           {!activeProject ? (
             <div className="card p-4 space-y-3 border-warning/50">
               <div className="flex items-start gap-2.5">
@@ -642,61 +776,72 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
               </button>
             </div>
           ) : (
-            <div className="card p-4 space-y-3">
-              <div className="flex items-center gap-2 text-sm font-bold text-ink">
-                <MapPin className="w-4 h-4 text-accent shrink-0" />
-                <span className="truncate">
-                  {activeProject.code ? `${activeProject.code} · ` : ''}
-                  {activeProject.name}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <label htmlFor="work-date" className="text-sm font-bold text-ink-soft shrink-0">{t('Ngày thi công')}</label>
-                <input
-                  id="work-date"
-                  type="date"
-                  value={workDate}
-                  max={new Date().toISOString().split('T')[0]}
-                  onChange={(e) => setWorkDate(e.target.value)}
-                  className="field px-3 py-2 text-sm font-bold"
-                />
-              </div>
-              <p className="text-xs text-ink-soft">{t('Ghi lúc 5 giờ chiều về việc sáng nay? Chọn đúng ngày việc đã xảy ra.')}</p>
-
-              {/* Weather stamp */}
-              <div className="flex items-center justify-between gap-2 pt-3 border-t border-border">
-                <div className="flex items-center gap-2 min-w-0">
-                  <CloudSun
-                    className={`w-5 h-5 shrink-0 ${isAdverseWeather(weather) ? 'text-warning' : 'text-info'}`}
-                  />
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-ink truncate">
+            <div className="space-y-2">
+              <div className="card overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setContextExpanded((v) => !v)}
+                  aria-expanded={contextExpanded}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-card-alt/60 transition cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 min-w-0 text-xs font-semibold text-ink-soft">
+                    <Calendar className="w-4 h-4 text-accent shrink-0" />
+                    <span className="text-ink font-bold shrink-0">
+                      {workDate === new Date().toISOString().split('T')[0] ? t('Hôm nay') : workDate}
+                    </span>
+                    <span className="opacity-50">·</span>
+                    <CloudSun
+                      className={`w-4 h-4 shrink-0 ${isAdverseWeather(weather) ? 'text-warning' : 'text-info'}`}
+                    />
+                    <span className="truncate">
                       {weatherLoading
                         ? t('Đang lấy thời tiết...')
                         : weatherLine || t('Không có toạ độ công trình')}
-                    </p>
-                    <p className="text-xs text-ink-soft">
-                      {weatherLine
-                        ? t('Tự động ghi kèm nhật ký')
-                        : t('Thêm toạ độ ở tab Công Trình để tự ghi thời tiết')}
-                    </p>
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-ink-faint shrink-0 transition-transform ${contextExpanded ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {contextExpanded && (
+                  <div className="px-3.5 pb-3.5 pt-2.5 border-t border-border space-y-3 bg-paper-soft">
+                    <div className="flex items-center justify-between gap-3">
+                      <label htmlFor="work-date" className="text-xs font-bold text-ink-soft shrink-0">{t('Ngày thi công')}</label>
+                      <input
+                        id="work-date"
+                        type="date"
+                        value={workDate}
+                        max={new Date().toISOString().split('T')[0]}
+                        onChange={(e) => setWorkDate(e.target.value)}
+                        className="field px-3 py-1.5 text-sm font-bold"
+                      />
+                    </div>
+                    <p className="text-xs text-ink-faint">{t('Ghi lúc 5 giờ chiều về việc sáng nay? Chọn đúng ngày việc đã xảy ra.')}</p>
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">
+                      <p className="text-xs text-ink-faint">
+                        {weatherLine
+                          ? t('Tự động ghi kèm nhật ký')
+                          : t('Thêm toạ độ ở tab Công Trình để tự ghi thời tiết')}
+                      </p>
+                      {activeProject.latitude != null && (
+                        <button
+                          type="button"
+                          onClick={loadWeather}
+                          className="icon-btn icon-btn-sm border border-border-subtle bg-paper"
+                          aria-label={t('Lấy lại thời tiết')}
+                          title={t('Lấy lại thời tiết')}
+                        >
+                          <RefreshCw className={`w-4 h-4 ${weatherLoading ? 'animate-spin' : ''}`} />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-                {activeProject.latitude != null && (
-                  <button
-                    onClick={loadWeather}
-                    className="icon-btn icon-btn-sm border border-border"
-                    aria-label={t('Lấy lại thời tiết')}
-                    title={t('Lấy lại thời tiết')}
-                  >
-                    <RefreshCw className={`w-4 h-4 ${weatherLoading ? 'animate-spin' : ''}`} />
-                  </button>
                 )}
               </div>
 
               {isAdverseWeather(weather) && (
-                <div className="flex items-start gap-2 p-2.5 rounded-[12px] bg-warning/12 border border-warning/40 text-sm text-warning">
+                <div className="flex items-start gap-2 p-2.5 rounded-[12px] bg-warning-soft border border-warning/30 text-xs text-warning font-medium">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{t('Thời tiết xấu — nhớ ghi rõ hạng mục bị gián đoạn và thời gian dừng việc.')}</span>
                 </div>
@@ -704,59 +849,122 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             </div>
           )}
 
-          <div className="card p-5 space-y-6">
-            {/* STEP 1 — VOICE */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-border pb-2">
+          <div className="card p-4 space-y-5">
+            {/* STEP 1 — VOICE (above the fold on mobile) */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-sm font-bold text-ink">
-                  <span className="w-6 h-6 rounded-full bg-card-alt text-accent flex items-center justify-center text-xs font-bold border border-border">
+                  <span className="w-6 h-6 rounded-full bg-paper text-accent flex items-center justify-center text-xs font-bold border border-border-subtle">
                     1
-                  </span>{t('Thu Âm Giọng Nói')}</span>
-                <Badge tone="primary" className="font-mono text-sm normal-case tracking-normal h-auto px-2.5 py-1">
-                  {formatTime(recordingTime)}
-                </Badge>
+                  </span>
+                  {t('Thu Âm Giọng Nói')}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {!audioUrl && !isRecording && (
+                    <button
+                      type="button"
+                      onClick={() => setShowTips((v) => !v)}
+                      aria-expanded={showTips}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-ink-soft hover:text-accent bg-paper border border-border cursor-pointer transition"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5" />
+                      {t('Mẹo đọc')}
+                    </button>
+                  )}
+                  <Badge tone={isRecording ? 'danger' : 'primary'} className="font-mono text-xs normal-case tracking-normal h-auto px-2.5 py-1">
+                    {formatTime(recordingTime)}
+                  </Badge>
+                </div>
               </div>
 
-              {/* A script beats a blank record button: better dictation in,
-                  better extraction out. */}
-              {!audioUrl && !isRecording && (
-                <div className="p-3 rounded-[12px] bg-card-alt border border-border text-sm text-ink-soft space-y-1">
+              {/* Optional dictation script — tucked behind "Mẹo đọc" so the Record button stays above the fold. */}
+              {showTips && !audioUrl && !isRecording && (
+                <div className="p-3 rounded-[12px] bg-paper border border-border text-xs text-ink-soft space-y-1">
                   <p className="font-bold text-ink">{t('Nói theo thứ tự này:')}</p>
                   <p>{t('Hạng mục → số thợ và giờ công → việc đã xong → vật tư nhận → sự cố / chậm trễ.')}</p>
                 </div>
               )}
 
-              <div className="flex flex-col items-center justify-center py-3">
+              <div className="flex flex-col items-center justify-center py-2 space-y-3">
                 {!isRecording ? (
-                  <button
-                    type="button"
-                    onClick={startRecording}
-                    disabled={isAnalyzing || isSaving}
-                    className="group relative w-28 h-28 rounded-full bg-danger hover:bg-danger-hover flex items-center justify-center hover:scale-105 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
-                    aria-label={t('Bắt đầu thu âm')}
-                  >
-                    <Mic className="w-12 h-12 text-white" />
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={startRecording}
+                      disabled={isAnalyzing || isSaving}
+                      className="group relative w-24 h-24 rounded-full bg-cta hover:bg-cta-hover text-cta-ink shadow-md flex items-center justify-center hover:scale-105 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                      aria-label={t('Bắt đầu thu âm')}
+                    >
+                      <Mic className="w-10 h-10" />
+                    </button>
+                    {!audioUrl && (
+                      <div className="text-center space-y-1">
+                        <p className="text-sm font-semibold text-ink">{t('Chạm để thu âm nhật ký')}</p>
+                        <button
+                          type="button"
+                          onClick={handleOpenTextNote}
+                          disabled={!activeProject || isAnalyzing || isSaving}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed py-1"
+                        >
+                          <PenLine className="w-3.5 h-3.5" />
+                          <span>{t('Hoặc gõ ghi chú trực tiếp')}</span>
+                        </button>
+                      </div>
+                    )}
+                  </>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={stopRecording}
-                    className="relative w-28 h-28 rounded-full bg-danger flex items-center justify-center active-pulse active:scale-95 transition-all cursor-pointer"
-                    aria-label={t('Dừng thu âm')}
-                  >
-                    <div className="w-full h-full rounded-full flex flex-col items-center justify-center gap-1">
-                      <Square className="w-9 h-9 text-white fill-white" />
-                      <span className="text-xs font-black text-white tracking-wider">{t('DỪNG THU')}</span>
+                  <>
+                    <button
+                      type="button"
+                      onClick={stopRecording}
+                      className={`relative w-24 h-24 rounded-full bg-danger flex items-center justify-center active:scale-95 transition-all cursor-pointer ${
+                        isPaused ? '' : 'active-pulse'
+                      }`}
+                      aria-label={t('Dừng thu âm')}
+                    >
+                      <div className="w-full h-full rounded-full flex flex-col items-center justify-center gap-1">
+                        <Square className="w-8 h-8 text-white fill-white" />
+                        <span className="text-[11px] font-black text-white tracking-wider">{t('DỪNG THU')}</span>
+                      </div>
+                    </button>
+
+                    {/* Live mic input level meter so the user can tell immediately if the mic is live. */}
+                    <div className="flex items-center justify-center gap-1 h-8" aria-hidden="true">
+                      {micLevels.map((lvl, i) => (
+                        <span
+                          key={i}
+                          className={`w-1.5 rounded-full transition-all duration-75 ${
+                            isPaused ? 'bg-border-strong' : 'bg-accent'
+                          }`}
+                          style={{ height: `${Math.round(lvl * 30)}px` }}
+                        />
+                      ))}
                     </div>
-                  </button>
+
+                    <div className="flex items-center justify-center gap-2">
+                      <span className="text-xs font-semibold text-ink-soft">
+                        {isPaused ? t('Đang tạm dừng') : t('Đang thu âm…')}
+                      </span>
+                      {canPause && (
+                        <button
+                          type="button"
+                          onClick={togglePauseRecording}
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-paper border border-border-strong text-ink hover:bg-card-alt transition cursor-pointer"
+                        >
+                          {isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                          <span>{isPaused ? t('Tiếp tục') : t('Tạm dừng thu')}</span>
+                        </button>
+                      )}
+                    </div>
+                  </>
                 )}
               </div>
 
               {audioUrl && !isRecording && (
-                <div className="p-3 rounded-card bg-surface border border-border flex items-center justify-between gap-3">
+                <div className="p-3 rounded-[14px] bg-paper border border-border flex items-center justify-between gap-3">
                   <button
                     onClick={togglePlayAudio}
-                    className="w-11 h-11 rounded-[0.7rem] bg-accent text-accent-ink flex items-center justify-center shrink-0 font-bold hover:bg-accent-hover transition cursor-pointer"
+                    className="w-11 h-11 rounded-[12px] bg-accent text-accent-ink flex items-center justify-center shrink-0 font-bold hover:bg-accent-hover transition cursor-pointer"
                     aria-label={isPlayingAudio ? t('Tạm dừng') : t('Nghe lại')}
                   >
                     {isPlayingAudio ? (
@@ -783,12 +991,14 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             </div>
 
             {/* STEP 2 — PHOTOS */}
-            <div className="space-y-3 pt-1">
-              <div className="flex items-center justify-between border-b border-border pb-2">
+            <div className="space-y-3 pt-3 border-t border-border">
+              <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-sm font-bold text-ink">
-                  <span className="w-6 h-6 rounded-full bg-card-alt text-accent flex items-center justify-center text-xs font-bold border border-border">
+                  <span className="w-6 h-6 rounded-full bg-paper text-accent flex items-center justify-center text-xs font-bold border border-border-subtle">
                     2
-                  </span>{t('Ảnh Hiện Trường')}</span>
+                  </span>
+                  {t('Ảnh Hiện Trường')}
+                </span>
                 <Badge
                   tone={photos.length >= MAX_PHOTOS ? 'warning' : 'neutral'}
                   className="!h-auto !px-2.5 !py-1 !normal-case !tracking-normal"
@@ -807,7 +1017,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                       )}
                       <button
                         onClick={() => removePhoto(idx)}
-                        className="absolute top-1 right-1 w-8 h-8 rounded-[8px] bg-card/90 border border-border text-danger flex items-center justify-center hover:bg-danger hover:text-white transition cursor-pointer"
+                        className="absolute top-1 right-1 w-8 h-8 rounded-[8px] bg-paper/90 border border-border text-danger flex items-center justify-center hover:bg-danger hover:text-white transition cursor-pointer"
                         aria-label={`${t('Xóa ảnh')} ${idx + 1}`}
                       >
                         <X className="w-4 h-4" />
@@ -818,7 +1028,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                           ledger. */}
                       <button
                         onClick={() => convertPhotoToInvoice(idx)}
-                        className="absolute top-1 left-1 w-8 h-8 rounded-[8px] bg-card/90 border border-border text-cta flex items-center justify-center hover:bg-cta hover:text-cta-ink transition cursor-pointer"
+                        className="absolute top-1 left-1 w-8 h-8 rounded-[8px] bg-paper/90 border border-border text-cta flex items-center justify-center hover:bg-cta hover:text-cta-ink transition cursor-pointer"
                         aria-label={`${t('Ảnh')} ${idx + 1} ${t('là hóa đơn')}`}
                         title={t('Đây là hóa đơn')}
                       >
@@ -842,22 +1052,24 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
                   Making the choice explicit means nobody has to know that. */}
               {photos.length < MAX_PHOTOS ? (
                 <div className="space-y-1.5">
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <button
+                      type="button"
                       onClick={() => cameraInputRef.current?.click()}
                       disabled={isAnalyzing || isSaving}
-                      className="h-24 rounded-card border border-dashed border-border-subtle hover:border-accent bg-card-alt hover:bg-paper-soft flex flex-col items-center justify-center gap-1 transition cursor-pointer disabled:opacity-50"
+                      className="h-20 rounded-[14px] border border-border-subtle hover:border-accent bg-paper hover:bg-card-alt/50 flex flex-col items-center justify-center gap-1 transition cursor-pointer disabled:opacity-50"
                     >
-                      <Camera className="w-6 h-6 text-ink" />
+                      <Camera className="w-5 h-5 text-accent" />
                       <span className="text-sm text-ink font-bold">{t('Chụp ảnh')}</span>
                       <span className="text-xs text-ink-faint">{t('Mở camera')}</span>
                     </button>
                     <button
+                      type="button"
                       onClick={() => libraryInputRef.current?.click()}
                       disabled={isAnalyzing || isSaving}
-                      className="h-24 rounded-card border border-dashed border-border-subtle hover:border-accent bg-card-alt hover:bg-paper-soft flex flex-col items-center justify-center gap-1 transition cursor-pointer disabled:opacity-50"
+                      className="h-20 rounded-[14px] border border-border-subtle hover:border-accent bg-paper hover:bg-card-alt/50 flex flex-col items-center justify-center gap-1 transition cursor-pointer disabled:opacity-50"
                     >
-                      <ImageIcon className="w-6 h-6 text-ink" />
+                      <ImageIcon className="w-5 h-5 text-accent" />
                       <span className="text-sm text-ink font-bold">{t('Thư viện')}</span>
                       <span className="text-xs text-ink-faint">{t('Chọn nhiều ảnh')}</span>
                     </button>

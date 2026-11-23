@@ -28,6 +28,7 @@ interface PartnersRouteProps {
   activeProject: Project | null;
   profile: UserProfile | null;
   onGoToProjects: () => void;
+  onOpenExpense?: (expenseId: string) => void;
 }
 
 const initials = (name: string) =>
@@ -38,7 +39,7 @@ const initials = (name: string) =>
     .map((w) => w[0]?.toUpperCase())
     .join('') || '?';
 
-export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, profile, onGoToProjects }) => {
+export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, profile, onGoToProjects, onOpenExpense }) => {
   const projectId = activeProject?.id ?? null;
   const canWrite = profile?.role === 'admin' || profile?.role === 'user';
   const en = getLanguage() === 'en';
@@ -216,18 +217,23 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
                         )}
                       </div>
                       {(v.contact?.phone || safeLink(v.contact?.link)) && (
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 mb-2.5 text-sm">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mb-2.5 text-sm">
                           {v.contact?.phone && (
-                            <span className="flex items-center gap-1.5 text-ink-soft select-all">
-                              <Phone className="w-3.5 h-3.5 shrink-0" />{v.contact.phone}
-                            </span>
+                            <a
+                              href={`tel:${v.contact.phone.replace(/[^\d+]/g, '')}`}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent-soft text-accent font-semibold text-xs hover:bg-accent hover:text-accent-ink transition"
+                              title={t('Gọi điện')}
+                            >
+                              <Phone className="w-3.5 h-3.5 shrink-0" />
+                              <span>{v.contact.phone}</span>
+                            </a>
                           )}
                           {safeLink(v.contact?.link) && (
                             <a
                               href={safeLink(v.contact?.link)!}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex items-center gap-1.5 font-semibold text-accent hover:underline min-w-0"
+                              className="flex items-center gap-1.5 font-semibold text-accent hover:underline min-w-0 text-xs"
                             >
                               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                               <span className="truncate">{linkLabel(safeLink(v.contact?.link)!)}</span>
@@ -268,24 +274,24 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
                       </div>
                     </div>
                     {isOpen && (
-                      <div className="border-t border-border bg-paper-soft p-3.5 space-y-3 rounded-b-[12px]">
+                      <div className="border-t border-border bg-paper-soft p-3.5 space-y-3 rounded-b-[16px]">
                         <div>
                           <div className="flex items-center justify-between mb-1.5">
                             <p className="text-xs font-bold text-ink-soft uppercase tracking-wider">{t('Báo giá & hợp đồng')}</p>
                             {canWrite && (
-                              <button className="text-xs font-semibold text-accent" onClick={() => setQuoteForm({ vendor: v.name })}>+ {t('Thêm')}</button>
+                              <button className="text-xs font-semibold text-accent cursor-pointer" onClick={() => setQuoteForm({ vendor: v.name })}>+ {t('Thêm')}</button>
                             )}
                           </div>
                           {v.quotes.length === 0 ? (
                             <p className="text-sm text-ink-faint">—</p>
                           ) : (
-                            <ul className="divide-y divide-border bg-card border border-border rounded-[8px]">
+                            <ul className="divide-y divide-border bg-paper border border-border rounded-[12px] overflow-hidden">
                               {v.quotes.map((q) => (
                                 <li key={q.id}>
                                   <button
                                     disabled={!canWrite}
                                     onClick={() => setQuoteForm({ existing: q })}
-                                    className="w-full text-left flex justify-between gap-2 px-2.5 py-2 text-sm hover:bg-card-alt disabled:cursor-default"
+                                    className="w-full text-left flex justify-between gap-2 px-3 py-2 text-sm hover:bg-card-alt disabled:cursor-default cursor-pointer transition"
                                   >
                                     <span className="min-w-0 truncate">
                                       <span className="font-mono text-xs text-ink-faint mr-2">{q.date}</span>
@@ -306,14 +312,23 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
                           {v.expenses.length === 0 ? (
                             <p className="text-sm text-ink-faint">{t('Chưa có hóa đơn nào.')}</p>
                           ) : (
-                            <ul className="divide-y divide-border bg-card border border-border rounded-[8px]">
+                            <ul className="divide-y divide-border bg-paper border border-border rounded-[12px] overflow-hidden">
                               {v.expenses.slice(0, 30).map((e) => (
-                                <li key={e.id} className="flex justify-between gap-2 px-2.5 py-2 text-sm">
-                                  <span className="min-w-0 truncate">
-                                    <span className="font-mono text-xs text-ink-faint mr-2">{e.date}</span>
-                                    {e.note || categoryLabel(e.category)}
-                                  </span>
-                                  <span className="font-mono tabular-nums font-bold shrink-0">{formatVnd(e.amount)}</span>
+                                <li key={e.id}>
+                                  <button
+                                    type="button"
+                                    disabled={!onOpenExpense}
+                                    onClick={() => onOpenExpense?.(e.id)}
+                                    className="w-full text-left flex justify-between items-center gap-2 px-3 py-2 text-sm hover:bg-card-alt disabled:cursor-default cursor-pointer transition"
+                                  >
+                                    <span className="min-w-0 truncate">
+                                      <span className="font-mono text-xs text-ink-faint mr-2">{e.date}</span>
+                                      {e.note || categoryLabel(e.category)}
+                                    </span>
+                                    <span className="font-mono tabular-nums font-bold shrink-0">
+                                      {formatVnd(e.amount)}{onOpenExpense ? ' ›' : ''}
+                                    </span>
+                                  </button>
                                 </li>
                               ))}
                             </ul>

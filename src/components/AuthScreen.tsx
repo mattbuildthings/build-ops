@@ -61,10 +61,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-paper">
-      <div className="w-full max-w-sm card p-6 space-y-5">
+    <div className="min-h-screen w-full flex items-center justify-center p-4 header-wash">
+      <div className="w-full max-w-sm bg-paper border border-border rounded-[20px] shadow-md p-6 space-y-5">
         <div className="flex justify-end">
-          <div className="inline-flex rounded-full border border-line overflow-hidden text-xs font-bold">
+          <div className="inline-flex rounded-full border border-border-strong bg-card overflow-hidden text-xs font-bold">
             <button
               type="button"
               onClick={() => setLanguage('en')}
@@ -89,7 +89,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
         </div>
 
         <div className="text-center space-y-2">
-          <div className="w-14 h-14 rounded-[14px] bg-accent text-accent-ink flex items-center justify-center mx-auto">
+          <div className="w-14 h-14 rounded-[16px] bg-cta text-cta-ink flex items-center justify-center mx-auto shadow-sm">
             <HardHat className="w-7 h-7" />
           </div>
           <div className="text-2xl font-bold tracking-tight text-ink flex items-center justify-center">

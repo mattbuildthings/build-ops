@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Navbar, DesktopTopbar, RouteId } from './components/Navbar';
 import { useProjectSnapshot } from './lib/projectSnapshot';
 import { AuthScreen } from './components/AuthScreen';
@@ -49,6 +49,17 @@ export function App() {
     return (ROUTES as string[]).includes(hash) ? (hash as RouteId) : 'capture';
   });
 
+  // Tracks whether CaptureRoute currently holds unsaved audio, photos, or notes.
+  const captureDirtyRef = useRef(false);
+  const confirmLeaveCapture = useCallback(() => {
+    if (!captureDirtyRef.current) return true;
+    const ok = window.confirm(
+      t('Bạn có ghi âm, ảnh hoặc ghi chú chưa lưu. Rời khỏi màn hình này sẽ mất dữ liệu đang nhập?')
+    );
+    if (ok) captureDirtyRef.current = false;
+    return ok;
+  }, []);
+
   // Sub-view of Nhật Ký. Not a route of its own: the digest is a reading of
   // the diary, reached from its header, so it must not be bookmarkable past
   // the tab, and it resets when the tab changes -- otherwise leaving and
@@ -60,11 +71,17 @@ export function App() {
   const [financeTab, setFinanceTab] = useState<FinanceTab>('ledger');
   const [pendingExpenseId, setPendingExpenseId] = useState<string | null>(null);
 
-  const setCurrentRoute = (route: RouteId) => {
-    window.location.hash = `#/${route}`;
-    setCurrentRouteState(route);
-    setShowDigest(false);
-  };
+  const setCurrentRoute = useCallback(
+    (route: RouteId) => {
+      if (route !== currentRoute && currentRoute === 'capture' && !confirmLeaveCapture()) {
+        return;
+      }
+      window.location.hash = `#/${route}`;
+      setCurrentRouteState(route);
+      setShowDigest(false);
+    },
+    [currentRoute, confirmLeaveCapture]
+  );
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -97,7 +114,7 @@ export function App() {
     document.documentElement.setAttribute('data-theme', theme);
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', theme === 'dark' ? '#122726' : '#faf9f4');
+      ?.setAttribute('content', theme === 'dark' ? '#0d1c36' : '#e6f2ff');
     try {
       localStorage.setItem(THEME_KEY, theme);
     } catch {
@@ -247,6 +264,9 @@ export function App() {
   };
 
   const handleSelectProject = (projectId: string | null) => {
+    if (projectId !== activeProjectId && currentRoute === 'capture' && !confirmLeaveCapture()) {
+      return;
+    }
     setActiveProjectId(projectId);
     storeProjectId(projectId);
   };
@@ -271,6 +291,24 @@ export function App() {
           setCaptureRequested(true);
         }
       : undefined;
+
+  const handleOpenExpense = useCallback(
+    (expenseId: string) => {
+      setFinanceTab('ledger');
+      setPendingExpenseId(expenseId);
+      setCurrentRoute('expenses');
+    },
+    [setCurrentRoute]
+  );
+
+  const handleOpenBudget = useCallback(() => {
+    setFinanceTab('budget');
+    setCurrentRoute('expenses');
+  }, [setCurrentRoute]);
+
+  const handleCaptureDirtyChange = useCallback((dirty: boolean) => {
+    captureDirtyRef.current = dirty;
+  }, []);
 
   // --- Render --------------------------------------------------------------
   if (!authChecked) {
@@ -306,7 +344,9 @@ export function App() {
     activeProject,
     onSelectProject: handleSelectProject,
     snapshot,
-    onAddExpense: handleAddExpense
+    onAddExpense: handleAddExpense,
+    onOpenBudget: handleOpenBudget,
+    confirmLeave: currentRoute === 'capture' ? confirmLeaveCapture : undefined
   };
 
   // Phone: a column -- header, content, floating tab bar (unchanged).
@@ -333,6 +373,7 @@ export function App() {
               fetchEntries();
             }}
             onGoToProjects={() => setCurrentRoute('projects')}
+            onDirtyChange={handleCaptureDirtyChange}
           />
         )}
 
@@ -388,6 +429,7 @@ export function App() {
             activeProject={activeProject}
             profile={profile}
             onGoToProjects={() => setCurrentRoute('projects')}
+            onOpenExpense={handleOpenExpense}
           />
         )}
 
@@ -402,11 +444,7 @@ export function App() {
             onGoToProjects={() => setCurrentRoute('projects')}
             onNavigate={setCurrentRoute}
             onOpenEntry={openEntryInDiary}
-            onOpenExpense={(id) => {
-              setFinanceTab('ledger');
-              setPendingExpenseId(id);
-              setCurrentRoute('expenses');
-            }}
+            onOpenExpense={handleOpenExpense}
             onOpenFinance={(tab) => {
               setFinanceTab(tab);
               setCurrentRoute('expenses');
