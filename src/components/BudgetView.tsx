@@ -73,7 +73,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             </Button>
           )}
           {canWrite && (
-            <Button variant="primary" size="sm" onClick={() => setEditingBudgets(true)} icon={<SlidersHorizontal className="w-4 h-4" />}>
+            <Button variant="secondary" size="sm" onClick={() => setEditingBudgets(true)} icon={<SlidersHorizontal className="w-4 h-4" />}>
               {t('Đặt ngân sách')}
             </Button>
           )}

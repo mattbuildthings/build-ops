@@ -116,7 +116,7 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
             <Button variant="secondary" size="sm" onClick={() => setQuoteForm({})} icon={<FilePlus className="w-4 h-4" />}>
               {t('Thêm báo giá / hợp đồng')}
             </Button>
-            <Button variant="primary" size="sm" onClick={() => setPartnerForm({})} icon={<UserPlus className="w-4 h-4" />}>
+            <Button variant="secondary" size="sm" onClick={() => setPartnerForm({})} icon={<UserPlus className="w-4 h-4" />}>
               {t('Thêm đối tác')}
             </Button>
           </div>

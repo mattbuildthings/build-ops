@@ -79,40 +79,30 @@ const ROUTE_HEADER: Record<RouteId, { titleKey: string; subKey: string }> = {
   projects: { titleKey: 'Công Trình', subKey: 'Danh sách & phân quyền' }
 };
 
-/** Online / offline-queue pill. Placed next to buildops. on mobile and in the top bar on desktop. */
+/** Offline-queue pill — hidden during normal use; only appears if unsynced offline entries are queued. */
 const OnlineStatusPill: React.FC<
   Pick<NavbarProps, 'isOnline' | 'offlineQueue' | 'onRetryQueueItem'>
 > = ({ isOnline, offlineQueue, onRetryQueueItem }) => {
   const [showQueue, setShowQueue] = useState(false);
   const offlineCount = offlineQueue.length;
 
+  if (offlineCount === 0) return null;
+
   return (
     <div className="relative shrink-0">
-      {offlineCount > 0 ? (
-        <button
-          type="button"
-          onClick={() => setShowQueue((v) => !v)}
-          className="pill gap-1 h-auto px-2.5 py-0.5 bg-warning-soft text-warning border border-warning/35 font-semibold text-[11px] cursor-pointer"
-          aria-expanded={showQueue}
-          aria-label={t('Xem hàng chờ đồng bộ')}
-          title={t('Xem hàng chờ đồng bộ')}
-        >
-          {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-          <span>{isOnline ? t('Trực tuyến') : t('Ngoại tuyến')}</span>
-          <span className="bg-warning text-paper font-bold px-1.5 rounded-full text-[10px] leading-4">
-            {offlineCount}
-          </span>
-        </button>
-      ) : (
-        <Badge
-          tone={isOnline ? 'success' : 'warning'}
-          className="gap-1 h-auto px-2.5 py-0.5 normal-case tracking-normal text-[11px]"
-          title={isOnline ? t('Đã kết nối') : t('Mất kết nối — nhật ký lưu trên máy')}
-        >
-          {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-          <span>{isOnline ? t('Trực tuyến') : t('Ngoại tuyến')}</span>
-        </Badge>
-      )}
+      <button
+        type="button"
+        onClick={() => setShowQueue((v) => !v)}
+        className="pill gap-1 h-auto px-2.5 py-0.5 bg-warning-soft text-warning border border-warning/35 font-semibold text-[11px] cursor-pointer"
+        aria-expanded={showQueue}
+        aria-label={t('Xem hàng chờ đồng bộ')}
+        title={t('Xem hàng chờ đồng bộ')}
+      >
+        {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+        <span className="bg-warning text-paper font-bold px-1.5 rounded-full text-[10px] leading-4">
+          {offlineCount}
+        </span>
+      </button>
 
       {showQueue && (
         <OfflineQueuePanel
