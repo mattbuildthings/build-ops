@@ -12,9 +12,12 @@ import {
   X,
   Pencil,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  WifiOff
 } from 'lucide-react';
 import { Project, UserProfile } from '../lib/types';
+import { readFinanceCache, saveFinanceCache } from '../lib/offlineCache';
+import { dateLocale } from '../lib/i18n';
 import { categoryLabel } from '../lib/expenseLabels';
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from '../lib/expenseTypes';
 import {
@@ -120,6 +123,7 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
   const [changeKey, setChangeKey] = useState(0);
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [offlineCachedAt, setOfflineCachedAt] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<ExpenseCategory | 'all'>('all');
@@ -147,23 +151,54 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
       setFinance(null);
       setBudgets({});
       setQuotes([]);
+      setOfflineCachedAt(null);
       setLoading(false);
       return;
     }
+
+    if (!navigator.onLine) {
+      const cached = readFinanceCache(projectId);
+      if (cached) {
+        setExpenses(cached.expenses);
+        setCapital(cached.capital);
+        setFinance(cached.finance);
+        setBudgets(cached.budgets);
+        setQuotes(cached.quotes);
+        setOfflineCachedAt(cached.savedAt);
+      }
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
-    const [e, c, f, b, q] = await Promise.all([
-      fetchExpenses(projectId, { includeDeleted: true }),
-      fetchCapitalTransactions(projectId),
-      fetchProjectFinance(projectId),
-      fetchCategoryBudgets(projectId),
-      fetchVendorQuotations(projectId)
-    ]);
-    setQuotes(q);
-    setExpenses(e);
-    setCapital(c);
-    setFinance(f);
-    setBudgets(b);
-    setLoading(false);
+    try {
+      const [e, c, f, b, q] = await Promise.all([
+        fetchExpenses(projectId, { includeDeleted: true }),
+        fetchCapitalTransactions(projectId),
+        fetchProjectFinance(projectId),
+        fetchCategoryBudgets(projectId),
+        fetchVendorQuotations(projectId)
+      ]);
+      setQuotes(q);
+      setExpenses(e);
+      setCapital(c);
+      setFinance(f);
+      setBudgets(b);
+      setOfflineCachedAt(null);
+      saveFinanceCache(projectId, { expenses: e, capital: c, finance: f, budgets: b, quotes: q });
+    } catch {
+      const cached = readFinanceCache(projectId);
+      if (cached) {
+        setExpenses(cached.expenses);
+        setCapital(cached.capital);
+        setFinance(cached.finance);
+        setBudgets(cached.budgets);
+        setQuotes(cached.quotes);
+        setOfflineCachedAt(cached.savedAt);
+      }
+    } finally {
+      setLoading(false);
+    }
   }, [projectId]);
 
   useEffect(() => {
@@ -325,6 +360,18 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
           ))}
         </div>
       </div>
+
+      {offlineCachedAt && (
+        <div className="mb-3 rounded-[12px] bg-warning-soft border border-warning/30 px-3 py-2 flex items-center gap-2 text-xs text-ink">
+          <WifiOff className="w-4 h-4 text-warning shrink-0" />
+          <span>
+            {t('Chế độ ngoại tuyến — đang xem bản lưu lúc')}{' '}
+            <strong className="font-mono">
+              {new Date(offlineCachedAt).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}
+            </strong>
+          </span>
+        </div>
+      )}
 
       {tab === 'budget' && projectId && (
         loading ? (

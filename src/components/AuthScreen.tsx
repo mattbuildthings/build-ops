@@ -26,7 +26,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
-  const [mode, setMode] = useState<'login' | 'signup'>(() => (hasInvite ? 'signup' : 'login'));
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>(() => (hasInvite ? 'signup' : 'login'));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,7 +35,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
     setNoticeMsg(null);
 
     try {
-      if (mode === 'login') {
+      if (mode === 'forgot') {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: window.location.origin
+        });
+        if (error) throw error;
+        setNoticeMsg(t('Đã gửi liên kết đặt lại mật khẩu vào email của bạn. Kiểm tra hộp thư (kể cả mục Spam).'));
+        setMode('login');
+      } else if (mode === 'login') {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         onSuccess();
@@ -99,12 +106,20 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
             <span className="text-accent text-3xl leading-none">.</span>
           </div>
           <h1 className="text-base font-bold text-ink">
-            {mode === 'login' ? t('auth.loginTitle') : t('auth.signupTitle')}
+            {mode === 'forgot'
+              ? t('Quên mật khẩu')
+              : mode === 'login'
+                ? t('auth.loginTitle')
+                : t('auth.signupTitle')}
           </h1>
-          <p className="text-sm text-ink-soft">{t('auth.loginSubtitle')}</p>
+          <p className="text-sm text-ink-soft">
+            {mode === 'forgot'
+              ? t('Nhập email tài khoản để nhận liên kết đặt lại mật khẩu.')
+              : t('auth.loginSubtitle')}
+          </p>
         </div>
 
-        {hasInvite && (
+        {hasInvite && mode !== 'forgot' && (
           <div className="p-3 rounded-[12px] bg-accent-soft border border-accent/30 flex items-start gap-2.5 text-xs text-ink">
             <UserPlus className="w-4 h-4 text-accent shrink-0 mt-0.5" />
             <span>{t('Bạn được mời tham gia Build Ops. Tạo tài khoản (hoặc đăng nhập) để nhận quyền đã được phân công.')}</span>
@@ -165,24 +180,41 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
             </div>
           </div>
 
-          <div>
-            <label htmlFor="auth-password" className="block text-sm font-bold text-ink mb-1">
-              {t('auth.passwordLabel')}
-            </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
-              <input
-                id="auth-password"
-                type="password"
-                required
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="field w-full pl-9 pr-3 py-2.5 text-sm"
-              />
+          {mode !== 'forgot' && (
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="auth-password" className="block text-sm font-bold text-ink">
+                  {t('auth.passwordLabel')}
+                </label>
+                {mode === 'login' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('forgot');
+                      setErrorMsg(null);
+                      setNoticeMsg(null);
+                    }}
+                    className="text-xs font-semibold text-accent hover:underline cursor-pointer"
+                  >
+                    {t('Quên mật khẩu?')}
+                  </button>
+                )}
+              </div>
+              <div className="relative">
+                <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
+                <input
+                  id="auth-password"
+                  type="password"
+                  required
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="field w-full pl-9 pr-3 py-2.5 text-sm"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
           <Button
             type="submit"
@@ -192,12 +224,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
             className="w-full"
             icon={loading ? <span className="inline-block w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" /> : undefined}
           >
-            {loading ? null : mode === 'login' ? t('auth.submitLogin') : t('auth.submitSignup')}
+            {loading
+              ? null
+              : mode === 'forgot'
+                ? t('Gửi liên kết đặt lại')
+                : mode === 'login'
+                  ? t('auth.submitLogin')
+                  : t('auth.submitSignup')}
           </Button>
         </form>
 
         <div className="text-center">
           <button
+            type="button"
             onClick={() => {
               setMode(mode === 'login' ? 'signup' : 'login');
               setErrorMsg(null);
