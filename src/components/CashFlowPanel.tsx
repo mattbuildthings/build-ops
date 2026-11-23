@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDownToLine, ArrowRightLeft, Plus, Wallet } from 'lucide-react';
+import { ArrowDownToLine, ArrowRightLeft, Banknote, Plus, Wallet } from 'lucide-react';
 import {
   cashPosition,
   deleteCapitalTransaction,
@@ -8,6 +8,7 @@ import {
   saveProjectFinance,
   updateCapitalTransaction,
   type CapitalTransaction,
+  type CapitalTransactionType,
   type Expense,
   type ProjectFinance
 } from '../lib/expenses';
@@ -77,7 +78,9 @@ export const CashFlowPanel: React.FC<CashFlowPanelProps> = ({
     [expenses, capital, finance, projectId]
   );
 
-  const deposits = capital.filter((c) => c.type === 'deposit').reduce((s, c) => s + c.amount, 0);
+  const deposits = capital
+    .filter((c) => c.type === 'deposit' || c.type === 'cash_deposit')
+    .reduce((s, c) => s + c.amount, 0);
   const withdrawals = capital.filter((c) => c.type === 'withdrawal').reduce((s, c) => s + c.amount, 0);
 
   return (
@@ -167,11 +170,17 @@ export const CashFlowPanel: React.FC<CashFlowPanelProps> = ({
                     <div className="flex items-center gap-1.5">
                       {c.type === 'deposit' ? (
                         <ArrowDownToLine className="w-4 h-4 text-positive shrink-0" />
+                      ) : c.type === 'cash_deposit' ? (
+                        <Banknote className="w-4 h-4 text-positive shrink-0" />
                       ) : (
                         <ArrowRightLeft className="w-4 h-4 text-info shrink-0" />
                       )}
                       <span className="text-sm font-semibold text-ink">
-                        {c.type === 'deposit' ? t('Nạp vốn vào ngân hàng') : t('Rút ngân hàng → tiền mặt')}
+                        {c.type === 'deposit'
+                          ? t('Nạp vốn vào ngân hàng')
+                          : c.type === 'cash_deposit'
+                            ? t('Nạp vốn tiền mặt')
+                            : t('Rút ngân hàng → tiền mặt')}
                       </span>
                     </div>
                     <p className="font-mono text-xs text-ink-faint mt-1">{vnDate(c.date)}</p>
@@ -222,7 +231,7 @@ const CapitalFormModal: React.FC<{
   onClose: () => void;
   onSaved: () => void;
 }> = ({ projectId, existing, onClose, onSaved }) => {
-  const [type, setType] = useState<'deposit' | 'withdrawal'>(existing?.type ?? 'deposit');
+  const [type, setType] = useState<CapitalTransactionType>(existing?.type ?? 'deposit');
   const [amountStr, setAmountStr] = useState(existing ? String(existing.amount) : '');
   const [date, setDate] = useState(existing?.date ?? today());
   const [note, setNote] = useState(existing?.note ?? '');
@@ -288,9 +297,10 @@ const CapitalFormModal: React.FC<{
         <Select
           label={t('Loại giao dịch *')}
           value={type}
-          onChange={(e) => setType(e.target.value as 'deposit' | 'withdrawal')}
+          onChange={(e) => setType(e.target.value as CapitalTransactionType)}
           options={[
             { value: 'deposit', label: t('Nạp vốn vào ngân hàng') },
+            { value: 'cash_deposit', label: t('Nạp vốn tiền mặt') },
             { value: 'withdrawal', label: t('Rút ngân hàng → quỹ tiền mặt') }
           ]}
         />
@@ -318,7 +328,9 @@ const CapitalFormModal: React.FC<{
         <p className="text-xs text-ink-faint">
           {type === 'deposit'
             ? t('Cộng vào số dư ngân hàng.')
-            : t('Chuyển từ ngân hàng sang quỹ tiền mặt — tổng không đổi.')}
+            : type === 'cash_deposit'
+              ? t('Cộng trực tiếp vào quỹ tiền mặt.')
+              : t('Chuyển từ ngân hàng sang quỹ tiền mặt — tổng không đổi.')}
         </p>
         {confirmingDelete && existing && (
           <div className="rounded-[8px] bg-danger-soft p-3 space-y-2">

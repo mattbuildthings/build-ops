@@ -134,6 +134,12 @@ describe('cashPosition', () => {
     expect(moved.bank + moved.cash).toBe(1_000);
   });
 
+  it('adds a cash_deposit directly to cash without changing the bank balance', () => {
+    const funded = cashPosition([], [capital({ type: 'cash_deposit', amount: 15_000_000 })], finance);
+    expect(funded.bank).toBe(100_000_000);
+    expect(funded.cash).toBe(20_000_000);
+  });
+
   it('does not clamp an overspend at zero', () => {
     // A negative cash position is real information -- someone spent money the
     // project does not have recorded. Hiding it behind a 0 hides the problem.
