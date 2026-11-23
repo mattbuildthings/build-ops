@@ -21,6 +21,7 @@ import { supabase } from '../lib/supabase';
 import { Toast } from '../components/Toast';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { Dialog } from '../components/ui/Dialog';
 import { InviteUserModal } from '../components/InviteUserModal';
 import { buildInviteUrl, fetchInvites, revokeInvite, type UserInvite } from '../lib/invites';
 import {
@@ -73,6 +74,8 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
   const [memberIds, setMemberIds] = useState<string[]>([]);
   const [loadingMembers, setLoadingMembers] = useState(false);
   const [savingMember, setSavingMember] = useState<string | null>(null);
+  const [confirmDeleteProject, setConfirmDeleteProject] = useState<Project | null>(null);
+  const [deletingProject, setDeletingProject] = useState(false);
 
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info'; open: boolean }>({
     message: '',
@@ -219,6 +222,28 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
       onProjectsChanged();
     } catch (err: any) {
       showToast(t('Lỗi: ') + (err.message || t('Thử lại')), 'error');
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    if (!confirmDeleteProject) return;
+    const target = confirmDeleteProject;
+    setDeletingProject(true);
+    try {
+      const { error } = await supabase.from('projects').delete().eq('id', target.id);
+      if (error) throw error;
+      if (membersFor === target.id) setMembersFor(null);
+      if (activeProject?.id === target.id) {
+        const next = projects.find((x) => x.id !== target.id) || null;
+        onSelectProject(next ? next.id : null);
+      }
+      setConfirmDeleteProject(null);
+      showToast(t('Đã xóa công trình.'), 'success');
+      onProjectsChanged();
+    } catch (err: any) {
+      showToast(t('Lỗi khi xóa công trình: ') + (err.message || t('Thử lại')), 'error');
+    } finally {
+      setDeletingProject(false);
     }
   };
 
@@ -413,6 +438,15 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
                       onClick={() => openMembers(p.id)}
                       icon={<Users className="w-4 h-4" />}
                     >{t('Nhân sự')}</Button>
+                    {admin && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setConfirmDeleteProject(p)}
+                        icon={<Trash2 className="w-4 h-4" />}
+                        className="ml-auto text-danger border-danger/30 hover:bg-danger-soft"
+                      >{t('Xóa')}</Button>
+                    )}
                   </div>
                 )}
 
@@ -732,6 +766,50 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {confirmDeleteProject && (
+        <Dialog
+          title={t('Xóa công trình?')}
+          onClose={() => !deletingProject && setConfirmDeleteProject(null)}
+          footer={
+            <>
+              <Button
+                variant="ghost"
+                onClick={() => setConfirmDeleteProject(null)}
+                disabled={deletingProject}
+              >{t('Hủy')}</Button>
+              <Button
+                variant="danger"
+                onClick={handleDeleteProject}
+                disabled={deletingProject}
+                icon={<Trash2 className="w-4 h-4" />}
+              >{deletingProject ? t('Đang xóa…') : t('Xóa hẳn')}</Button>
+            </>
+          }
+        >
+          <div className="space-y-3 pb-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              {confirmDeleteProject.code && (
+                <span className="font-mono text-xs font-bold text-accent bg-accent/12 px-2 py-0.5 rounded-[6px] border border-accent/30">
+                  {confirmDeleteProject.code}
+                </span>
+              )}
+              <span className="text-sm font-bold text-ink">{confirmDeleteProject.name}</span>
+            </div>
+
+            <div className="rounded-[10px] bg-danger-soft border border-danger/25 p-3 space-y-1.5">
+              <p className="text-xs text-ink leading-relaxed">
+                {t('Hành động này không thể hoàn tác. Mọi chi phí, ngân sách, dòng tiền, hợp đồng và nhân sự thuộc công trình này sẽ bị xóa vĩnh viễn.')}
+              </p>
+              {confirmDeleteProject.is_guest_default && (
+                <p className="text-xs font-semibold text-danger">
+                  {t('Lưu ý: Đây là công trình mẫu dành cho tài khoản khách mới đăng ký.')}
+                </p>
+              )}
+            </div>
+          </div>
+        </Dialog>
       )}
     </div>
   );
