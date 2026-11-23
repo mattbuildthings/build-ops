@@ -103,9 +103,9 @@ export const PartnersRoute: React.FC<PartnersRouteProps> = ({ activeProject, pro
   }
 
   return (
-    <div className="w-full max-w-lg mx-auto px-4 pt-3 pb-24 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10 space-y-4">
+    <div className="w-full max-w-lg mx-auto px-5 pt-5 pb-24 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10 space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="hidden lg:block">
           <h1 className="text-xl font-bold text-ink tracking-tight">{t('Đối Tác')}</h1>
           <p className="text-sm text-ink-faint mt-0.5">
             {activeProject.name} · {t('nhà cung cấp, thầu, thợ & đội thi công')}

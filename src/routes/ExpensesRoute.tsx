@@ -305,20 +305,19 @@ export const ExpensesRoute: React.FC<ExpensesRouteProps> = ({
   }
 
   return (
-    <div className="w-full max-w-lg mx-auto px-4 pb-24 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10">
-      {/* Tài Chính views. Fixed four-column grid so it fits a phone with no
-          sideways scroll; at desk width it sizes to its content. */}
-      <div className="flex items-center justify-between gap-3 mt-3 lg:mt-0 mb-3 lg:mb-4">
+    <div className="w-full max-w-lg mx-auto px-5 pt-5 pb-24 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10">
+      {/* Tài Chính views. Blue-outlined capsule switcher matching the approved mobile design. */}
+      <div className="flex items-center justify-between gap-3 mb-4">
         <h1 className="hidden lg:block text-xl font-bold text-ink tracking-tight">{t('Tài Chính')}</h1>
-        <div role="tablist" aria-label={t('Tài Chính')} className="grid grid-cols-4 lg:flex gap-0.5 lg:gap-1 p-1 rounded-[12px] bg-card-alt w-full lg:w-auto">
+        <div role="tablist" aria-label={t('Tài Chính')} className="pill-switcher grid grid-cols-4 lg:flex gap-0.5 lg:gap-1 w-full lg:w-auto">
           {FINANCE_TABS.map((ft) => (
             <button
               key={ft.id}
               role="tab"
               aria-selected={tab === ft.id}
               onClick={() => setTab(ft.id)}
-              className={`min-h-9 py-1.5 px-1 lg:px-4 rounded-[9px] text-[12px] sm:text-xs lg:text-sm font-semibold leading-tight text-center transition cursor-pointer ${
-                tab === ft.id ? 'bg-paper text-ink shadow-sm' : 'text-ink-soft hover:text-ink'
+              className={`min-h-9 py-1.5 px-1 lg:px-4 rounded-full text-[12px] sm:text-xs lg:text-sm leading-tight text-center transition cursor-pointer ${
+                tab === ft.id ? 'pill-switcher-active font-bold' : 'font-medium text-ink-soft hover:text-ink'
               }`}
             >
               {t(ft.labelKey)}

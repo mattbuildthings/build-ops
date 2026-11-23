@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Mic,
   BookOpen,
@@ -70,50 +70,47 @@ const TABS: Array<{ id: RouteId; labelKey: string; icon: React.ElementType }> = 
   { id: 'reports', labelKey: 'Báo Cáo', icon: PieChart }
 ];
 
-/** Online / offline-queue indicator, language, theme and sign-out. Shared by
- *  the phone header and the desk top bar so the two cannot drift. */
-const HeaderControls: React.FC<
-  Pick<
-    NavbarProps,
-    'isOnline' | 'offlineQueue' | 'onRetryQueueItem' | 'profile' | 'onSignOut' | 'theme' | 'onToggleTheme' | 'confirmLeave'
-  >
-> = ({ isOnline, offlineQueue, onRetryQueueItem, profile, onSignOut, theme, onToggleTheme, confirmLeave }) => {
+const ROUTE_HEADER: Record<RouteId, { titleKey: string; subKey: string }> = {
+  capture: { titleKey: 'Ghi Nhận', subKey: 'Thu âm & ảnh hiện trường' },
+  diary: { titleKey: 'Nhật Ký', subKey: 'Nhật ký thi công hằng ngày' },
+  expenses: { titleKey: 'Tài Chính', subKey: 'Sổ chi, ngân sách & dòng tiền' },
+  partners: { titleKey: 'Đối Tác', subKey: 'Nhà cung cấp & đội thợ' },
+  reports: { titleKey: 'Báo Cáo', subKey: 'Việc cần xử lý & tổng quan' },
+  projects: { titleKey: 'Công Trình', subKey: 'Danh sách & phân quyền' }
+};
+
+/** Online / offline-queue pill. Placed next to buildops. on mobile and in the top bar on desktop. */
+const OnlineStatusPill: React.FC<
+  Pick<NavbarProps, 'isOnline' | 'offlineQueue' | 'onRetryQueueItem'>
+> = ({ isOnline, offlineQueue, onRetryQueueItem }) => {
   const [showQueue, setShowQueue] = useState(false);
-  const { language, setLanguage } = useLanguage();
   const offlineCount = offlineQueue.length;
 
-  const switchLanguage = (next: 'vi' | 'en') => {
-    if (next === language) return;
-    if (confirmLeave && !confirmLeave()) return;
-    setLanguage(next);
-  };
-
   return (
-    <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 relative">
+    <div className="relative shrink-0">
       {offlineCount > 0 ? (
-        // Clickable once there's something queued: a count alone can't
-        // say whether it's waiting for signal or actually stuck.
         <button
+          type="button"
           onClick={() => setShowQueue((v) => !v)}
-          className="pill gap-1 h-auto px-2 py-1 bg-warning-soft text-warning border border-warning/40 font-semibold text-xs cursor-pointer"
+          className="pill gap-1 h-auto px-2.5 py-0.5 bg-warning-soft text-warning border border-warning/35 font-semibold text-[11px] cursor-pointer"
           aria-expanded={showQueue}
           aria-label={t('Xem hàng chờ đồng bộ')}
           title={t('Xem hàng chờ đồng bộ')}
         >
-          {isOnline ? <Wifi className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <WifiOff className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
-          <span className="hidden sm:inline">{isOnline ? 'Online' : 'Offline'}</span>
-          <span className="bg-warning text-paper font-bold px-1.5 rounded-full text-[11px] leading-4">
+          {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+          <span>{isOnline ? t('Trực tuyến') : t('Ngoại tuyến')}</span>
+          <span className="bg-warning text-paper font-bold px-1.5 rounded-full text-[10px] leading-4">
             {offlineCount}
           </span>
         </button>
       ) : (
         <Badge
           tone={isOnline ? 'success' : 'warning'}
-          className="gap-1 h-auto px-2 py-1 normal-case tracking-normal text-xs"
+          className="gap-1 h-auto px-2.5 py-0.5 normal-case tracking-normal text-[11px]"
           title={isOnline ? t('Đã kết nối') : t('Mất kết nối — nhật ký lưu trên máy')}
         >
-          {isOnline ? <Wifi className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <WifiOff className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
-          <span className="hidden sm:inline">{isOnline ? 'Online' : 'Offline'}</span>
+          {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+          <span>{isOnline ? t('Trực tuyến') : t('Ngoại tuyến')}</span>
         </Badge>
       )}
 
@@ -126,9 +123,68 @@ const HeaderControls: React.FC<
           onClose={() => setShowQueue(false)}
         />
       )}
+    </div>
+  );
+};
+
+/** Language, theme, and circular avatar menu (or sign-out). Shared by mobile header and desktop top bar. */
+const HeaderControls: React.FC<
+  Pick<
+    NavbarProps,
+    'isOnline' | 'offlineQueue' | 'onRetryQueueItem' | 'profile' | 'onSignOut' | 'theme' | 'onToggleTheme' | 'confirmLeave' | 'onNavigate'
+  > & { showStatus?: boolean }
+> = ({
+  isOnline,
+  offlineQueue,
+  onRetryQueueItem,
+  profile,
+  onSignOut,
+  theme,
+  onToggleTheme,
+  confirmLeave,
+  onNavigate,
+  showStatus = false
+}) => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const { language, setLanguage } = useLanguage();
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+
+  const switchLanguage = (next: 'vi' | 'en') => {
+    if (next === language) return;
+    if (confirmLeave && !confirmLeave()) return;
+    setLanguage(next);
+  };
+
+  return (
+    <div className="flex items-center gap-1.5 shrink-0 relative" ref={menuRef}>
+      {showStatus && (
+        <OnlineStatusPill
+          isOnline={isOnline}
+          offlineQueue={offlineQueue}
+          onRetryQueueItem={onRetryQueueItem}
+        />
+      )}
 
       <div
-        className="inline-flex rounded-full border border-border-strong bg-paper/90 overflow-hidden text-[11px] sm:text-xs font-bold shrink-0"
+        className="inline-flex rounded-full border border-[var(--pill-border)] bg-paper overflow-hidden text-[11px] font-bold shrink-0 shadow-sm"
         role="group"
         aria-label={t('Ngôn ngữ')}
       >
@@ -137,8 +193,8 @@ const HeaderControls: React.FC<
           onClick={() => switchLanguage('vi')}
           aria-pressed={language === 'vi'}
           title="Tiếng Việt"
-          className={`px-2 py-1 sm:px-2.5 sm:py-1.5 transition cursor-pointer ${
-            language === 'vi' ? 'bg-accent text-accent-ink' : 'text-ink-soft hover:text-ink'
+          className={`px-2.5 py-1 transition cursor-pointer ${
+            language === 'vi' ? 'bg-cta text-cta-ink' : 'text-ink-soft hover:text-ink'
           }`}
         >
           VI
@@ -148,8 +204,8 @@ const HeaderControls: React.FC<
           onClick={() => switchLanguage('en')}
           aria-pressed={language === 'en'}
           title="English"
-          className={`px-2 py-1 sm:px-2.5 sm:py-1.5 transition cursor-pointer ${
-            language === 'en' ? 'bg-accent text-accent-ink' : 'text-ink-soft hover:text-ink'
+          className={`px-2.5 py-1 transition cursor-pointer ${
+            language === 'en' ? 'bg-cta text-cta-ink' : 'text-ink-soft hover:text-ink'
           }`}
         >
           EN
@@ -157,8 +213,9 @@ const HeaderControls: React.FC<
       </div>
 
       <button
+        type="button"
         onClick={onToggleTheme}
-        className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] border border-border-subtle bg-paper/85 text-ink-soft hover:text-ink hover:bg-card-alt transition cursor-pointer shrink-0"
+        className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-border bg-paper text-ink-soft hover:text-ink shadow-sm transition cursor-pointer shrink-0"
         title={theme === 'dark' ? t('Chuyển sang nền sáng (dùng ngoài trời)') : t('Chuyển sang nền tối')}
         aria-label={t('Đổi giao diện sáng/tối')}
       >
@@ -166,24 +223,61 @@ const HeaderControls: React.FC<
       </button>
 
       {profile && (
-        <button
-          onClick={onSignOut}
-          className="inline-flex items-center justify-center h-8 sm:h-9 px-1.5 sm:px-2 gap-1 sm:gap-1.5 rounded-[10px] border border-border-subtle bg-paper/85 text-ink-soft hover:text-ink hover:bg-card-alt transition cursor-pointer shrink-0"
-          title={`${profile.display_name || ''} — ${t('Đăng xuất')}`}
-          aria-label={t('Đăng xuất')}
-        >
-          <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-accent text-accent-ink text-[11px] sm:text-xs font-bold flex items-center justify-center shrink-0">
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-border bg-paper text-accent text-xs font-bold shadow-sm hover:border-border-strong transition cursor-pointer shrink-0"
+            title={`${profile.display_name || ''} · ${roleLabel(profile.role)}`}
+            aria-label={profile.display_name || t('Đăng xuất')}
+          >
             {initials(profile)}
-          </span>
-          <LogOut className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-        </button>
+          </button>
+
+          {menuOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 top-10 z-50 w-52 rounded-[16px] bg-paper border border-border-strong shadow-lg p-1.5 text-xs space-y-0.5"
+            >
+              <div className="px-2.5 py-2 border-b border-border">
+                <p className="font-bold text-sm text-ink truncate">{profile.display_name || t('Không tên')}</p>
+                <p className="text-ink-faint mt-0.5">{roleLabel(profile.role)}</p>
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onNavigate('projects');
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[10px] text-left font-semibold text-ink hover:bg-card-alt transition cursor-pointer"
+              >
+                <Building2 className="w-4 h-4 text-accent shrink-0" />
+                <span>{t('Quản lý công trình')}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onSignOut();
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[10px] text-left font-semibold text-danger hover:bg-danger-soft transition cursor-pointer"
+              >
+                <LogOut className="w-4 h-4 shrink-0" />
+                <span>{t('Đăng xuất')}</span>
+              </button>
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
 };
 
-/** Active site picker. Every log belongs to a site, so the choice is always on
- *  screen rather than buried in the capture form. */
+/** Active site picker for desktop sidebar. */
 const ProjectSelect: React.FC<
   Pick<NavbarProps, 'projects' | 'activeProject' | 'onSelectProject'> & { compact?: boolean }
 > = ({ projects, activeProject, onSelectProject, compact }) => (
@@ -218,47 +312,72 @@ const ProjectSelect: React.FC<
 );
 
 const Brand: React.FC = () => (
-  <div className="text-base sm:text-lg font-bold tracking-tight text-ink flex items-center shrink-0">
+  <div className="text-[17px] font-extrabold tracking-tight text-ink flex items-center shrink-0">
     <span>buildops</span>
-    <span className="text-accent text-xl sm:text-2xl leading-none">.</span>
+    <span className="text-accent text-xl leading-none">.</span>
   </div>
 );
 
 export const Navbar: React.FC<NavbarProps> = (props) => {
-  const { currentRoute, onNavigate, profile, snapshot, onAddExpense, onOpenBudget, activeProject } = props;
+  const { currentRoute, onNavigate, profile, snapshot, onAddExpense, onOpenBudget, activeProject, projects, onSelectProject } = props;
   const { language } = useLanguage();
+  const routeMeta = ROUTE_HEADER[currentRoute] ?? ROUTE_HEADER.capture;
 
   const usedPct =
     snapshot && snapshot.budget > 0 ? Math.round((snapshot.spent / snapshot.budget) * 100) : null;
 
   return (
     <>
-      {/* Phone header with the signature sky-blue / midnight gradient wash. */}
-      <header className="lg:hidden sticky top-0 z-40 w-full header-wash border-b border-border">
-        <div className="w-full px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
+      {/* Spacious above-the-fold diagonal sky-blue / midnight gradient header on mobile. */}
+      <header className="lg:hidden relative z-40 w-full header-wash px-5 pt-4 pb-6">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <Brand />
-            {profile && (
-              <Badge tone="neutral" className="hidden sm:inline-flex gap-1 bg-paper/80" title={`${t('Vai trò')}: ${roleLabel(profile.role)}`}>
-                {roleLabel(profile.role)}
-              </Badge>
-            )}
+            <OnlineStatusPill
+              isOnline={props.isOnline}
+              offlineQueue={props.offlineQueue}
+              onRetryQueueItem={props.onRetryQueueItem}
+            />
           </div>
           <HeaderControls {...props} />
         </div>
-        <div className="w-full px-3 sm:px-4 pb-2.5 flex gap-2">
-          <div className="flex-1 min-w-0">
-            <ProjectSelect {...props} />
+
+        <div className="mt-5 space-y-1">
+          <h1 className="text-[26px] font-bold tracking-tight leading-tight text-ink">
+            {t(routeMeta.titleKey)}
+          </h1>
+          <div className="flex items-center gap-1.5 min-w-0 text-[13px]">
+            {projects.length > 0 ? (
+              <div className="relative inline-flex items-center min-w-0 max-w-[65%]">
+                <select
+                  value={activeProject?.id || ''}
+                  onChange={(e) => onSelectProject(e.target.value || null)}
+                  aria-label={t('Chọn công trình')}
+                  className="appearance-none bg-transparent pr-4 font-medium text-ink-soft cursor-pointer focus:outline-none truncate max-w-full"
+                >
+                  <option value="">{t('— Chọn công trình —')}</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code ? `${p.code} · ` : ''}
+                      {p.name}
+                      {p.is_active ? '' : ` (${t('đã đóng')})`}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-ink-faint pointer-events-none -ml-3.5 shrink-0" />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onNavigate('projects')}
+                className="font-semibold text-accent hover:underline cursor-pointer shrink-0"
+              >
+                {t('Tạo công trình')}
+              </button>
+            )}
+            <span className="text-ink-faint opacity-50 shrink-0">·</span>
+            <span className="text-ink-faint truncate">{t(routeMeta.subKey)}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('projects')}
-            className={`icon-btn border border-border-subtle bg-paper/85 shrink-0 ${currentRoute === 'projects' ? 'bg-accent text-accent-ink border-accent' : ''}`}
-            aria-label={t('Quản lý công trình')}
-            title={t('Quản lý công trình')}
-          >
-            <Building2 className="w-4 h-4" />
-          </button>
         </div>
       </header>
 
@@ -462,7 +581,7 @@ export const DesktopTopbar: React.FC<NavbarProps> = (props) => {
           </div>
         </div>
       )}
-      <HeaderControls {...props} />
+      <HeaderControls {...props} showStatus />
       {onAddExpense && (
         <button
           onClick={onAddExpense}

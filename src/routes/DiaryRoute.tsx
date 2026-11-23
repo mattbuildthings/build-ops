@@ -707,7 +707,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
   };
 
   return (
-    <div className="w-full max-w-md mx-auto px-4 py-4 pb-28 space-y-4 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10">
+    <div className="w-full max-w-md mx-auto px-5 pt-5 pb-28 space-y-4 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10">
       <Toast
         message={toast.message}
         type={toast.type}
@@ -717,7 +717,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold text-ink tracking-tight">{t('Nhật Ký Công Trình')}</h1>
+          <h1 className="hidden lg:block text-xl font-bold text-ink tracking-tight">{t('Nhật Ký Công Trình')}</h1>
           <p className="text-sm text-ink-soft lg:text-ink-faint lg:mt-0.5">
             {filteredEntries.length} {t('nhật ký')}
             {scopeToActiveProject && activeProject ? ` · ${activeProject.name}` : t(' · tất cả công trình')}
@@ -970,7 +970,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
         <div className="space-y-5">
           {groupedEntries.map((group) => (
             <div key={group.date} className="space-y-3">
-              <div className="flex items-center gap-2 sticky top-[104px] lg:top-14 z-10 bg-paper py-1">
+              <div className="flex items-center gap-2 sticky top-0 lg:top-14 z-10 bg-paper py-1.5">
                 <span className="label-micro">{formatDayLabel(group.date)}</span>
                 <span className="flex-1 h-px bg-border" />
                 <span className="text-xs font-bold text-ink-soft">{group.items.length}</span>

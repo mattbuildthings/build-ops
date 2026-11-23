@@ -362,7 +362,7 @@ export function App() {
           to a 512px column on a 27" monitor -- the expense and report screens
           are desk work and want the room. Each route sets its own container,
           so Ghi Nhận can stay phone-shaped while Chi Phí goes wide. */}
-      <main className="flex-1 w-full pt-2 lg:pt-0">
+      <main className="flex-1 w-full">
         {currentRoute === 'capture' && (
           <CaptureRoute
             isOnline={isOnline}

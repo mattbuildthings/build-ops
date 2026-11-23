@@ -95,9 +95,9 @@
 }
 
 :root {
-  --header-grad: linear-gradient(135deg, #f3f9ff 0%, #dceeff 52%, #a8d4fc 100%);
-  --pill-border: #6ba9f5;
-  --pill-track: linear-gradient(90deg, #f2f8ff 0%, #dceeff 55%, #f3f8ff 100%);
+  --header-grad: radial-gradient(125% 135% at 96% 96%, #86c3fc 0%, #c6e3fe 36%, #e8f3ff 70%, #f7fbff 100%);
+  --pill-border: #6aa8f5;
+  --pill-track: linear-gradient(90deg, #f3f8ff 0%, #dceeff 55%, #f3f8ff 100%);
   --pill-active-bg: #ffffff;
   --pill-active-ink: #0f2440;
   --btn-grad: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
@@ -147,9 +147,9 @@
 
   --color-scrim: rgba(4, 10, 22, 0.74);
 
-  --header-grad: linear-gradient(135deg, #0d1c36 0%, #14305c 56%, #1f4d8f 100%);
+  --header-grad: radial-gradient(125% 135% at 96% 96%, #245db5 0%, #153568 38%, #0d1f3c 72%, #091324 100%);
   --pill-border: #3b82f6;
-  --pill-track: linear-gradient(90deg, #0f1e36 0%, #173057 55%, #0f1e36 100%);
+  --pill-track: linear-gradient(90deg, #0f1e36 0%, #18345e 55%, #0f1e36 100%);
   --pill-active-bg: #2563eb;
   --pill-active-ink: #ffffff;
   --btn-grad: linear-gradient(135deg, #2563eb 0%, #38bdf8 100%);

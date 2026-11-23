@@ -892,6 +892,13 @@ const translations: Record<Language, Record<string, string>> = {
     'Tiếp tục': 'Resume',
     'Tạm dừng thu': 'Pause',
     'Chạm để thu âm nhật ký': 'Tap to record voice log',
+    'Trực tuyến': 'Online',
+    'Ngoại tuyến': 'Offline',
+    'Nhật ký thi công hằng ngày': 'Daily field logs',
+    'Sổ chi, ngân sách & dòng tiền': 'Ledger, budget & cash flow',
+    'Nhà cung cấp & đội thợ': 'Vendors, contractors & crews',
+    'Việc cần xử lý & tổng quan': 'Action items & overview',
+    'Danh sách & phân quyền': 'Sites & team access',
   },
   vi: {
     'auth.brandTagline': 'buildops',

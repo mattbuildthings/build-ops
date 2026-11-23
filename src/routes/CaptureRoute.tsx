@@ -706,7 +706,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   }
 
   return (
-    <div className="w-full max-w-md mx-auto px-4 py-4 pb-28 space-y-4">
+    <div className="w-full max-w-md mx-auto px-5 pt-5 pb-28 space-y-4">
       <Toast
         message={toast.message}
         type={toast.type}

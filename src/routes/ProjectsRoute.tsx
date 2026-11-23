@@ -271,7 +271,7 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
   const assignableUsers = teamList.filter((u) => u.role !== 'admin');
 
   return (
-    <div className="w-full max-w-md lg:max-w-4xl mx-auto px-4 py-4 pb-28 lg:pb-10 space-y-4">
+    <div className="w-full max-w-md lg:max-w-4xl mx-auto px-5 pt-5 pb-28 lg:pb-10 space-y-4">
       <Toast
         message={toast.message}
         type={toast.type}
@@ -281,7 +281,7 @@ export const ProjectsRoute: React.FC<ProjectsRouteProps> = ({
 
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-xl font-bold text-ink tracking-tight">{t('Công Trình')}</h2>
+          <h2 className="hidden lg:block text-xl font-bold text-ink tracking-tight">{t('Công Trình')}</h2>
           <p className="text-sm text-ink-soft">{projects.length} {t('công trình bạn có quyền xem')}</p>
         </div>
 

@@ -481,12 +481,12 @@ export const DashboardRoute: React.FC<DashboardRouteProps> = ({
   );
 
   return (
-    <div className="w-full max-w-lg mx-auto px-4 pt-3 pb-24 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10 space-y-4">
+    <div className="w-full max-w-lg mx-auto px-5 pt-5 pb-24 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10 space-y-4">
       {/* Header: project switcher on desktop (mobile already pins it in Navbar), plus report actions. */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-ink tracking-tight">{t('Báo Cáo')}</h1>
-          <p className="text-sm text-ink-faint mt-0.5">
+          <h1 className="hidden lg:block text-xl font-bold text-ink tracking-tight">{t('Báo Cáo')}</h1>
+          <p className="text-xs lg:text-sm text-ink-faint lg:mt-0.5">
             {t('Tổng quan công trình')}
             {loadedAt && ` · ${t('cập nhật lúc')} ${loadedAt.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}`}
           </p>
