@@ -193,9 +193,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           }
         },
         {
-          text: `Bạn là trợ lý ảo ghi nhận nhật ký công trình xây dựng bằng tiếng Việt.
-Hãy nghe đoạn âm thanh này và chuyển thành văn bản (transcription) tiếng Việt đầy đủ, chính xác.
-Không thêm nhận xét, chỉ trả về đúng văn bản ghi âm tiếng Việt.`
+          text: `Bạn là trợ lý ghi nhận nhật ký công trình xây dựng (construction site assistant).
+Hãy nghe đoạn âm thanh này và chép nguyên văn (verbatim) thành văn bản bằng ĐÚNG NGÔN NGỮ GỐC người nói sử dụng.
+TUYỆT ĐỐI KHÔNG DỊCH (DO NOT TRANSLATE): tiếng Anh giữ nguyên tiếng Anh, tiếng Việt giữ nguyên tiếng Việt, nói pha trộn thì giữ nguyên.
+Không thêm nhận xét, chỉ trả về đúng văn bản ghi âm.`
         }
       ],
       { maxOutputTokens: MAX_OUTPUT_TOKENS.transcribe, label: 'transcribe' }

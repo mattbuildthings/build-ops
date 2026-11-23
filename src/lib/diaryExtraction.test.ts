@@ -47,9 +47,11 @@ describe('diaryExtraction', () => {
     expect(out.flagReason).toBe('cần');
   });
 
-  it('includes diary categories in both single-call and text-only prompts', () => {
+  it('includes diary categories in both single-call and text-only prompts and forbids translation', () => {
     expect(buildExtractionPrompt('test')).toContain('Điện nước (MEP)');
-    expect(buildTranscribeAndExtractPrompt()).toContain('"transcription"');
-    expect(buildTranscribeAndExtractPrompt()).toContain('Điện nước (MEP)');
+    const combined = buildTranscribeAndExtractPrompt();
+    expect(combined).toContain('"transcription"');
+    expect(combined).toContain('DO NOT TRANSLATE');
+    expect(combined).toContain('Điện nước (MEP)');
   });
 });

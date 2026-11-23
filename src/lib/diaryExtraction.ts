@@ -69,10 +69,10 @@ ${EXTRACTION_JSON_FIELDS}
  * usage and end-to-end latency compared to separate transcribe + extract calls.
  */
 export function buildTranscribeAndExtractPrompt(): string {
-  return `Bạn là trợ lý quản lý công trình xây dựng tại Việt Nam.
+  return `Bạn là trợ lý quản lý công trình xây dựng (construction site assistant).
 Hãy thực hiện CẢ HAI việc sau trong MỘT phản hồi JSON duy nhất từ đoạn ghi âm đính kèm:
-1. "transcription": Chuyển toàn bộ lời nói trong đoạn ghi âm thành văn bản tiếng Việt đầy đủ, chính xác, giữ nguyên số liệu/tên vật tư/tên thợ. Không thêm nhận xét ngoài lời nói. Nếu bản ghi hoàn toàn im lặng hoặc không nghe được lời nói nào, trả về chuỗi rỗng "".
-2. Trích xuất dữ liệu cấu trúc nhật ký công trình từ nội dung vừa nghe vào các trường còn lại.
+1. "transcription": Chép nguyên văn (verbatim) toàn bộ lời nói trong đoạn ghi âm bằng ĐÚNG NGÔN NGỮ GỐC mà người nói đã sử dụng. TUYỆT ĐỐI KHÔNG DỊCH (DO NOT TRANSLATE): nếu người nói nói tiếng Anh thì ghi nguyên tiếng Anh; nếu nói tiếng Việt thì ghi nguyên tiếng Việt; nếu pha trộn nhiều ngôn ngữ thì giữ nguyên đúng như đã nói. Giữ nguyên số liệu, tên vật tư, tên thợ, không thêm nhận xét. Nếu bản ghi hoàn toàn im lặng hoặc không nghe được lời nói nào, trả về chuỗi rỗng "".
+2. Trích xuất dữ liệu cấu trúc nhật ký công trình từ nội dung vừa nghe vào các trường còn lại (giữ nguyên ngôn ngữ gốc cho nội dung chi tiết; riêng "category" phải chọn đúng tên trong danh sách bên dưới).
 
 HẠNG MỤC ("category"): chọn ĐÚNG MỘT tên trong danh sách sau, chép nguyên văn:
 ${diaryCategoryPromptLines()}
@@ -82,7 +82,7 @@ nếu lời nói có nhắc tới -- để mảng rỗng [] hoặc bỏ trống 
 
 YÊU CẦU TRẢ VỀ JSON THUẦN TÚY (không kèm markdown):
 {
-  "transcription": "Văn bản tiếng Việt đầy đủ từ bản ghi âm",
+  "transcription": "Verbatim transcript in the exact original spoken language(s) — DO NOT translate",
 ${EXTRACTION_JSON_FIELDS}
 }`;
 }
