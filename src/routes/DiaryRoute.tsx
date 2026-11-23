@@ -16,7 +16,6 @@ import {
   Lock,
   Unlock,
   User as UserIcon,
-  CloudSun,
   MapPin,
   Image as ImageIcon,
   Truck,
@@ -55,7 +54,6 @@ import {
 import { resolveDiaryMedia, storagePathFor, useSignedDiaryMedia } from '../lib/diaryMedia';
 import { ReceiptCaptureModal } from '../components/ReceiptCaptureModal';
 import { ExpenseFormModal, type ExpenseDraft, type ExpenseFormMode } from '../components/ExpenseFormModal';
-import { formatWeather } from '../lib/weather';
 import { dateLocale, t } from '../lib/i18n';
 import { DIARY_CATEGORIES, normalizeDiaryCategory, type DiaryCategory } from '../lib/diaryCategories';
 import { diaryCategoryText } from '../lib/diaryCategoryText';
@@ -71,8 +69,6 @@ interface DiaryRouteProps {
   /** Set when the to-do list's "view source entry" action fires; opens that entry's detail sheet once. */
   openEntryId?: string | null;
   onOpenEntryHandled?: () => void;
-  /** Opens the daily digest (a reading of the diary; it lives under this tab). */
-  onOpenDigest?: () => void;
 }
 
 export const DiaryRoute: React.FC<DiaryRouteProps> = ({
@@ -84,8 +80,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
   activeProject,
   onRefresh,
   openEntryId,
-  onOpenEntryHandled,
-  onOpenDigest
+  onOpenEntryHandled
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -709,7 +704,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
   };
 
   return (
-    <div className="w-full max-w-md mx-auto px-4 py-4 pb-28 space-y-4 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10">
+    <div className="w-full max-w-md mx-auto px-5 pt-5 pb-28 space-y-4 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10">
       <Toast
         message={toast.message}
         type={toast.type}
@@ -717,25 +712,14 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
         onClose={() => setToast((prev) => ({ ...prev, open: false }))}
       />
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold text-ink tracking-tight">{t('Nhật Ký Công Trình')}</h1>
+          <h1 className="hidden lg:block text-xl font-bold text-ink tracking-tight">{t('Nhật Ký Công Trình')}</h1>
           <p className="text-sm text-ink-soft lg:text-ink-faint lg:mt-0.5">
             {filteredEntries.length} {t('nhật ký')}
             {scopeToActiveProject && activeProject ? ` · ${activeProject.name}` : t(' · tất cả công trình')}
           </p>
         </div>
-        {onOpenDigest && (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={onOpenDigest}
-            icon={<Sparkles className="w-4 h-4" />}
-            className="shrink-0"
-          >
-            {t('Tổng hợp ngày')}
-          </Button>
-        )}
       </div>
 
       {/* Desk KPI row, same tiles as Chi Phí. The two actionable ones are
@@ -793,7 +777,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
           type="button"
           onClick={() => setShowMobileFilters((v) => !v)}
           aria-expanded={showMobileFilters}
-          className={`lg:hidden shrink-0 inline-flex items-center gap-1.5 px-3 rounded-[8px] border text-sm font-bold transition cursor-pointer ${
+          className={`lg:hidden shrink-0 inline-flex items-center gap-1.5 px-3 rounded-[10px] border text-sm font-bold transition cursor-pointer ${
             showMobileFilters || activeFilterCount > 0
               ? 'bg-accent text-accent-ink border-accent'
               : 'bg-card text-ink border-border-strong'
@@ -819,8 +803,8 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                   key={st.id}
                   type="button"
                   onClick={() => setSelectedStatus(st.id)}
-                  className={`h-9 rounded-[8px] text-sm font-bold transition cursor-pointer truncate px-1 ${
-                    selectedStatus === st.id ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft'
+                  className={`min-h-9 py-1.5 rounded-[8px] text-xs font-bold leading-tight transition cursor-pointer px-1 ${
+                    selectedStatus === st.id ? 'bg-paper text-ink shadow-sm' : 'text-ink-soft'
                   }`}
                 >
                   {st.label}
@@ -848,19 +832,20 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
             <button
               type="button"
               onClick={() => setFlaggedOnly((v) => !v)}
-              className={`h-10 rounded-[8px] border text-sm font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                flaggedOnly ? 'bg-warning text-paper border-warning' : 'bg-card text-ink-soft border-border-subtle'
+              className={`min-h-10 py-1.5 px-2 rounded-[10px] border text-xs font-bold leading-tight flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                flaggedOnly ? 'bg-warning text-paper border-warning' : 'bg-paper text-ink-soft border-border-subtle'
               }`}
             >
-              <Flag className="w-4 h-4" />{t('Cần chú ý')}
+              <Flag className="w-4 h-4 shrink-0" />
+              <span className="truncate">{t('Cần chú ý')}</span>
             </button>
             {activeProject && (
               <button
                 type="button"
                 onClick={() => setScopeToActiveProject((v) => !v)}
                 title={scopeToActiveProject ? t('Chỉ công trình này') : t('Mọi công trình')}
-                className={`h-10 rounded-[8px] border text-sm font-bold flex items-center justify-center gap-1.5 transition cursor-pointer truncate px-2 ${
-                  scopeToActiveProject ? 'bg-accent text-accent-ink border-accent' : 'bg-card text-ink-soft border-border-subtle'
+                className={`min-h-10 py-1.5 px-2 rounded-[10px] border text-xs font-bold leading-tight flex items-center justify-center gap-1.5 transition cursor-pointer min-w-0 ${
+                  scopeToActiveProject ? 'bg-accent text-accent-ink border-accent' : 'bg-paper text-ink-soft border-border-subtle'
                 }`}
               >
                 <MapPin className="w-4 h-4 shrink-0" />
@@ -871,14 +856,14 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="min-w-0">
               <label className="block text-xs font-bold text-ink-soft mb-1">{t('Từ ngày')}</label>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="field w-full min-w-0 px-2 py-2 text-sm" />
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="field w-full min-w-0 px-2.5 py-2 text-sm" />
             </div>
             <div className="min-w-0">
               <label className="block text-xs font-bold text-ink-soft mb-1">{t('Đến ngày')}</label>
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="field w-full min-w-0 px-2 py-2 text-sm" />
+              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="field w-full min-w-0 px-2.5 py-2 text-sm" />
             </div>
           </div>
 
@@ -971,7 +956,7 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
         <div className="space-y-5">
           {groupedEntries.map((group) => (
             <div key={group.date} className="space-y-3">
-              <div className="flex items-center gap-2 sticky top-[104px] lg:top-14 z-10 bg-paper py-1">
+              <div className="flex items-center gap-2 sticky top-0 lg:top-14 z-10 bg-paper py-1.5">
                 <span className="label-micro">{formatDayLabel(group.date)}</span>
                 <span className="flex-1 h-px bg-border" />
                 <span className="text-xs font-bold text-ink-soft">{group.items.length}</span>
@@ -1103,13 +1088,6 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                         <div className="flex items-center gap-1.5 text-xs text-ink-soft">
                           <UserIcon className="w-3.5 h-3.5 shrink-0" />
                           <span className="truncate">{displayName(author)}</span>
-                          {meta?.weather && (
-                            <>
-                              <span className="text-border-strong">·</span>
-                              <CloudSun className="w-3.5 h-3.5 shrink-0" />
-                              <span className="truncate">{formatWeather(meta.weather)}</span>
-                            </>
-                          )}
                         </div>
                       </div>
 
@@ -1191,12 +1169,6 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                     <div className="flex items-center gap-2 text-ink-soft">
                       <Calendar className="w-4 h-4 shrink-0" />
                       <span>{t('Ngày thi công')}: {meta.work_date}</span>
-                    </div>
-                  )}
-                  {meta?.weather && (
-                    <div className="flex items-center gap-2 text-ink-soft">
-                      <CloudSun className="w-4 h-4 shrink-0" />
-                      <span>{formatWeather(meta.weather)}</span>
                     </div>
                   )}
                   {locked && meta?.locked_at && (

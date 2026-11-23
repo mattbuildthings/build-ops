@@ -18,7 +18,7 @@ interface OfflineQueuePanelProps {
  */
 export const OfflineQueuePanel: React.FC<OfflineQueuePanelProps> = ({ items, onRetry, onClose }) => {
   return (
-    <div className="absolute right-4 top-[52px] z-50 w-[300px] max-h-[65vh] overflow-y-auto bg-card border border-border rounded-[16px] shadow-2xl p-3 space-y-2">
+    <div className="absolute right-0 top-10 z-50 w-[300px] max-w-[calc(100vw-24px)] max-h-[65vh] overflow-y-auto bg-card border border-border rounded-[16px] shadow-2xl p-3 space-y-2">
       <div className="flex items-center justify-between pb-2 border-b border-border">
         <span className="text-sm font-bold text-ink">{t('Hàng chờ đồng bộ')} ({items.length})</span>
         <button onClick={onClose} className="icon-btn icon-btn-sm" aria-label={t('Đóng')}>

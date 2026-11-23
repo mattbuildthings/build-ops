@@ -1,30 +1,22 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------
-   Siteop design tokens.
+   Siteop / Build Ops design tokens.
 
-   Repainted to the Site Ops Design System (imported from Claude Design,
-   see .claude/skills/site-ops-design/). Deep Teal as the dominant
-   surface/action color, Signal Orange held back for a single accent
-   role per theme, warm gray neutrals (not cool/blue-gray), Big
-   Shoulders for condensed uppercase headers/labels, Public Sans for
-   body, Space Mono for timestamps/IDs/coordinates.
+   Light default: clean Blue-on-White aesthetic — pure white canvas
+   (#ffffff), calm off-white cards (#f7f9fc), deep navy ink (#0f2440),
+   airy sky-blue header gradient wash, and crisp cobalt/royal blue
+   interactive accents.
 
-   DEFAULT IS STILL LIGHT. This is a jobsite app: the phone is held at
-   arm's length in direct sun, often behind a scratched screen
-   protector, by someone wearing gloves. The imported design system
-   ships light-only -- dark below is a derived extension of its own
-   teal/orange ramp, re-checked against WCAG AA rather than carried
-   over by eye. Both themes hold >= 4.5:1 for body text; semantic
-   colors (success/danger) are swapped for lighter tints in dark mode
-   because the source system's own success/danger hexes measure under
-   3:1 against the teal-800/900 surfaces (checked, not assumed). Dark
-   is kept for the site trailer / evening use and is selected with
+   Dark (site trailer / evening): inverted sibling from the same blue
+   ramp — deep midnight navy canvas (#091324), elevated dark slate-blue
+   cards (#112038), deep cobalt header gradient glow, crisp white ink
+   (#f8fafc), and sky-blue accents (#60a5fa). Selected with
    data-theme="dark" on <html> (see src/App.tsx).
 
-   Every colour is defined here once. Components use semantic utility
-   classes (bg-card, text-ink-soft, border-border) -- never raw hex, or
-   they would only be correct in one of the two themes.
+   Every colour is defined here once and checked against WCAG AA (>= 4.5:1
+   for body text). Components use semantic utility classes (bg-card,
+   text-ink-soft, border-border) — never raw hex.
 ------------------------------------------------------------------- */
 @theme {
   --font-sans: 'Public Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -32,8 +24,7 @@
   --font-mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* --- Type scale ---------------------------------------------------
-     Unchanged from the outdoor-legibility pass: smallest type in the
-     app is 13px, body copy is 15-17px. Only the typeface changed. */
+     Outdoor-legibility floor: smallest type is 13px, body copy 15-17px. */
   --text-xs: 0.8125rem;      /* 13px */
   --text-xs--line-height: 1.15rem;
   --text-sm: 0.9375rem;      /* 15px */
@@ -47,120 +38,124 @@
   --text-2xl: 1.625rem;      /* 26px */
   --text-2xl--line-height: 2.1rem;
 
-  /* --- Light (default) ---------------------------------------------- */
+  /* --- Light (default: Blue on White) ------------------------------- */
   /* Canvas */
-  --color-paper: #faf9f4;       /* gray-50 */
-  --color-paper-soft: #f3f1e9;  /* gray-100 */
+  --color-paper: #ffffff;
+  --color-paper-soft: #f5f8fc;
 
   /* Ink */
-  --color-ink: #1c1c1a;        /* gray-900 · 17.1:1 on card */
-  --color-ink-soft: #4c4a44;   /* gray-700 ·  8.9:1 on card */
-  --color-ink-faint: #6b685f;  /* gray-600 ·  5.6:1 on card */
+  --color-ink: #0f2440;        /* deep navy · 15.6:1 on paper, 14.8:1 on card */
+  --color-ink-soft: #415977;   /* slate navy ·  7.1:1 on paper,  6.7:1 on card */
+  --color-ink-faint: #58708d;  /* muted slate · 5.1:1 on paper,  4.8:1 on card */
 
   /* Surfaces */
-  --color-card: #ffffff;
-  --color-card-alt: #f3f1e9;    /* gray-100 */
-  --color-surface: #faf9f4;     /* gray-50 */
-  --color-card-dark: #173534;   /* teal-800, for surfaces meant to read as elevated/inverse (e.g. a sidebar) */
+  --color-card: #f7f9fc;       /* calm off-white box on pure white canvas */
+  --color-card-alt: #edf4fc;   /* soft ice-blue nested surface */
+  --color-surface: #f7f9fc;    /* desk sidebar & subtle panels */
+  --color-card-dark: #0f2440;
 
   /* Borders */
-  --color-border: #e6e2d6;        /* gray-200 */
-  --color-border-subtle: #cfcabc; /* gray-300 */
-  --color-border-strong: #aea99b; /* gray-400 */
+  --color-border: #e4edf7;
+  --color-border-subtle: #d4e2f2;
+  --color-border-strong: #b3cae6;
 
-  /* Accent — Deep Teal is the app's one broad action color here,
-     mirroring how the source system uses --color-primary. */
-  --color-accent: #1f4b4a;        /* teal-700 · white text 9.7:1 */
-  --color-accent-hover: #2c6461;  /* teal-600 · white text 6.8:1 */
+  /* Accent — crisp royal blue */
+  --color-accent: #2563eb;        /* white text 5.2:1; on card 4.9:1 */
+  --color-accent-hover: #1d4ed8;  /* white text 6.7:1 */
   --color-accent-ink: #ffffff;
-  --color-accent-soft: rgba(31, 75, 74, 0.12);
+  --color-accent-soft: rgba(37, 99, 235, 0.11);
 
-  /* Singular-emphasis CTA — the source system's "accent" (orange), held
-     back for the one most important action on a screen, distinct from
-     the broader teal --color-accent above. gray-900 text: 5.1:1 on cta,
-     7.8:1 on cta-hover. */
-  --color-cta: #e8632b;           /* orange-600 */
-  --color-cta-hover: #f0793f;     /* orange-500 */
-  --color-cta-active: #b94e1f;    /* orange-700 */
-  --color-cta-ink: #1c1c1a;       /* gray-900 */
+  /* Primary CTA — cohesive cobalt blue */
+  --color-cta: #1d4ed8;
+  --color-cta-hover: #1e40af;
+  --color-cta-active: #1e3a8a;
+  --color-cta-ink: #ffffff;
 
   /* Semantic */
-  --color-positive: #3f7d45;      /* success · 5.0:1 on card */
-  --color-warning: #b94e1f;       /* orange-700, darkest of the accent ramp so it clears 4.5:1 as text · 5.0:1 */
-  --color-warning-soft: rgba(185, 78, 31, 0.12);
-  --color-danger: #b3261e;        /* 6.5:1 on card */
-  --color-danger-hover: #942019;
-  --color-danger-soft: rgba(179, 38, 30, 0.12);
-  --color-info: #3d7e79;          /* teal-500 · 4.7:1 on card */
-  --color-info-soft: rgba(61, 126, 121, 0.12);
+  --color-positive: #15803d;      /* 5.1:1 on card */
+  --color-warning: #b45309;       /* 5.0:1 on card */
+  --color-warning-soft: rgba(180, 83, 9, 0.11);
+  --color-danger: #c81e3a;        /* 5.8:1 on card */
+  --color-danger-hover: #a61730;
+  --color-danger-soft: rgba(200, 30, 58, 0.11);
+  --color-info: #0369a1;          /* sky-700 · 5.6:1 on card */
+  --color-info-soft: rgba(3, 105, 161, 0.11);
 
-  --color-scrim: rgba(18, 39, 38, 0.55);
+  --color-scrim: rgba(15, 36, 64, 0.48);
 
-  --radius-card: 12px;
+  --radius-card: 16px;
   --radius-pill: 999px;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
 
-  --shadow-sm: 0 1px 2px rgba(18, 39, 38, 0.08);
-  --shadow-md: 0 4px 10px rgba(18, 39, 38, 0.12);
-  --shadow-lg: 0 12px 28px rgba(18, 39, 38, 0.16);
-}
-
-/* --- Dark (site trailer / evening) ----------------------------------
-   Derived from the same teal/orange ramp, not the light values simply
-   inverted. Semantic reds/greens are swapped for lighter tints because
-   the base success/danger hexes read ~2-3:1 against teal-800/900 --
-   the accent flips to orange here because teal-on-teal has no contrast
-   to give; orange is exactly what the source kit's own dark surfaces
-   (sidebar, hero) use for the same reason. */
-:root[data-theme='dark'] {
-  --color-paper: #122726;        /* teal-900 */
-  --color-paper-soft: #152f2e;
-
-  --color-ink: #faf9f4;          /* gray-50 · 14.8:1 on paper */
-  --color-ink-soft: #cfcabc;     /* gray-300 ·  8.0:1 on card */
-  --color-ink-faint: #aea99b;    /* gray-400 ·  5.6:1 on card */
-
-  --color-card: #173534;         /* teal-800 */
-  --color-card-alt: #1f4b4a;     /* teal-700 */
-  --color-surface: #0e211f;
-  --color-card-dark: #0a1615;
-
-  --color-border: #1f4b4a;       /* teal-700 */
-  --color-border-subtle: #2c6461;/* teal-600 */
-  --color-border-strong: #3d7e79;/* teal-500 */
-
-  --color-accent: #f5985f;       /* orange-400 · dark ink 7.8:1 */
-  --color-accent-hover: #f0793f; /* orange-500 · dark ink 6.1:1 */
-  --color-accent-active: #e8632b;/* orange-600 */
-  --color-accent-ink: #122726;   /* teal-900 -- dark text on the light-orange chip */
-  --color-accent-soft: rgba(245, 152, 95, 0.12);
-
-  /* In dark mode --color-accent is already the orange CTA hue (teal has
-     no contrast left to give against a teal surface), so cta reuses it
-     rather than inventing a second orange slot. */
-  --color-cta: #f5985f;
-  --color-cta-hover: #f0793f;
-  --color-cta-active: #e8632b;
-  --color-cta-ink: #122726;
-
-  --color-positive: #8fcb92;     /* lightened success · 7.0:1 on card */
-  --color-warning: #f5985f;      /* orange-400 · 7.8:1 on card */
-  --color-warning-soft: rgba(245, 152, 95, 0.12);
-  --color-danger: #f08a99;       /* lightened danger · 5.5:1 on card */
-  --color-danger-hover: #e16d7d;
-  --color-danger-soft: rgba(240, 138, 153, 0.12);
-  --color-info: #a0c4bd;         /* teal-300 · 8.3:1 on paper */
-  --color-info-soft: rgba(160, 196, 189, 0.12);
-
-  --color-scrim: rgba(8, 18, 17, 0.75);
-
-  color-scheme: dark;
+  --shadow-sm: 0 1px 3px rgba(15, 36, 64, 0.06);
+  --shadow-md: 0 4px 12px rgba(15, 36, 64, 0.08);
+  --shadow-lg: 0 12px 28px rgba(15, 36, 64, 0.12);
 }
 
 :root {
+  --header-grad: radial-gradient(125% 135% at 96% 96%, #86c3fc 0%, #c6e3fe 36%, #e8f3ff 70%, #f7fbff 100%);
+  --pill-border: #6aa8f5;
+  --pill-track: linear-gradient(90deg, #f3f8ff 0%, #dceeff 55%, #f3f8ff 100%);
+  --pill-active-bg: #ffffff;
+  --pill-active-ink: #0f2440;
+  --btn-grad: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+  --btn-grad-hover: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
   color-scheme: light;
+}
+
+/* --- Dark (site trailer / evening: White & Sky-Blue on Midnight) ---- */
+:root[data-theme='dark'] {
+  --color-paper: #091324;
+  --color-paper-soft: #0d1a30;
+
+  --color-ink: #f8fafc;          /* 18.0:1 on paper */
+  --color-ink-soft: #c3d3e8;     /* 11.5:1 on card */
+  --color-ink-faint: #8aa3c4;    /*  6.2:1 on card */
+
+  --color-card: #112038;
+  --color-card-alt: #182c4c;
+  --color-surface: #0d1b31;
+  --color-card-dark: #07101f;
+
+  --color-border: #1d3354;
+  --color-border-subtle: #243e66;
+  --color-border-strong: #35588c;
+
+  /* Sky blue accent: 6.8:1 as text on card, 8.0:1 with midnight ink on chips */
+  --color-accent: #60a5fa;
+  --color-accent-hover: #93c5fd;
+  --color-accent-active: #3b82f6;
+  --color-accent-ink: #091324;
+  --color-accent-soft: rgba(96, 165, 250, 0.16);
+
+  /* Primary CTA — vibrant royal blue with crisp white ink (5.2:1) */
+  --color-cta: #2563eb;
+  --color-cta-hover: #3b82f6;
+  --color-cta-active: #1d4ed8;
+  --color-cta-ink: #ffffff;
+
+  --color-positive: #4ade80;     /* 9.9:1 on card */
+  --color-warning: #fbbf24;      /* 9.8:1 on card */
+  --color-warning-soft: rgba(251, 191, 36, 0.15);
+  --color-danger: #fb7185;       /* 6.2:1 on card */
+  --color-danger-hover: #f43f5e;
+  --color-danger-soft: rgba(251, 113, 133, 0.16);
+  --color-info: #38bdf8;         /* 8.4:1 on card */
+  --color-info-soft: rgba(56, 189, 248, 0.15);
+
+  --color-scrim: rgba(4, 10, 22, 0.74);
+
+  --header-grad: radial-gradient(125% 135% at 96% 96%, #245db5 0%, #153568 38%, #0d1f3c 72%, #091324 100%);
+  --pill-border: #3b82f6;
+  --pill-track: linear-gradient(90deg, #0f1e36 0%, #18345e 55%, #0f1e36 100%);
+  --pill-active-bg: #2563eb;
+  --pill-active-ink: #ffffff;
+  --btn-grad: linear-gradient(135deg, #2563eb 0%, #38bdf8 100%);
+  --btn-grad-hover: linear-gradient(135deg, #1d4ed8 0%, #0ea5e9 100%);
+
+  color-scheme: dark;
 }
 
 @layer base {
@@ -209,6 +204,12 @@
 }
 
 @layer components {
+  /* Airy sky-blue gradient wash (light) / deep cobalt wash (dark). */
+  .header-wash {
+    background: var(--header-grad);
+  }
+
+  /* Clean uniform rounded boxes — no curved left-edge accent stripes. */
   .card {
     background-color: var(--color-card);
     border: 1px solid var(--color-border);
@@ -226,6 +227,20 @@
     color: var(--color-ink);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-card);
+  }
+
+  /* Blue-outlined segmented capsule switcher (Capture mode, filters, etc.). */
+  .pill-switcher {
+    background: var(--pill-track);
+    border: 1px solid var(--pill-border);
+    border-radius: var(--radius-pill);
+    padding: 3px;
+  }
+
+  .pill-switcher-active {
+    background-color: var(--pill-active-bg);
+    color: var(--pill-active-ink);
+    box-shadow: var(--shadow-sm);
   }
 
   /* Micro uppercase eyebrow label -- condensed display face for the
@@ -317,18 +332,19 @@
     justify-content: center;
     gap: 0.5rem;
     padding: 0.9rem 1rem;
-    border-radius: var(--radius-card);
-    background-color: var(--color-accent);
-    color: var(--color-accent-ink);
+    border-radius: var(--radius-lg);
+    background: var(--btn-grad);
+    color: #ffffff;
     font-weight: 700;
     font-size: var(--text-sm);
     letter-spacing: 0.01em;
+    box-shadow: var(--shadow-sm);
     cursor: pointer;
     transition: all 0.15s ease;
   }
 
   .btn-block:hover:not(:disabled) {
-    background-color: var(--color-accent-hover);
+    background: var(--btn-grad-hover);
   }
 
   .btn-block:active:not(:disabled) {
@@ -365,9 +381,9 @@
   }
 
   .field {
-    background-color: var(--color-card);
+    background-color: var(--color-paper);
     border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-card);
+    border-radius: var(--radius-md);
     color: var(--color-ink);
     min-height: 44px;
   }

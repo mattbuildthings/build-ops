@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Navbar, DesktopTopbar, RouteId } from './components/Navbar';
 import { useProjectSnapshot } from './lib/projectSnapshot';
 import { AuthScreen } from './components/AuthScreen';
 import { CaptureRoute } from './routes/CaptureRoute';
 import { DiaryRoute } from './routes/DiaryRoute';
-import { DigestRoute } from './routes/DigestRoute';
 import { ExpensesRoute } from './routes/ExpensesRoute';
 import { DashboardRoute } from './routes/DashboardRoute';
 import { PartnersRoute } from './routes/PartnersRoute';
@@ -23,6 +22,7 @@ import {
 } from './lib/session';
 import { User } from '@supabase/supabase-js';
 import { t } from './lib/i18n';
+import { captureInviteTokenFromUrl, claimInvite, clearPendingInviteToken, getPendingInviteToken } from './lib/invites';
 
 const ROUTES: RouteId[] = ['capture', 'diary', 'expenses', 'partners', 'reports', 'projects'];
 // Keeps the siteop_ prefix on purpose: renaming the key would silently
@@ -49,29 +49,38 @@ export function App() {
     return (ROUTES as string[]).includes(hash) ? (hash as RouteId) : 'capture';
   });
 
-  // Sub-view of Nhật Ký. Not a route of its own: the digest is a reading of
-  // the diary, reached from its header, so it must not be bookmarkable past
-  // the tab, and it resets when the tab changes -- otherwise leaving and
-  // coming back lands on the digest instead of the diary it was opened from.
-  const [showDigest, setShowDigest] = useState(false);
+  // Tracks whether CaptureRoute currently holds unsaved audio, photos, or notes.
+  const captureDirtyRef = useRef(false);
+  const confirmLeaveCapture = useCallback(() => {
+    if (!captureDirtyRef.current) return true;
+    const ok = window.confirm(
+      t('Bạn có ghi âm, ảnh hoặc ghi chú chưa lưu. Rời khỏi màn hình này sẽ mất dữ liệu đang nhập?')
+    );
+    if (ok) captureDirtyRef.current = false;
+    return ok;
+  }, []);
 
   // Cross-screen hand-offs from the Báo Cáo dashboard: which Tài Chính view
   // to show, and an invoice to open there. One-shot; the target clears it.
   const [financeTab, setFinanceTab] = useState<FinanceTab>('ledger');
   const [pendingExpenseId, setPendingExpenseId] = useState<string | null>(null);
 
-  const setCurrentRoute = (route: RouteId) => {
-    window.location.hash = `#/${route}`;
-    setCurrentRouteState(route);
-    setShowDigest(false);
-  };
+  const setCurrentRoute = useCallback(
+    (route: RouteId) => {
+      if (route !== currentRoute && currentRoute === 'capture' && !confirmLeaveCapture()) {
+        return;
+      }
+      window.location.hash = `#/${route}`;
+      setCurrentRouteState(route);
+    },
+    [currentRoute, confirmLeaveCapture]
+  );
 
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#/', '').replace('#', '');
       if ((ROUTES as string[]).includes(hash)) {
         setCurrentRouteState(hash as RouteId);
-        setShowDigest(false);
       }
     };
     window.addEventListener('hashchange', handleHashChange);
@@ -97,7 +106,7 @@ export function App() {
     document.documentElement.setAttribute('data-theme', theme);
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', theme === 'dark' ? '#122726' : '#faf9f4');
+      ?.setAttribute('content', theme === 'dark' ? '#0d1c36' : '#e6f2ff');
     try {
       localStorage.setItem(THEME_KEY, theme);
     } catch {
@@ -161,6 +170,16 @@ export function App() {
 
   const loadWorkspace = useCallback(
     async (currentUser: User) => {
+      const pendingToken = captureInviteTokenFromUrl() || getPendingInviteToken();
+      if (pendingToken) {
+        try {
+          await claimInvite(pendingToken);
+        } catch (err) {
+          console.warn('Invite claim skipped/failed:', err);
+        } finally {
+          clearPendingInviteToken();
+        }
+      }
       const [me, all] = await Promise.all([
         fetchOrCreateProfile(currentUser.id, currentUser.email),
         fetchAllProfiles()
@@ -192,6 +211,7 @@ export function App() {
 
   // --- Auth ----------------------------------------------------------------
   useEffect(() => {
+    captureInviteTokenFromUrl();
     // One-time carry-over from the old localStorage+base64 queue before the
     // first read of it, so nothing captured on a previous version is lost.
     migrateLegacyLocalStorageQueue().then(refreshOfflineQueue);
@@ -247,6 +267,9 @@ export function App() {
   };
 
   const handleSelectProject = (projectId: string | null) => {
+    if (projectId !== activeProjectId && currentRoute === 'capture' && !confirmLeaveCapture()) {
+      return;
+    }
     setActiveProjectId(projectId);
     storeProjectId(projectId);
   };
@@ -271,6 +294,24 @@ export function App() {
           setCaptureRequested(true);
         }
       : undefined;
+
+  const handleOpenExpense = useCallback(
+    (expenseId: string) => {
+      setFinanceTab('ledger');
+      setPendingExpenseId(expenseId);
+      setCurrentRoute('expenses');
+    },
+    [setCurrentRoute]
+  );
+
+  const handleOpenBudget = useCallback(() => {
+    setFinanceTab('budget');
+    setCurrentRoute('expenses');
+  }, [setCurrentRoute]);
+
+  const handleCaptureDirtyChange = useCallback((dirty: boolean) => {
+    captureDirtyRef.current = dirty;
+  }, []);
 
   // --- Render --------------------------------------------------------------
   if (!authChecked) {
@@ -306,7 +347,9 @@ export function App() {
     activeProject,
     onSelectProject: handleSelectProject,
     snapshot,
-    onAddExpense: handleAddExpense
+    onAddExpense: handleAddExpense,
+    onOpenBudget: handleOpenBudget,
+    confirmLeave: currentRoute === 'capture' ? confirmLeaveCapture : undefined
   };
 
   // Phone: a column -- header, content, floating tab bar (unchanged).
@@ -322,7 +365,7 @@ export function App() {
           to a 512px column on a 27" monitor -- the expense and report screens
           are desk work and want the room. Each route sets its own container,
           so Ghi Nhận can stay phone-shaped while Chi Phí goes wide. */}
-      <main className="flex-1 w-full pt-2 lg:pt-0">
+      <main className="flex-1 w-full">
         {currentRoute === 'capture' && (
           <CaptureRoute
             isOnline={isOnline}
@@ -333,10 +376,11 @@ export function App() {
               fetchEntries();
             }}
             onGoToProjects={() => setCurrentRoute('projects')}
+            onDirtyChange={handleCaptureDirtyChange}
           />
         )}
 
-        {currentRoute === 'diary' && !showDigest && (
+        {currentRoute === 'diary' && (
           <DiaryRoute
             entries={entries}
             profiles={profiles}
@@ -347,25 +391,7 @@ export function App() {
             onRefresh={fetchEntries}
             openEntryId={pendingEntryId}
             onOpenEntryHandled={() => setPendingEntryId(null)}
-            onOpenDigest={() => setShowDigest(true)}
           />
-        )}
-
-        {currentRoute === 'diary' && showDigest && (
-          <>
-            <button
-              onClick={() => setShowDigest(false)}
-              className="mx-4 lg:mx-5 mt-3 text-sm text-ink-soft hover:text-ink transition"
-            >
-              ← {t('Nhật ký')}
-            </button>
-            <DigestRoute
-              activeProject={activeProject}
-              profiles={profiles}
-              onRefresh={fetchEntries}
-              onOpenEntry={openEntryInDiary}
-            />
-          </>
         )}
 
         {currentRoute === 'expenses' && (
@@ -388,6 +414,7 @@ export function App() {
             activeProject={activeProject}
             profile={profile}
             onGoToProjects={() => setCurrentRoute('projects')}
+            onOpenExpense={handleOpenExpense}
           />
         )}
 
@@ -402,11 +429,7 @@ export function App() {
             onGoToProjects={() => setCurrentRoute('projects')}
             onNavigate={setCurrentRoute}
             onOpenEntry={openEntryInDiary}
-            onOpenExpense={(id) => {
-              setFinanceTab('ledger');
-              setPendingExpenseId(id);
-              setCurrentRoute('expenses');
-            }}
+            onOpenExpense={handleOpenExpense}
             onOpenFinance={(tab) => {
               setFinanceTab(tab);
               setCurrentRoute('expenses');

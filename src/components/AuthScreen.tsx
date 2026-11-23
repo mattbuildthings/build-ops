@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Lock, Mail, AlertCircle, HardHat, User as UserIcon } from 'lucide-react';
+import { Lock, Mail, AlertCircle, HardHat, User as UserIcon, UserPlus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/i18n';
+import { captureInviteTokenFromUrl } from '../lib/invites';
 import { Button } from './ui/Button';
 
 interface AuthScreenProps {
@@ -18,13 +19,14 @@ interface AuthScreenProps {
  */
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
   const { language, setLanguage, t } = useLanguage();
+  const [hasInvite] = useState<boolean>(() => Boolean(captureInviteTokenFromUrl()));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [mode, setMode] = useState<'login' | 'signup'>(() => (hasInvite ? 'signup' : 'login'));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,10 +63,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-paper">
-      <div className="w-full max-w-sm card p-6 space-y-5">
+    <div className="min-h-screen w-full flex items-center justify-center p-4 header-wash">
+      <div className="w-full max-w-sm bg-paper border border-border rounded-[20px] shadow-md p-6 space-y-5">
         <div className="flex justify-end">
-          <div className="inline-flex rounded-full border border-line overflow-hidden text-xs font-bold">
+          <div className="inline-flex rounded-full border border-border-strong bg-card overflow-hidden text-xs font-bold">
             <button
               type="button"
               onClick={() => setLanguage('en')}
@@ -89,7 +91,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
         </div>
 
         <div className="text-center space-y-2">
-          <div className="w-14 h-14 rounded-[14px] bg-accent text-accent-ink flex items-center justify-center mx-auto">
+          <div className="w-14 h-14 rounded-[16px] bg-cta text-cta-ink flex items-center justify-center mx-auto shadow-sm">
             <HardHat className="w-7 h-7" />
           </div>
           <div className="text-2xl font-bold tracking-tight text-ink flex items-center justify-center">
@@ -101,6 +103,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
           </h1>
           <p className="text-sm text-ink-soft">{t('auth.loginSubtitle')}</p>
         </div>
+
+        {hasInvite && (
+          <div className="p-3 rounded-[12px] bg-accent-soft border border-accent/30 flex items-start gap-2.5 text-xs text-ink">
+            <UserPlus className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+            <span>{t('Bạn được mời tham gia Build Ops. Tạo tài khoản (hoặc đăng nhập) để nhận quyền đã được phân công.')}</span>
+          </div>
+        )}
 
         {errorMsg && (
           <div className="p-3 rounded-[12px] bg-danger/12 border border-danger/40 flex items-start gap-2.5 text-sm text-danger">

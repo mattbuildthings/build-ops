@@ -95,22 +95,22 @@ export const FlagQuestion: React.FC<{
         role="radio"
         aria-checked={flagged}
         onClick={() => onChange(true)}
-        className={`min-h-[44px] rounded-[10px] border text-sm font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-          flagged ? 'bg-danger text-white border-danger' : 'bg-card text-ink-soft border-border-subtle hover:border-danger'
+        className={`min-h-[44px] px-2 py-2 rounded-[10px] border text-xs sm:text-sm font-bold leading-tight text-center flex items-center justify-center gap-1.5 transition cursor-pointer ${
+          flagged ? 'bg-danger text-white border-danger' : 'bg-paper text-ink-soft border-border-subtle hover:border-danger'
         }`}
       >
-        <Flag className="w-4 h-4" />{t('Có — gắn cờ')}
+        <Flag className="w-4 h-4 shrink-0" /><span>{t('Có — gắn cờ')}</span>
       </button>
       <button
         type="button"
         role="radio"
         aria-checked={!flagged}
         onClick={() => onChange(false)}
-        className={`min-h-[44px] rounded-[10px] border text-sm font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-          !flagged ? 'bg-accent text-accent-ink border-accent' : 'bg-card text-ink-soft border-border-subtle hover:border-accent'
+        className={`min-h-[44px] px-2 py-2 rounded-[10px] border text-xs sm:text-sm font-bold leading-tight text-center flex items-center justify-center gap-1.5 transition cursor-pointer ${
+          !flagged ? 'bg-accent text-accent-ink border-accent' : 'bg-paper text-ink-soft border-border-subtle hover:border-accent'
         }`}
       >
-        <Check className="w-4 h-4" />{t('Không')}
+        <Check className="w-4 h-4 shrink-0" /><span>{t('Không')}</span>
       </button>
     </div>
     <p className="text-xs text-ink-soft">

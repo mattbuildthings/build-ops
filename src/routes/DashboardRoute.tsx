@@ -95,10 +95,10 @@ const kindLabel = (kind: InboxItem['kind']): string =>
     inv: t('Hóa đơn'),
     draft: t('Nhật ký nháp')
   })[kind];
-const KIND_STYLE: Record<InboxItem['kind'], { chip: string; edge: string }> = {
-  todo: { chip: 'bg-danger-soft text-danger', edge: 'border-l-danger' },
-  inv: { chip: 'bg-warning-soft text-warning', edge: 'border-l-warning' },
-  draft: { chip: 'bg-info-soft text-info', edge: 'border-l-info' }
+const KIND_STYLE: Record<InboxItem['kind'], { chip: string }> = {
+  todo: { chip: 'bg-danger-soft text-danger' },
+  inv: { chip: 'bg-warning-soft text-warning' },
+  draft: { chip: 'bg-info-soft text-info' }
 };
 
 const ddmm = (d?: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '');
@@ -383,20 +383,24 @@ export const DashboardRoute: React.FC<DashboardRouteProps> = ({
       <li
         key={item.key}
         data-key={item.key}
-        className={`grid grid-cols-[28px_minmax(0,1fr)] lg:grid-cols-[28px_minmax(0,1fr)_auto] gap-x-3 gap-y-2 py-3 pr-3.5 border-b border-border last:border-b-0 ${
+        className={`grid ${
+          canDrag
+            ? 'grid-cols-[24px_minmax(0,1fr)] lg:grid-cols-[28px_minmax(0,1fr)_auto] pl-1.5'
+            : 'grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_auto] pl-3.5'
+        } gap-x-2.5 gap-y-2 py-3 pr-3.5 border-b border-border last:border-b-0 ${
           dragKey.current === item.key ? 'bg-accent-soft opacity-70' : ''
         }`}
       >
-        <span
-          onPointerDown={onHandleDown(item.key)}
-          className={`row-span-2 lg:row-span-1 border-l-4 ${item.priority ? 'border-l-danger' : st.edge} flex items-start justify-center pt-1 text-ink-faint ${
-            canDrag ? 'cursor-grab touch-none' : ''
-          }`}
-          aria-label={canDrag ? t('Kéo để sắp xếp') : undefined}
-          title={canDrag ? t('Kéo để sắp xếp') : undefined}
-        >
-          {canDrag && <GripVertical className="w-4 h-4" />}
-        </span>
+        {canDrag && (
+          <span
+            onPointerDown={onHandleDown(item.key)}
+            className="row-span-2 lg:row-span-1 flex items-start justify-center pt-1 text-ink-faint cursor-grab touch-none"
+            aria-label={t('Kéo để sắp xếp')}
+            title={t('Kéo để sắp xếp')}
+          >
+            <GripVertical className="w-4 h-4" />
+          </span>
+        )}
         <div className="min-w-0">
           <span className={`inline-block text-[10.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${st.chip}`}>
             {kindLabel(item.kind)}
@@ -407,8 +411,8 @@ export const DashboardRoute: React.FC<DashboardRouteProps> = ({
         <div className="flex flex-wrap gap-1.5 items-start lg:justify-end">
           {canWrite && (
             <label
-              className={`inline-flex items-center gap-1.5 text-xs font-semibold border rounded-[7px] px-2 py-1 cursor-pointer whitespace-nowrap ${
-                item.priority ? 'border-danger text-danger bg-danger-soft' : 'border-border-subtle text-ink-soft bg-card'
+              className={`inline-flex items-center gap-1.5 text-xs font-semibold border rounded-[8px] px-2 py-1.5 cursor-pointer whitespace-nowrap ${
+                item.priority ? 'border-danger text-danger bg-danger-soft' : 'border-border-subtle text-ink-soft bg-paper'
               }`}
             >
               <input
@@ -477,28 +481,30 @@ export const DashboardRoute: React.FC<DashboardRouteProps> = ({
   );
 
   return (
-    <div className="w-full max-w-lg mx-auto px-4 pt-3 pb-24 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10 space-y-4">
-      {/* Header: project switcher built in, plus the two report actions. */}
+    <div className="w-full max-w-lg mx-auto px-5 pt-5 pb-24 lg:max-w-[1180px] lg:mx-0 lg:px-5 lg:pt-5 lg:pb-10 space-y-4">
+      {/* Header: project switcher on desktop (mobile already pins it in Navbar), plus report actions. */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-ink tracking-tight">{t('Báo Cáo')}</h1>
-          <p className="text-sm text-ink-faint mt-0.5">
+          <h1 className="hidden lg:block text-xl font-bold text-ink tracking-tight">{t('Báo Cáo')}</h1>
+          <p className="text-xs lg:text-sm text-ink-faint lg:mt-0.5">
             {t('Tổng quan công trình')}
             {loadedAt && ` · ${t('cập nhật lúc')} ${loadedAt.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="dash-project" className="text-xs font-semibold text-ink-faint">{t('Công trình')}</label>
-          <select
-            id="dash-project"
-            value={activeProject.id}
-            onChange={(e) => onSelectProject(e.target.value || null)}
-            className="field px-3 py-2 text-sm font-bold max-w-[220px]"
-          >
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ''}{p.name}</option>
-            ))}
-          </select>
+          <div className="hidden lg:inline-flex items-center gap-2">
+            <label htmlFor="dash-project" className="text-xs font-semibold text-ink-faint">{t('Công trình')}</label>
+            <select
+              id="dash-project"
+              value={activeProject.id}
+              onChange={(e) => onSelectProject(e.target.value || null)}
+              className="field px-3 py-2 text-sm font-bold max-w-[220px]"
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ''}{p.name}</option>
+              ))}
+            </select>
+          </div>
           <Button variant="secondary" size="sm" onClick={() => setShowWeekly(true)}>{t('Báo cáo tuần')}</Button>
           <Button variant="secondary" size="sm" onClick={() => setShowExport(true)} icon={<Download className="w-4 h-4" />}>{t('Xuất dữ liệu')}</Button>
         </div>
@@ -760,12 +766,10 @@ const MiniKpi: React.FC<{ label: string; value: string; sub?: string; tone?: 'ne
   className = ''
 }) => (
   <div
-    className={`border border-border-subtle border-l-[3px] rounded-[9px] px-2.5 py-2 min-w-0 bg-card ${
-      tone === 'good' ? 'border-l-positive' : tone === 'crit' ? 'border-l-danger' : tone === 'info' ? 'border-l-info' : 'border-l-accent'
-    } ${className}`}
+    className={`border border-border rounded-[12px] px-3 py-2.5 min-w-0 bg-paper ${className}`}
   >
     <p className="text-[10.5px] uppercase tracking-[0.05em] text-ink-faint font-semibold truncate">{label}</p>
-    <p className={`font-mono font-bold text-[15px] mt-0.5 whitespace-nowrap ${tone === 'good' ? 'text-positive' : tone === 'crit' ? 'text-danger' : 'text-ink'}`}>{value}</p>
+    <p className={`font-mono font-bold text-[15px] mt-0.5 whitespace-nowrap ${tone === 'good' ? 'text-positive' : tone === 'crit' ? 'text-danger' : tone === 'info' ? 'text-info' : 'text-ink'}`}>{value}</p>
     {sub && <p className={`text-[11.5px] mt-0.5 ${tone === 'good' && sub.startsWith('✓') ? 'text-positive' : 'text-ink-faint'}`}>{sub}</p>}
   </div>
 );
