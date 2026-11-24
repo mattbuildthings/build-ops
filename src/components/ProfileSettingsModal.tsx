@@ -1,13 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Fingerprint, Lock, Trash2, User as UserIcon } from 'lucide-react';
+import { Check, Fingerprint, KeyRound, Lock, Trash2, User as UserIcon } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { UserProfile } from '../lib/types';
 import {
+  clearLocalQuickPin,
   deleteMyPasskey,
+  deleteMyPinDevice,
+  hasLocalQuickPin,
   isPlatformPasskeySupported,
   listMyPasskeys,
+  listMyPinDevices,
   registerPasskey,
-  type UserPasskey
+  setQuickPin,
+  type UserPasskey,
+  type UserPinDevice
 } from '../lib/passkeys';
 import { Dialog } from './ui/Dialog';
 import { Button } from './ui/Button';
@@ -48,11 +54,62 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   const [passkeyNotice, setPasskeyNotice] = useState<string | null>(null);
   const [passkeyError, setPasskeyError] = useState<string | null>(null);
 
+  const [pinDevices, setPinDevices] = useState<UserPinDevice[]>([]);
+  const [localPinActive, setLocalPinActive] = useState<boolean>(() => hasLocalQuickPin());
+  const [pinInput, setPinInput] = useState('');
+  const [pinConfirm, setPinConfirm] = useState('');
+  const [savingPin, setSavingPin] = useState(false);
+  const [pinNotice, setPinNotice] = useState<string | null>(null);
+  const [pinError, setPinError] = useState<string | null>(null);
+
   useEffect(() => {
     if (recoveryMode) return;
     void isPlatformPasskeySupported().then(setPasskeySupported);
     void listMyPasskeys().then(setPasskeys);
+    void listMyPinDevices().then(setPinDevices);
   }, [recoveryMode]);
+
+  const handleSavePin = async () => {
+    setPinError(null);
+    setPinNotice(null);
+    if (!/^\d{4}$/.test(pinInput)) {
+      setPinError(t('Mã PIN phải gồm đúng 4 chữ số.'));
+      return;
+    }
+    if (pinInput !== pinConfirm) {
+      setPinError(t('Mã PIN xác nhận không khớp.'));
+      return;
+    }
+    setSavingPin(true);
+    try {
+      await setQuickPin(pinInput);
+      setPinInput('');
+      setPinConfirm('');
+      setLocalPinActive(true);
+      setPinDevices(await listMyPinDevices());
+      setPinNotice(t('Đã bật mã PIN 4 số cho thiết bị này.'));
+    } catch (err: any) {
+      setPinError(err?.message || t('Không lưu được mã PIN.'));
+    } finally {
+      setSavingPin(false);
+    }
+  };
+
+  const handleRemovePinDevice = async (id: string) => {
+    setPinError(null);
+    setPinNotice(null);
+    try {
+      await deleteMyPinDevice(id);
+      const remaining = pinDevices.filter((d) => d.id !== id);
+      setPinDevices(remaining);
+      if (remaining.length === 0) {
+        clearLocalQuickPin();
+        setLocalPinActive(false);
+      }
+    } catch (err: any) {
+      setPinError(err?.message || t('Không xóa được thiết bị này.'));
+    }
+  };
 
   const handleAddPasskey = async () => {
     setAddingPasskey(true);
@@ -243,6 +300,93 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleRemovePasskey(pk.id)}
+                      className="p-1.5 rounded-[8px] text-ink-soft hover:text-danger hover:bg-danger-soft transition cursor-pointer shrink-0"
+                      title={t('Xóa')}
+                      aria-label={t('Xóa')}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {!recoveryMode && (
+          <section className="space-y-3 pt-4 border-t border-border">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-ink-soft">
+              <KeyRound className="w-4 h-4 text-accent" />
+              <span>{t('Mã PIN 4 số (dự phòng khi tay bẩn)')}</span>
+            </div>
+
+            <p className="text-xs text-ink-soft">
+              {t('Đăng nhập nhanh bằng 4 chữ số trên thiết bị này khi vân tay không nhận (tay ướt hoặc dính bụi công trình).')}
+            </p>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                label={t('Mã PIN mới (4 số)')}
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="••••"
+                className="font-mono tracking-widest text-center"
+              />
+              <Input
+                label={t('Nhập lại mã PIN')}
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={pinConfirm}
+                onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="••••"
+                className="font-mono tracking-widest text-center"
+              />
+            </div>
+
+            {pinError && <p className="text-xs text-danger">{pinError}</p>}
+            {pinNotice && (
+              <p className="text-xs text-positive flex items-center gap-1">
+                <Check className="w-3.5 h-3.5" />
+                <span>{pinNotice}</span>
+              </p>
+            )}
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleSavePin}
+              disabled={savingPin || pinInput.length !== 4 || pinConfirm.length !== 4}
+              icon={<KeyRound className="w-4 h-4 text-accent" />}
+            >
+              {savingPin
+                ? t('Đang lưu…')
+                : localPinActive
+                  ? t('Đổi mã PIN 4 số cho thiết bị này')
+                  : t('Bật mã PIN 4 số cho thiết bị này')}
+            </Button>
+
+            {pinDevices.length > 0 && (
+              <div className="space-y-1.5">
+                {pinDevices.map((d) => (
+                  <div
+                    key={d.id}
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-[10px] bg-card-alt border border-border text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-ink truncate">{d.device_name || t('Thiết bị đã đăng ký')}</p>
+                      <p className="text-ink-faint">
+                        {d.last_used_at
+                          ? `${t('Dùng gần nhất')}: ${new Date(d.last_used_at).toLocaleDateString(dateLocale())}`
+                          : `${t('Thêm ngày')}: ${new Date(d.created_at).toLocaleDateString(dateLocale())}`}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePinDevice(d.id)}
                       className="p-1.5 rounded-[8px] text-ink-soft hover:text-danger hover:bg-danger-soft transition cursor-pointer shrink-0"
                       title={t('Xóa')}
                       aria-label={t('Xóa')}

@@ -49,3 +49,32 @@ CREATE INDEX IF NOT EXISTS passkey_challenges_expires_idx
   ON public.passkey_challenges (expires_at);
 
 ALTER TABLE public.passkey_challenges ENABLE ROW LEVEL SECURITY;
+
+-- Device-bound 4-digit quick PIN (scrypt-hashed, rate-limited server-side).
+CREATE TABLE IF NOT EXISTS public.user_pin_devices (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id           UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  device_token_hash TEXT NOT NULL UNIQUE,
+  pin_salt          TEXT NOT NULL,
+  pin_hash          TEXT NOT NULL,
+  device_name       TEXT NOT NULL DEFAULT '',
+  failed_attempts   INT NOT NULL DEFAULT 0,
+  locked_until      TIMESTAMPTZ,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_used_at      TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS user_pin_devices_user_idx
+  ON public.user_pin_devices (user_id, created_at DESC);
+
+ALTER TABLE public.user_pin_devices ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "siteop_pin_devices_own_select" ON public.user_pin_devices;
+CREATE POLICY "siteop_pin_devices_own_select" ON public.user_pin_devices
+  FOR SELECT TO authenticated
+  USING (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "siteop_pin_devices_own_delete" ON public.user_pin_devices;
+CREATE POLICY "siteop_pin_devices_own_delete" ON public.user_pin_devices
+  FOR DELETE TO authenticated
+  USING (user_id = auth.uid());

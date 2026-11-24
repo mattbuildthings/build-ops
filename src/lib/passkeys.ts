@@ -181,3 +181,94 @@ export async function signInWithPasskey(): Promise<void> {
   });
   if (error) throw error;
 }
+
+// ---------------------------------------------------------------------------
+// Device-bound 4-digit Quick PIN (fallback for dirty/wet hands on site)
+// ---------------------------------------------------------------------------
+
+const PIN_DEVICE_TOKEN_KEY = 'siteop_pin_device_token_v1';
+
+export interface UserPinDevice {
+  id: string;
+  device_name: string;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+export function getLocalPinDeviceToken(): string | null {
+  try {
+    return localStorage.getItem(PIN_DEVICE_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function hasLocalQuickPin(): boolean {
+  return Boolean(getLocalPinDeviceToken());
+}
+
+export function clearLocalQuickPin(): void {
+  try {
+    localStorage.removeItem(PIN_DEVICE_TOKEN_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function listMyPinDevices(): Promise<UserPinDevice[]> {
+  const { data, error } = await supabase
+    .from('user_pin_devices')
+    .select('id, device_name, created_at, last_used_at')
+    .order('created_at', { ascending: false });
+  if (error) {
+    console.warn('Could not load PIN devices:', error);
+    return [];
+  }
+  return (data || []) as UserPinDevice[];
+}
+
+export async function deleteMyPinDevice(id: string): Promise<void> {
+  const { error } = await supabase.from('user_pin_devices').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function setQuickPin(pin: string, customDeviceName?: string): Promise<void> {
+  const existingToken = getLocalPinDeviceToken();
+  const res = await callPasskeyApi(
+    {
+      action: 'pin-set',
+      pin,
+      deviceName: customDeviceName?.trim() || guessDeviceName(),
+      replaceDeviceToken: existingToken || undefined
+    },
+    true
+  );
+  if (!res?.deviceToken) {
+    throw new Error('Could not activate 4-digit PIN on this device.');
+  }
+  try {
+    localStorage.setItem(PIN_DEVICE_TOKEN_KEY, res.deviceToken);
+  } catch {
+    throw new Error('Browser storage is blocked — cannot save PIN on this device.');
+  }
+}
+
+export async function signInWithQuickPin(pin: string): Promise<void> {
+  const deviceToken = getLocalPinDeviceToken();
+  if (!deviceToken) {
+    throw new Error('No 4-digit PIN configured on this device.');
+  }
+  const verified = await callPasskeyApi(
+    {
+      action: 'pin-login',
+      deviceToken,
+      pin
+    },
+    false
+  );
+  const { error } = await supabase.auth.verifyOtp({
+    token_hash: verified.tokenHash,
+    type: 'magiclink'
+  });
+  if (error) throw error;
+}

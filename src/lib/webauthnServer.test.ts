@@ -2,9 +2,11 @@ import crypto from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   generateChallenge,
+  hashPin,
   toBase64Url,
   verifyAssertionSignature,
-  verifyClientData
+  verifyClientData,
+  verifyPin
 } from './webauthnServer';
 
 describe('webauthnServer', () => {
@@ -58,5 +60,13 @@ describe('webauthnServer', () => {
         expectedRpId: rpId
       })
     ).toThrow(/invalid passkey signature/i);
+  });
+
+  it('hashes and verifies 4-digit PINs and rejects invalid formats', () => {
+    const { salt, hash } = hashPin('4829');
+    expect(verifyPin('4829', salt, hash)).toBe(true);
+    expect(verifyPin('0000', salt, hash)).toBe(false);
+    expect(verifyPin('482', salt, hash)).toBe(false);
+    expect(() => hashPin('12ab')).toThrow(/4 digits/i);
   });
 });

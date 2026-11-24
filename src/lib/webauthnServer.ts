@@ -114,3 +114,24 @@ export function verifyAssertionSignature(opts: {
 
   return { signCount: parsed.signCount };
 }
+
+export function hashDeviceToken(deviceToken: string): string {
+  return crypto.createHash('sha256').update(deviceToken).digest('hex');
+}
+
+export function hashPin(pin: string): { salt: string; hash: string } {
+  if (!/^\d{4}$/.test(pin)) {
+    throw new Error('PIN must be exactly 4 digits');
+  }
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(pin, salt, 32).toString('hex');
+  return { salt, hash: derived };
+}
+
+export function verifyPin(pin: string, salt: string, expectedHashHex: string): boolean {
+  if (!/^\d{4}$/.test(pin) || !salt || !expectedHashHex) return false;
+  const derived = crypto.scryptSync(pin, salt, 32);
+  const expected = Buffer.from(expectedHashHex, 'hex');
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}

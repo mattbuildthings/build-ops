@@ -5,9 +5,12 @@ import { readAccessToken, requireUser } from '../src/lib/serverSupabase.js';
 import {
   fromBase64Url,
   generateChallenge,
+  hashDeviceToken,
+  hashPin,
   parseAuthData,
   verifyAssertionSignature,
   verifyClientData,
+  verifyPin,
   verifyRpIdHash
 } from '../src/lib/webauthnServer.js';
 
@@ -247,6 +250,121 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const email = userRes?.user?.email;
       if (userErr || !email) {
         return res.status(401).json({ error: 'Account associated with this passkey no longer exists.' });
+      }
+
+      const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
+        type: 'magiclink',
+        email
+      });
+
+      const tokenHash = linkData?.properties?.hashed_token;
+      if (linkErr || !tokenHash) {
+        return res.status(500).json({ error: linkErr?.message || 'Could not issue sign-in session.' });
+      }
+
+      return res.status(200).json({ tokenHash, email });
+    }
+
+    if (action === 'pin-set') {
+      const auth = await requireUser(readAccessToken(req));
+      if (!auth) {
+        return res.status(401).json({ error: 'Sign-in required' });
+      }
+
+      const { pin, deviceName, replaceDeviceToken } = req.body || {};
+      if (typeof pin !== 'string' || !/^\d{4}$/.test(pin)) {
+        return res.status(400).json({ error: 'PIN must be exactly 4 digits.' });
+      }
+
+      // If this device already had a PIN registered, replace it cleanly.
+      if (typeof replaceDeviceToken === 'string' && replaceDeviceToken.length >= 16) {
+        await admin
+          .from('user_pin_devices')
+          .delete()
+          .eq('user_id', auth.userId)
+          .eq('device_token_hash', hashDeviceToken(replaceDeviceToken));
+      }
+
+      const deviceToken = crypto.randomBytes(32).toString('base64url');
+      const { salt, hash } = hashPin(pin);
+
+      const { error: insertErr } = await admin.from('user_pin_devices').insert({
+        user_id: auth.userId,
+        device_token_hash: hashDeviceToken(deviceToken),
+        pin_salt: salt,
+        pin_hash: hash,
+        device_name: typeof deviceName === 'string' ? deviceName.slice(0, 80) : ''
+      });
+
+      if (insertErr) {
+        return res.status(500).json({ error: insertErr.message || 'Could not save 4-digit PIN.' });
+      }
+
+      return res.status(200).json({ deviceToken });
+    }
+
+    if (action === 'pin-login') {
+      const { deviceToken, pin } = req.body || {};
+      if (typeof deviceToken !== 'string' || typeof pin !== 'string' || !/^\d{4}$/.test(pin)) {
+        return res.status(400).json({ error: 'Invalid PIN request.' });
+      }
+
+      const tokenHashKey = hashDeviceToken(deviceToken);
+      const { data: row, error: rowErr } = await admin
+        .from('user_pin_devices')
+        .select('*')
+        .eq('device_token_hash', tokenHashKey)
+        .maybeSingle();
+
+      if (rowErr || !row) {
+        return res.status(401).json({ error: 'PIN is not active on this device. Sign in with password to set it up.' });
+      }
+
+      const nowMs = Date.now();
+      if (row.locked_until && new Date(row.locked_until).getTime() > nowMs) {
+        const minsLeft = Math.max(1, Math.ceil((new Date(row.locked_until).getTime() - nowMs) / 60_000));
+        return res.status(429).json({
+          error: `Too many wrong PIN attempts. Try again in ${minsLeft} min or sign in with password.`
+        });
+      }
+
+      const ok = verifyPin(pin, row.pin_salt, row.pin_hash);
+      if (!ok) {
+        const nextFails = (Number(row.failed_attempts) || 0) + 1;
+        const maxAttempts = 5;
+        const lockUntil =
+          nextFails >= maxAttempts ? new Date(nowMs + 15 * 60_000).toISOString() : null;
+        await admin
+          .from('user_pin_devices')
+          .update({
+            failed_attempts: lockUntil ? 0 : nextFails,
+            locked_until: lockUntil
+          })
+          .eq('id', row.id);
+
+        if (lockUntil) {
+          return res.status(429).json({
+            error: 'Too many wrong PIN attempts. Locked for 15 minutes — sign in with password instead.'
+          });
+        }
+        return res.status(401).json({
+          error: `Incorrect PIN (${maxAttempts - nextFails} attempts left).`
+        });
+      }
+
+      await admin
+        .from('user_pin_devices')
+        .update({
+          failed_attempts: 0,
+          locked_until: null,
+          last_used_at: new Date().toISOString()
+        })
+        .eq('id', row.id);
+
+      const { data: userRes, error: userErr } = await admin.auth.admin.getUserById(row.user_id);
+      const email = userRes?.user?.email;
+      if (userErr || !email) {
+        return res.status(401).json({ error: 'Account no longer exists.' });
       }
 
       const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
