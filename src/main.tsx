@@ -4,6 +4,7 @@ import App from './App';
 import { LanguageProvider, t } from './lib/i18n';
 import { Button } from './components/ui/Button';
 import { UpdatePrompt } from './components/UpdatePrompt';
+import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import './index.css';
 
@@ -60,6 +61,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             state -- including the sign-in screen, where a stale bundle is just
             as much of a problem. */}
         <UpdatePrompt />
+        <Analytics />
         <SpeedInsights />
       </LanguageProvider>
     </ErrorBoundary>
