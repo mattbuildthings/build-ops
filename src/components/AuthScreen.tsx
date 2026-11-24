@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { Lock, Mail, AlertCircle, HardHat, User as UserIcon, UserPlus } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Lock, Mail, AlertCircle, HardHat, User as UserIcon, UserPlus, Fingerprint } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/i18n';
 import { captureInviteTokenFromUrl } from '../lib/invites';
+import { isPlatformPasskeySupported, signInWithPasskey } from '../lib/passkeys';
 import { Button } from './ui/Button';
 
 interface AuthScreenProps {
@@ -24,9 +25,33 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [loading, setLoading] = useState(false);
+  const [passkeySupported, setPasskeySupported] = useState(false);
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>(() => (hasInvite ? 'signup' : 'login'));
+
+  useEffect(() => {
+    void isPlatformPasskeySupported().then(setPasskeySupported);
+  }, []);
+
+  const handlePasskeyLogin = async () => {
+    setPasskeyLoading(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      await signInWithPasskey();
+      onSuccess();
+    } catch (err: any) {
+      if (err?.name === 'NotAllowedError') {
+        setErrorMsg(t('Đã hủy xác thực sinh trắc học.'));
+      } else {
+        setErrorMsg(err?.message || t('Đăng nhập bằng vân tay / Face ID thất bại.'));
+      }
+    } finally {
+      setPasskeyLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -220,7 +245,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
             type="submit"
             variant="accent"
             size="lg"
-            disabled={loading}
+            disabled={loading || passkeyLoading}
             className="w-full"
             icon={loading ? <span className="inline-block w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" /> : undefined}
           >
@@ -233,6 +258,33 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
                   : t('auth.submitSignup')}
           </Button>
         </form>
+
+        {mode === 'login' && passkeySupported && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 text-xs text-ink-faint">
+              <span className="flex-1 h-px bg-border" />
+              <span>{t('hoặc')}</span>
+              <span className="flex-1 h-px bg-border" />
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              disabled={loading || passkeyLoading}
+              onClick={handlePasskeyLogin}
+              className="w-full"
+              icon={
+                passkeyLoading ? (
+                  <span className="inline-block w-5 h-5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Fingerprint className="w-5 h-5 text-accent" />
+                )
+              }
+            >
+              {passkeyLoading ? t('Đang xác thực…') : t('Đăng nhập bằng vân tay / Face ID')}
+            </Button>
+          </div>
+        )}
 
         <div className="text-center">
           <button
