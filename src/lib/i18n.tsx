@@ -1074,6 +1074,7 @@ const translations: Record<Language, Record<string, string>> = {
     'Đang có bản ghi âm nhật ký chưa lưu. Chuyển sang chế độ Họp?': 'You have an unsaved site log recording. Switch to Meeting mode?',
     'Họp': 'Meeting',
     'Toàn văn cuộc họp': 'Full Meeting Transcript',
+    'Đã đạt giới hạn 5 phút cho mỗi bản ghi âm.': 'Reached the 5-minute limit for a single voice log.',
   },
   vi: {
     'auth.brandTagline': 'buildops',

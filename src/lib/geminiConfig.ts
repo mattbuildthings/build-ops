@@ -177,6 +177,13 @@ export const MAX_AUDIO_BASE64_CHARS = 3_500_000;
 export const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
 
 /**
+ * Tighter audio ceiling for regular (non-admin) users: 5MB (~20 min at 32kbps,
+ * though the UI auto-stops regular site logs at 5 min). Prevents a foreman's
+ * pocket recording from burning paid API credits.
+ */
+export const MAX_USER_AUDIO_BYTES = 5 * 1024 * 1024;
+
+/**
  * Ceiling on the inline image accepted by /api/ocr, in base64 characters.
  *
  * ~14M base64 characters is ~10MB of image bytes, which is Gemini's inline
@@ -193,10 +200,16 @@ export const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
  */
 export const MAX_IMAGE_BASE64_CHARS = 14_000_000;
 
-/** Per-user, per-route, per-day call ceiling. Enforced in the database so it
- *  survives across serverless invocations. At ~$0.003 a log this caps a single
- *  runaway client at cents rather than an open-ended bill. */
+/** Per-admin, per-route, per-day call ceiling (enforced in Supabase). */
 export const AI_DAILY_CALL_LIMIT = Number(process.env.AI_DAILY_CALL_LIMIT) || 200;
+
+/**
+ * Tighter per-user (non-admin), per-route, per-day call ceiling.
+ * 30 calls/route/day is plenty for a busy site foreman (30 logs + 30 receipts)
+ * while capping daily Gemini Flash spend to pennies per user. Overridable via
+ * the AI_USER_DAILY_CALL_LIMIT env var on Vercel without a deploy.
+ */
+export const AI_USER_DAILY_CALL_LIMIT = Number(process.env.AI_USER_DAILY_CALL_LIMIT) || 30;
 
 /** Retry only on transport/capacity failures, never on a 4xx we caused. */
 export function isRetryableGeminiError(err: unknown): boolean {

@@ -2,10 +2,11 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { formatGeminiRouteError, generateWithLimits } from '../src/lib/geminiCall.js';
 import {
   AI_DAILY_CALL_LIMIT,
+  AI_USER_DAILY_CALL_LIMIT,
   MAX_IMAGE_BASE64_CHARS,
   MAX_OUTPUT_TOKENS
 } from '../src/lib/geminiConfig.js';
-import { bumpAiUsage, readAccessToken, requireUser } from '../src/lib/serverSupabase.js';
+import { bumpAiUsage, getUserRole, readAccessToken, requireUser } from '../src/lib/serverSupabase.js';
 import {
   sanitizeCategory,
   sanitizePaymentMethod,
@@ -97,13 +98,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(401).json({ error: 'Sign-in required', code: 'unauthenticated' });
   }
 
-  const usage = await bumpAiUsage(auth.client, 'ocr', AI_DAILY_CALL_LIMIT);
+  const role = await getUserRole(auth.client, auth.userId);
+  if (role !== 'admin' && role !== 'user') {
+    return res.status(403).json({ error: 'View-only accounts cannot use AI OCR', code: 'forbidden' });
+  }
+
+  const dailyLimit = role === 'admin' ? AI_DAILY_CALL_LIMIT : AI_USER_DAILY_CALL_LIMIT;
+  const usage = await bumpAiUsage(auth.client, 'ocr', dailyLimit);
   if (!usage.allowed) {
     return res.status(429).json({
       error: 'Daily AI limit reached for this account',
       code: 'daily_limit_reached',
       calls: usage.calls,
-      limit: AI_DAILY_CALL_LIMIT
+      limit: dailyLimit
     });
   }
 

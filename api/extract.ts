@@ -2,11 +2,12 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { formatGeminiRouteError, generateWithLimits } from '../src/lib/geminiCall.js';
 import {
   AI_DAILY_CALL_LIMIT,
+  AI_USER_DAILY_CALL_LIMIT,
   MAX_MEETING_TRANSCRIPT_CHARS,
   MAX_OUTPUT_TOKENS,
   MAX_TRANSCRIPT_CHARS
 } from '../src/lib/geminiConfig.js';
-import { bumpAiUsage, readAccessToken, requireUser } from '../src/lib/serverSupabase.js';
+import { bumpAiUsage, getUserRole, readAccessToken, requireUser } from '../src/lib/serverSupabase.js';
 import {
   buildExtractionPrompt,
   buildMeetingExtractionPrompt,
@@ -30,19 +31,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(401).json({ error: 'Sign-in required', code: 'unauthenticated' });
   }
 
-  const usage = await bumpAiUsage(auth.client, 'extract', AI_DAILY_CALL_LIMIT);
+  const role = await getUserRole(auth.client, auth.userId);
+  if (role !== 'admin' && role !== 'user') {
+    return res.status(403).json({ error: 'View-only accounts cannot use AI extraction', code: 'forbidden' });
+  }
+
+  const { transcription, entryId, mode = 'diary', meetingTitle, durationMinutes } = req.body || {};
+  const isMeeting = mode === 'meeting';
+
+  if (isMeeting && role !== 'admin') {
+    return res.status(403).json({
+      error: 'Extended meeting note extraction is restricted to admins',
+      code: 'admin_only'
+    });
+  }
+
+  const dailyLimit = role === 'admin' ? AI_DAILY_CALL_LIMIT : AI_USER_DAILY_CALL_LIMIT;
+  const usage = await bumpAiUsage(auth.client, 'extract', dailyLimit);
   if (!usage.allowed) {
     return res.status(429).json({
       error: 'Daily AI limit reached for this account',
       code: 'daily_limit_reached',
       calls: usage.calls,
-      limit: AI_DAILY_CALL_LIMIT
+      limit: dailyLimit
     });
   }
 
   try {
-    const { transcription, entryId, mode = 'diary', meetingTitle, durationMinutes } = req.body || {};
-    const isMeeting = mode === 'meeting';
     const maxChars = isMeeting ? MAX_MEETING_TRANSCRIPT_CHARS : MAX_TRANSCRIPT_CHARS;
 
     if (!transcription) {

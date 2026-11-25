@@ -44,6 +44,8 @@ export function readAccessToken(req: { body?: any; headers?: Record<string, any>
   return null;
 }
 
+export type ServerUserRole = 'admin' | 'user' | 'guest' | 'pending';
+
 /**
  * Resolves the caller to a real Supabase user, or null.
  *
@@ -65,6 +67,20 @@ export async function requireUser(
   if (error || !data?.user) return null;
 
   return { client, userId: data.user.id };
+}
+
+/** Reads the authenticated user's role from user_profiles (defaults to 'guest' on missing row). */
+export async function getUserRole(client: SupabaseClient, userId: string): Promise<ServerUserRole> {
+  const { data, error } = await client
+    .from('user_profiles')
+    .select('role')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error || !data?.role) return 'guest';
+  const r = String(data.role);
+  if (r === 'admin' || r === 'user' || r === 'guest' || r === 'pending') return r;
+  return 'guest';
 }
 
 /**

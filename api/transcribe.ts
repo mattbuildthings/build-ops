@@ -2,11 +2,13 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { formatGeminiRouteError, generateWithLimits } from '../src/lib/geminiCall.js';
 import {
   AI_DAILY_CALL_LIMIT,
+  AI_USER_DAILY_CALL_LIMIT,
   MAX_AUDIO_BASE64_CHARS,
   MAX_AUDIO_BYTES,
-  MAX_OUTPUT_TOKENS
+  MAX_OUTPUT_TOKENS,
+  MAX_USER_AUDIO_BYTES
 } from '../src/lib/geminiConfig.js';
-import { bumpAiUsage, readAccessToken, requireUser } from '../src/lib/serverSupabase.js';
+import { bumpAiUsage, getUserRole, readAccessToken, requireUser } from '../src/lib/serverSupabase.js';
 import { resolveAudioMime } from '../src/lib/audioMime.js';
 import {
   buildTranscribeAndExtractPrompt,
@@ -30,18 +32,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(401).json({ error: 'Sign-in required', code: 'unauthenticated' });
   }
 
-  const usage = await bumpAiUsage(auth.client, 'transcribe', AI_DAILY_CALL_LIMIT);
+  const role = await getUserRole(auth.client, auth.userId);
+  if (role !== 'admin' && role !== 'user') {
+    return res.status(403).json({ error: 'View-only accounts cannot use AI transcription', code: 'forbidden' });
+  }
+
+  const { audioBase64, audioPath, mimeType, entryId, extract = false, meeting = false } = req.body || {};
+
+  // Extended meeting recording / chunked transcription is admin-only to protect API credits.
+  if (meeting && role !== 'admin') {
+    return res.status(403).json({
+      error: 'Extended meeting recording is restricted to admins',
+      code: 'admin_only'
+    });
+  }
+
+  const dailyLimit = role === 'admin' ? AI_DAILY_CALL_LIMIT : AI_USER_DAILY_CALL_LIMIT;
+  const usage = await bumpAiUsage(auth.client, 'transcribe', dailyLimit);
   if (!usage.allowed) {
     return res.status(429).json({
       error: 'Daily AI limit reached for this account',
       code: 'daily_limit_reached',
       calls: usage.calls,
-      limit: AI_DAILY_CALL_LIMIT
+      limit: dailyLimit
     });
   }
 
   try {
-    const { audioBase64, audioPath, mimeType, entryId, extract = false } = req.body || {};
+    const maxAudioBytes = role === 'admin' ? MAX_AUDIO_BYTES : MAX_USER_AUDIO_BYTES;
     let cleanMimeType: string;
     let cleanBase64: string;
 
@@ -61,7 +79,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (file.size === 0) {
         return res.status(400).json({ error: 'Uploaded recording is empty', code: 'audio_empty' });
       }
-      if (file.size > MAX_AUDIO_BYTES) {
+      if (file.size > maxAudioBytes) {
         return res.status(413).json({ error: 'Recording too large to transcribe', code: 'audio_too_large' });
       }
       const audioBuffer = Buffer.from(await file.arrayBuffer());
