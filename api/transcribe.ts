@@ -182,7 +182,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    // Legacy transcribe-only path (kept for backwards compatibility).
+    // Transcribe-only path: used by 5-minute rolling meeting chunks (meeting=true)
+    // and legacy transcribe-only callers.
+    const isMeetingChunk = Boolean(req.body?.meeting);
+    const transcribePrompt = isMeetingChunk
+      ? `Bạn là thư ký cuộc họp công trình xây dựng (construction meeting transcriber).
+Hãy nghe đoạn ghi âm cuộc họp này và chép nguyên văn (verbatim) toàn bộ lời nói bằng ĐÚNG NGÔN NGỮ GỐC mà người nói sử dụng.
+TUYỆT ĐỐI KHÔNG DỊCH (DO NOT TRANSLATE): tiếng Anh giữ nguyên tiếng Anh, tiếng Việt giữ nguyên tiếng Việt, pha trộn nhiều ngôn ngữ thì giữ nguyên.
+Xuống dòng khi đổi người nói (nếu nghe rõ tên người nói thì ghi ngắn gọn đầu dòng, nếu không rõ thì chỉ xuống dòng). Giữ nguyên mọi số liệu, ngày tháng, tên vật tư, tên nhà thầu.
+Nếu đoạn ghi âm hoàn toàn im lặng hoặc chỉ có tiếng ồn nền không có lời nói, chỉ trả về chuỗi rỗng. Không thêm lời bình luận hay mở đầu.`
+      : `Bạn là trợ lý ghi nhận nhật ký công trình xây dựng (construction site assistant).
+Hãy nghe đoạn âm thanh này và chép nguyên văn (verbatim) thành văn bản bằng ĐÚNG NGÔN NGỮ GỐC người nói sử dụng.
+TUYỆT ĐỐI KHÔNG DỊCH (DO NOT TRANSLATE): tiếng Anh giữ nguyên tiếng Anh, tiếng Việt giữ nguyên tiếng Việt, nói pha trộn thì giữ nguyên.
+Không thêm nhận xét, chỉ trả về đúng văn bản ghi âm.`;
+
     const result = await generateWithLimits(
       apiKey,
       [
@@ -193,13 +206,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           }
         },
         {
-          text: `Bạn là trợ lý ghi nhận nhật ký công trình xây dựng (construction site assistant).
-Hãy nghe đoạn âm thanh này và chép nguyên văn (verbatim) thành văn bản bằng ĐÚNG NGÔN NGỮ GỐC người nói sử dụng.
-TUYỆT ĐỐI KHÔNG DỊCH (DO NOT TRANSLATE): tiếng Anh giữ nguyên tiếng Anh, tiếng Việt giữ nguyên tiếng Việt, nói pha trộn thì giữ nguyên.
-Không thêm nhận xét, chỉ trả về đúng văn bản ghi âm.`
+          text: transcribePrompt
         }
       ],
-      { maxOutputTokens: MAX_OUTPUT_TOKENS.transcribe, label: 'transcribe' }
+      { maxOutputTokens: MAX_OUTPUT_TOKENS.transcribe, label: isMeetingChunk ? 'transcribe-chunk' : 'transcribe' }
     );
 
     let transcriptionText = result.text.trim();

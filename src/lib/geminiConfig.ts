@@ -123,11 +123,14 @@ export const GEMINI_RETRY_DELAY_MS = 1_500;
  * headroom: extraction JSON ran ~500 tokens, a transcript ~400, a digest ~600.
  */
 export const MAX_OUTPUT_TOKENS = {
-  transcribe: 2_048,
+  transcribe: 4_096,
   extract: 2_048,
   // Single-call audio -> transcript + structured extraction JSON. Gives plenty
   // of room for multi-minute memos plus all extracted arrays without truncating.
   transcribeAndExtract: 4_096,
+  // Long-form meeting summary (attendees, key points, decisions, action items,
+  // open questions + diary fields) for 60-90 minute meetings.
+  meetingNotes: 4_096,
   digest: 2_048,
   // Invoice OCR returns one flat expense object -- far smaller than a site-log
   // extraction. Measured against the sample receipts at ~250 tokens.
@@ -141,6 +144,13 @@ export const MAX_OUTPUT_TOKENS = {
  * spoken site log (the live ones run 200-400 characters).
  */
 export const MAX_TRANSCRIPT_CHARS = 12_000;
+
+/**
+ * Upper bound for 60-90+ minute meeting transcripts sent to /api/extract with
+ * `mode: 'meeting'`. 90 minutes of fast continuous speech is ~18k-22k words
+ * (~110k-140k chars), well within Gemini Flash's 1M-token context window.
+ */
+export const MAX_MEETING_TRANSCRIPT_CHARS = 180_000;
 
 /**
  * Ceiling on INLINE audio accepted by /api/transcribe, in base64 characters.

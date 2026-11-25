@@ -89,6 +89,69 @@ ${EXTRACTION_JSON_FIELDS}
 }`;
 }
 
+/**
+ * Structured meeting-notes prompt for 60-90 minute site/coordination meetings.
+ * Preserves the meeting's original language (never translates) and outputs
+ * structured minutes (`meeting_notes`) alongside standard diary fields so the
+ * saved entry integrates seamlessly into Diary, To-Do Inbox, and PDF Export.
+ */
+export function buildMeetingExtractionPrompt(
+  transcription: string,
+  opts?: { meetingTitle?: string; durationMinutes?: number }
+): string {
+  const metaLines: string[] = [];
+  if (opts?.meetingTitle?.trim()) metaLines.push(`TIÊU ĐỀ CUỘC HỌP: "${opts.meetingTitle.trim()}"`);
+  if (opts?.durationMinutes && opts.durationMinutes > 0) {
+    metaLines.push(`THỜI LƯỢNG: ~${Math.round(opts.durationMinutes)} phút`);
+  }
+
+  return `Bạn là thư ký cuộc họp chuyên nghiệp cho dự án xây dựng (construction project meeting note taker).
+Hãy đọc toàn bộ bản ghi chép cuộc họp sau và tổng hợp thành biên bản cuộc họp cấu trúc JSON rõ ràng, dễ hành động:
+
+${metaLines.length > 0 ? metaLines.join('\n') + '\n\n' : ''}BẢN GHI CHÉP CUỘC HỌP:
+"${transcription}"
+
+NGÔN NGỮ: GIỮ NGUYÊN NGÔN NGỮ GỐC của cuộc họp cho toàn bộ nội dung trích xuất (title, attendees, key_points, decisions, action_items, open_questions, summary_bullet, materials, labor, delays). TUYỆT ĐỐI KHÔNG DỊCH (DO NOT TRANSLATE): nếu cuộc họp dùng tiếng Anh thì viết bằng tiếng Anh; dùng tiếng Việt thì viết bằng tiếng Việt; pha trộn hai ngôn ngữ thì giữ nguyên tự nhiên. Riêng trường "category" chọn đúng tên trong danh sách bên dưới.
+
+HẠNG MỤC ("category"): chọn ĐÚNG MỘT tên trong danh sách sau, chép nguyên văn:
+${diaryCategoryPromptLines()}
+
+QUY TẮC TỔNG HỢP:
+- "key_points": các ý chính / chủ đề thảo luận quan trọng (ngắn gọn, súc tích, tối đa ~12 ý).
+- "decisions": các quyết định đã thống nhất trong cuộc họp.
+- "action_items": mọi đầu việc cần làm sau họp kèm người phụ trách ("owner") và hạn ("due") nếu được nhắc tới.
+- "open_questions": vấn đề chưa chốt, rủi ro, hoặc câu hỏi cần xác nhận thêm.
+- "attendees": tên/vai trò những người tham gia hoặc được nhắc tên trong họp.
+- Nếu có mục nào không được nhắc tới, trả về mảng rỗng [] — đừng bịa thêm.
+- Đặt "is_flagged": true nếu có vấn đề khẩn, chậm tiến độ, thiếu vật tư, rủi ro an toàn, hoặc quyết định chờ chủ đầu tư duyệt.
+
+YÊU CẦU TRẢ VỀ JSON THUẦN TÚY (không kèm markdown):
+{
+  "category": "Một tên trong danh sách HẠNG MỤC ở trên",
+  "summary_bullet": "Tóm tắt 1-2 câu về mục đích và kết quả chính của cuộc họp",
+  "meeting_notes": {
+    "title": "Tiêu đề ngắn gọn cho cuộc họp",
+    "attendees": ["Tên / vai trò"],
+    "key_points": ["Ý chính 1", "Ý chính 2"],
+    "decisions": ["Quyết định đã chốt"],
+    "action_items": [
+      { "task": "Đầu việc cụ thể", "owner": "Người phụ trách (nếu có)", "due": "Hạn hoàn thành (nếu có)" }
+    ],
+    "open_questions": ["Vấn đề còn bỏ ngỏ / rủi ro"]
+  },
+  "materials": [
+    { "item": "Tên vật tư", "quantity": "Số lượng", "unit": "Đơn vị", "note": "Ghi chú" }
+  ],
+  "labor": [
+    { "role": "Vị trí thợ", "count": 1, "hours": "Thời gian", "note": "Ghi chú" }
+  ],
+  "delays": [
+    { "cause": "Nguyên nhân chậm trễ / sự cố", "duration": "Thời gian", "note": "Ghi chú" }
+  ],
+  "is_flagged": false
+}`;
+}
+
 export function removeVietnameseDiacritics(str: string): string {
   if (!str) return '';
   return str
@@ -143,9 +206,14 @@ export function parseJsonObject(rawText: string): Record<string, any> {
   return parsed as Record<string, any>;
 }
 
+function cleanStringArray(val: unknown): string[] {
+  if (!Array.isArray(val)) return [];
+  return val.map((v) => String(v ?? '').trim()).filter(Boolean);
+}
+
 /**
- * Normalizes extracted fields (fixed category list, safe arrays) and applies
- * the deterministic Vietnamese trigger-word flag check.
+ * Normalizes extracted fields (fixed category list, safe arrays, optional
+ * meeting_notes) and applies the deterministic Vietnamese trigger-word flag check.
  */
 export function finalizeExtractedData(
   raw: Record<string, any>,
@@ -163,6 +231,31 @@ export function finalizeExtractedData(
     labor: Array.isArray(rest.labor) ? rest.labor : [],
     summary_bullet: typeof rest.summary_bullet === 'string' ? rest.summary_bullet : ''
   };
+
+  if (rest.meeting_notes && typeof rest.meeting_notes === 'object' && !Array.isArray(rest.meeting_notes)) {
+    const mn = rest.meeting_notes as Record<string, any>;
+    const rawActions = Array.isArray(mn.action_items) ? mn.action_items : [];
+    extractedData.meeting_notes = {
+      ...(typeof mn.title === 'string' && mn.title.trim() ? { title: mn.title.trim() } : {}),
+      ...(typeof mn.duration_minutes === 'number' && Number.isFinite(mn.duration_minutes)
+        ? { duration_minutes: Math.round(mn.duration_minutes) }
+        : {}),
+      ...(typeof mn.segment_count === 'number' && Number.isFinite(mn.segment_count)
+        ? { segment_count: Math.round(mn.segment_count) }
+        : {}),
+      attendees: cleanStringArray(mn.attendees),
+      key_points: cleanStringArray(mn.key_points),
+      decisions: cleanStringArray(mn.decisions),
+      action_items: rawActions
+        .map((a: any) => ({
+          task: String(a?.task ?? '').trim(),
+          owner: String(a?.owner ?? '').trim() || undefined,
+          due: String(a?.due ?? '').trim() || undefined
+        }))
+        .filter((a: any) => Boolean(a.task)),
+      open_questions: cleanStringArray(mn.open_questions)
+    };
+  }
 
   const triggerCheck = checkTriggerWords(transcription);
   let isFlagged = false;

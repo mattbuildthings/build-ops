@@ -45,6 +45,7 @@ import { processAudioWithGemini } from '../lib/geminiFallback';
 import { removeFromOfflineQueue } from '../lib/offlineDb';
 import { canDeleteEntry, canEditEntry, canUnlockEntry, displayName, isEntryLocked } from '../lib/session';
 import { ExtractionEditor, FlagQuestion } from '../components/ExtractionEditor';
+import { MeetingNotesView } from '../components/MeetingNotesView';
 import { addEntryToInbox, fetchTodoForEntry } from '../lib/inboxData';
 import { extractFromText } from '../lib/geminiFallback';
 import type { TodoItem } from '../lib/types';
@@ -1201,6 +1202,12 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                             {meta.log_number}
                           </span>
                         )}
+                        {entry.extracted_data?.meeting_notes && (
+                          <Badge tone="info" className="gap-1 !h-auto !px-2 !py-0.5 !normal-case !tracking-normal shrink-0">
+                            <Users className="w-3 h-3" />
+                            <span>{t('Họp')}</span>
+                          </Badge>
+                        )}
                         <span className="text-sm text-ink-soft truncate">
                           {new Date(entry.created_at).toLocaleTimeString(dateLocale(), {
                             hour: '2-digit',
@@ -1752,6 +1759,17 @@ export const DiaryRoute: React.FC<DiaryRouteProps> = ({
                           </ul>
                         </div>
                       )}
+
+                    {activeEntry.extracted_data.meeting_notes && (
+                      <div className="p-3 rounded-[12px] bg-paper border border-border">
+                        <MeetingNotesView
+                          notes={activeEntry.extracted_data.meeting_notes}
+                          summary={activeEntry.extracted_data.summary_bullet || activeEntry.extracted_data.summary_vi}
+                          projectName={project?.name}
+                          workDate={meta?.work_date || undefined}
+                        />
+                      </div>
+                    )}
 
                     {(activeEntry.extracted_data.quantities?.length || 0) > 0 && (
                       <div className="text-sm space-y-1">

@@ -66,6 +66,43 @@ export async function printDiaryReport(
 
       const sections: string[] = [];
 
+      if (ext.meeting_notes) {
+        const mn = ext.meeting_notes;
+        const mnTitle = mn.title
+          ? `<p class="summary">${esc(mn.title)}${mn.duration_minutes ? ` (~${mn.duration_minutes} ${esc(t('phút'))})` : ''}</p>`
+          : '';
+        if (mnTitle) sections.push(mnTitle);
+        if (mn.attendees && mn.attendees.length > 0) {
+          sections.push(
+            `<div class="sub"><h4>${esc(t('Thành phần tham dự'))}</h4><p class="notes">${esc(mn.attendees.join(', '))}</p></div>`
+          );
+        }
+        if (mn.key_points && mn.key_points.length > 0) {
+          sections.push(
+            `<div class="sub"><h4>${esc(t('Nội dung chính'))}</h4><ul>${mn.key_points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>`
+          );
+        }
+        if (mn.decisions && mn.decisions.length > 0) {
+          sections.push(
+            `<div class="sub"><h4>${esc(t('Quyết định đã chốt'))}</h4><ul>${mn.decisions.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></div>`
+          );
+        }
+        if (mn.action_items && mn.action_items.length > 0) {
+          const items = mn.action_items
+            .map((a) => {
+              const suffix = [a.owner, a.due].filter(Boolean).join(' · ');
+              return `<li><strong>${esc(a.task)}</strong>${suffix ? ` (${esc(suffix)})` : ''}</li>`;
+            })
+            .join('');
+          sections.push(`<div class="sub"><h4>${esc(t('Đầu việc cần làm'))}</h4><ul>${items}</ul></div>`);
+        }
+        if (mode === 'internal' && mn.open_questions && mn.open_questions.length > 0) {
+          sections.push(
+            `<div class="sub warn"><h4>${esc(t('Vấn đề cần làm rõ / rủi ro'))}</h4><ul>${mn.open_questions.map((q) => `<li>${esc(q)}</li>`).join('')}</ul></div>`
+          );
+        }
+      }
+
       if (ext.summary_vi || ext.summary_bullet) {
         sections.push(`<p class="summary">${esc(ext.summary_vi || ext.summary_bullet || '')}</p>`);
       }

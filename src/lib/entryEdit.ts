@@ -59,6 +59,7 @@ const SECTION_LABELS: Array<[keyof ExtractedData | 'transcription' | 'workDate',
   ['visitors', 'khách'],
   ['safety', 'an toàn'],
   ['quantities', 'khối lượng'],
+  ['meeting_notes', 'biên bản họp'],
   ['is_flagged', 'cờ cần chú ý']
 ];
 
