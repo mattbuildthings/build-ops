@@ -1,4 +1,21 @@
 import { t } from './i18n';
+export interface MeetingActionItem {
+  task: string;
+  owner?: string;
+  due?: string;
+}
+
+export interface MeetingNotes {
+  title?: string;
+  duration_minutes?: number;
+  segment_count?: number;
+  attendees?: string[];
+  key_points?: string[];
+  decisions?: string[];
+  action_items?: MeetingActionItem[];
+  open_questions?: string[];
+}
+
 export interface ExtractedData {
   job_number?: string;
   category: string;
@@ -49,6 +66,7 @@ export interface ExtractedData {
     installed?: string;
     unit?: string;
   }>;
+  meeting_notes?: MeetingNotes;
   confidence_score?: number; // 0.0 - 1.0 — model self-report, not shown in the UI
   summary_vi?: string;
   summary_bullet?: string;

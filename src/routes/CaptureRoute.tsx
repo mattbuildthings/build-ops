@@ -21,7 +21,8 @@ import {
   ChevronDown,
   PenLine,
   HelpCircle,
-  Calendar
+  Calendar,
+  Users
 } from 'lucide-react';
 import { ExtractedData, Project, UserProfile } from '../lib/types';
 import { createEntry, uploadMediaToSupabase } from '../lib/offlineStore';
@@ -37,13 +38,16 @@ import {
   type ExpenseFormMode
 } from '../components/ExpenseFormModal';
 import { addToOfflineQueue } from '../lib/offlineDb';
-import { analyzeRecording, extractFromText } from '../lib/geminiFallback';
+import { analyzeRecording, extractFromText, extractMeetingNotes } from '../lib/geminiFallback';
 import { audioFilenameForMime, normalizeAudioMime } from '../lib/audioMime';
 import { getNextLogNumber, canWrite, displayName } from '../lib/session';
+import { formatClock } from '../lib/meetingNotesFormat';
 import { Toast } from '../components/Toast';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { ExtractionEditor, FlagQuestion } from '../components/ExtractionEditor';
+import { MeetingNotesView } from '../components/MeetingNotesView';
+import { MeetingRecorder } from '../components/MeetingRecorder';
 import { t } from '../lib/i18n';
 
 interface CaptureRouteProps {
@@ -77,6 +81,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   onDirtyChange
 }) => {
   const [phase, setPhase] = useState<Phase>('capture');
+  const [captureMode, setCaptureMode] = useState<'log' | 'meeting'>('log');
+  const [meetingDirty, setMeetingDirty] = useState(false);
   // Each phase starts at the top. The review screen opens from a button at the
   // bottom of a long capture form, and without this a phone lands mid-review,
   // past the flag question that has to be answered first.
@@ -197,7 +203,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   const libraryInputRef = useRef<HTMLInputElement | null>(null);
 
   const readOnly = !canWrite(profile);
-  const hasUnsavedWork = isRecording || Boolean(audioBlob) || photos.length > 0 || Boolean(transcript.trim());
+  const hasUnsavedWork =
+    isRecording || meetingDirty || Boolean(audioBlob) || photos.length > 0 || Boolean(transcript.trim());
 
   // Warn before accidental refresh / tab close when a recording, photo, or note is unsaved.
   useEffect(() => {
@@ -249,11 +256,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   const showToast = (message: string, type: 'success' | 'error' | 'info') =>
     setToast({ message, type, open: true });
 
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
+  const formatTime = (seconds: number) => formatClock(seconds);
 
   // --- Recording -----------------------------------------------------------
   const startMicMeter = (stream: MediaStream) => {
@@ -557,13 +560,28 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
     if (!transcript.trim()) return;
     setIsReExtracting(true);
     try {
-      const result = await extractFromText(transcript);
+      const isMeeting = Boolean(extraction.meeting_notes);
+      const result = isMeeting
+        ? await extractMeetingNotes(transcript, {
+            meetingTitle: extraction.meeting_notes?.title,
+            durationMinutes: extraction.meeting_notes?.duration_minutes
+          })
+        : await extractFromText(transcript);
       if (result.error) throw new Error(result.error);
       // A flag the person already set is kept even if the AI would not raise
       // one; the AI can add a flag, never silently remove theirs.
       setExtraction((prev) => ({
         ...emptyExtraction(),
         ...(result.extracted_data || {}),
+        ...(isMeeting && result.extracted_data?.meeting_notes
+          ? {
+              meeting_notes: {
+                ...result.extracted_data.meeting_notes,
+                duration_minutes: prev.meeting_notes?.duration_minutes,
+                segment_count: prev.meeting_notes?.segment_count
+              }
+            }
+          : {}),
         is_flagged: Boolean(prev.is_flagged || result.extracted_data?.is_flagged)
       }));
       showToast(
@@ -718,17 +736,47 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       {phase === 'capture' && (
         <>
           {/* The one decision that matters, made before the camera opens.
-              Clean blue-outlined capsule switcher: Site Log vs Invoice OCR. */}
-          <div className="pill-switcher grid grid-cols-2 gap-1">
-            <div className="pill-switcher-active py-2 px-3 rounded-full flex items-center justify-center gap-1.5 text-sm font-bold">
-              <Mic className="w-4 h-4 text-accent shrink-0" />
+              Clean blue-outlined capsule switcher: Site Log vs Meeting vs Invoice OCR. */}
+          <div className="pill-switcher grid grid-cols-3 gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (captureMode === 'meeting' && meetingDirty && !window.confirm(t('Đang có bản ghi cuộc họp chưa lưu. Chuyển sang Nhật ký sẽ xóa bản ghi hiện tại?'))) {
+                  return;
+                }
+                setCaptureMode('log');
+              }}
+              className={`py-2 px-2 rounded-full flex items-center justify-center gap-1 text-xs sm:text-sm transition cursor-pointer ${
+                captureMode === 'log'
+                  ? 'pill-switcher-active font-bold'
+                  : 'font-semibold text-ink-soft hover:text-ink'
+              }`}
+            >
+              <Mic className="w-4 h-4 shrink-0" />
               <span className="truncate">{t('Nhật ký')}</span>
-            </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (captureMode === 'log' && (isRecording || audioBlob) && !window.confirm(t('Đang có bản ghi âm nhật ký chưa lưu. Chuyển sang chế độ Họp?'))) {
+                  return;
+                }
+                setCaptureMode('meeting');
+              }}
+              className={`py-2 px-2 rounded-full flex items-center justify-center gap-1 text-xs sm:text-sm transition cursor-pointer ${
+                captureMode === 'meeting'
+                  ? 'pill-switcher-active font-bold'
+                  : 'font-semibold text-ink-soft hover:text-ink'
+              }`}
+            >
+              <Users className="w-4 h-4 shrink-0" />
+              <span className="truncate">{t('Họp')}</span>
+            </button>
             <button
               type="button"
               onClick={() => activeProject && setInvoiceCapture({})}
               disabled={!activeProject}
-              className="py-2 px-3 rounded-full flex items-center justify-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="py-2 px-2 rounded-full flex items-center justify-center gap-1 text-xs sm:text-sm font-semibold text-ink-soft hover:text-ink transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Receipt className="w-4 h-4 shrink-0" />
               <span className="truncate">{t('Hóa đơn')}</span>
@@ -789,6 +837,22 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             </div>
           )}
 
+          {captureMode === 'meeting' ? (
+            <MeetingRecorder
+              activeProject={activeProject}
+              isOnline={isOnline}
+              onDirtyChange={setMeetingDirty}
+              onToast={showToast}
+              onComplete={({ transcript: meetingText, extraction: meetingExt, audioPath }) => {
+                setTranscript(meetingText);
+                setExtraction({ ...emptyExtraction(), ...meetingExt });
+                setUploadedVoicePath(audioPath);
+                setSignOffName((prev) => prev || displayName(profile));
+                setMeetingDirty(false);
+                setPhase('review');
+              }}
+            />
+          ) : (
           <div className="card p-4 space-y-5">
             {/* STEP 1 — VOICE (above the fold on mobile) */}
             <div className="space-y-3">
@@ -1162,6 +1226,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
               </p>
             </div>
           </div>
+          )}
         </>
       )}
 
@@ -1200,24 +1265,52 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             </div>
           </div>
 
+          {/* Editable Meeting Minutes card when reviewing a meeting recording */}
+          {extraction.meeting_notes && (
+            <div className="card p-4 space-y-3">
+              <div className="flex items-center justify-between border-b border-border pb-2">
+                <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+                  <Users className="w-4 h-4 text-accent" />
+                  <span>{t('Biên bản cuộc họp')}</span>
+                </h3>
+              </div>
+              <MeetingNotesView
+                notes={extraction.meeting_notes}
+                summary={extraction.summary_bullet}
+                projectName={activeProject?.name}
+                workDate={workDate}
+                editable
+                onChange={(nextNotes) =>
+                  setExtraction((prev) => ({ ...prev, meeting_notes: nextNotes }))
+                }
+              />
+            </div>
+          )}
+
           {/* Transcript */}
           <div className="card p-4 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
-              <h3 className="text-sm font-bold text-ink">{audioBlob ? t('Văn bản ghi âm') : t('Nội dung nhật ký')}</h3>
+              <h3 className="text-sm font-bold text-ink">
+                {extraction.meeting_notes
+                  ? t('Toàn văn cuộc họp')
+                  : audioBlob
+                    ? t('Văn bản ghi âm')
+                    : t('Nội dung nhật ký')}
+              </h3>
               <Button
-                variant={audioBlob ? 'secondary' : 'primary'}
+                variant={audioBlob || extraction.meeting_notes ? 'secondary' : 'primary'}
                 size="sm"
                 onClick={handleReExtract}
                 disabled={isReExtracting || !transcript.trim()}
                 className="shrink-0"
                 icon={
-                  audioBlob ? (
+                  audioBlob || extraction.meeting_notes ? (
                     <RefreshCw className={`w-4 h-4 ${isReExtracting ? 'animate-spin' : ''}`} />
                   ) : (
                     <Sparkles className={`w-4 h-4 ${isReExtracting ? 'animate-pulse' : ''}`} />
                   )
                 }
-              >{isReExtracting ? t('Đang phân tích…') : audioBlob ? t('Trích xuất lại') : t('AI phân tích')}</Button>
+              >{isReExtracting ? t('Đang phân tích…') : audioBlob || extraction.meeting_notes ? t('Trích xuất lại') : t('AI phân tích')}</Button>
             </div>
             <textarea
               value={transcript}

@@ -2,12 +2,14 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { formatGeminiRouteError, generateWithLimits } from '../src/lib/geminiCall.js';
 import {
   AI_DAILY_CALL_LIMIT,
+  MAX_MEETING_TRANSCRIPT_CHARS,
   MAX_OUTPUT_TOKENS,
   MAX_TRANSCRIPT_CHARS
 } from '../src/lib/geminiConfig.js';
 import { bumpAiUsage, readAccessToken, requireUser } from '../src/lib/serverSupabase.js';
 import {
   buildExtractionPrompt,
+  buildMeetingExtractionPrompt,
   finalizeExtractedData,
   parseJsonObject
 } from '../src/lib/diaryExtraction.js';
@@ -39,24 +41,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const { transcription, entryId } = req.body || {};
+    const { transcription, entryId, mode = 'diary', meetingTitle, durationMinutes } = req.body || {};
+    const isMeeting = mode === 'meeting';
+    const maxChars = isMeeting ? MAX_MEETING_TRANSCRIPT_CHARS : MAX_TRANSCRIPT_CHARS;
 
     if (!transcription) {
       return res.status(400).json({ error: 'Missing transcription input' });
     }
 
-    if (typeof transcription !== 'string' || transcription.length > MAX_TRANSCRIPT_CHARS) {
+    if (typeof transcription !== 'string' || transcription.length > maxChars) {
       return res.status(413).json({
-        error: `Transcript too long (max ${MAX_TRANSCRIPT_CHARS} characters)`,
+        error: `Transcript too long (max ${maxChars} characters)`,
         code: 'transcript_too_long'
       });
     }
 
-    const prompt = buildExtractionPrompt(transcription);
+    const prompt = isMeeting
+      ? buildMeetingExtractionPrompt(transcription, {
+          meetingTitle: typeof meetingTitle === 'string' ? meetingTitle : undefined,
+          durationMinutes: typeof durationMinutes === 'number' ? durationMinutes : undefined
+        })
+      : buildExtractionPrompt(transcription);
 
     const result = await generateWithLimits(apiKey, [prompt], {
-      maxOutputTokens: MAX_OUTPUT_TOKENS.extract,
-      label: 'extract',
+      maxOutputTokens: isMeeting ? MAX_OUTPUT_TOKENS.meetingNotes : MAX_OUTPUT_TOKENS.extract,
+      label: isMeeting ? 'extract-meeting' : 'extract',
       json: true
     });
     const responseText = result.text;

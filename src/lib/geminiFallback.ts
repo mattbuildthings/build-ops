@@ -197,6 +197,51 @@ export async function extractFromText(transcription: string): Promise<AnalysisRe
 }
 
 /**
+ * Transcribes a single ~5-minute meeting audio segment (transcribe-only, no
+ * extraction yet) so 60-90+ minute meetings stay well under Vercel's 60s
+ * timeout and Gemini's output token limit.
+ */
+export async function transcribeAudioChunk(
+  blob: Blob,
+  opts: { meeting?: boolean } = { meeting: true }
+): Promise<{ text: string; audioPath: string | null }> {
+  const { source, audioPath } = await audioSourceFor(blob);
+  const res = await fetch('/api/transcribe', {
+    method: 'POST',
+    headers: await authHeaders(),
+    body: JSON.stringify({ ...source, extract: false, meeting: opts.meeting ?? true })
+  });
+  if (!res.ok) throw await apiError(res, '/api/transcribe');
+  const data = await res.json();
+  return {
+    text: String(data.text ?? '').trim(),
+    audioPath
+  };
+}
+
+/**
+ * Extracts structured meeting minutes (attendees, key points, decisions,
+ * action items, open questions + diary fields) from a stitched long-form
+ * meeting transcript (supports up to 90+ minute meetings).
+ */
+export async function extractMeetingNotes(
+  transcription: string,
+  opts?: { meetingTitle?: string; durationMinutes?: number }
+): Promise<AnalysisResult> {
+  try {
+    const extracted_data = await callExtract(transcription, {
+      mode: 'meeting',
+      meetingTitle: opts?.meetingTitle,
+      durationMinutes: opts?.durationMinutes
+    });
+    return { text: transcription, extracted_data };
+  } catch (err: any) {
+    console.error('extractMeetingNotes failed:', err);
+    return { error: err.message || t('Lỗi không xác định') };
+  }
+}
+
+/**
  * Retry path for an entry that already exists in the database but has no
  * transcript (offline sync, or an earlier API failure). Uses the single-call
  * `/api/transcribe` (`extract: true`) route, which writes back transcription,

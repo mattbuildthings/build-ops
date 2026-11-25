@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildExtractionPrompt,
+  buildMeetingExtractionPrompt,
   buildTranscribeAndExtractPrompt,
   checkTriggerWords,
   finalizeExtractedData,
@@ -53,5 +54,44 @@ describe('diaryExtraction', () => {
     expect(combined).toContain('"transcription"');
     expect(combined).toContain('DO NOT TRANSLATE');
     expect(combined).toContain('Điện nước (MEP)');
+  });
+
+  it('builds a non-translating meeting prompt and normalizes meeting_notes', () => {
+    const prompt = buildMeetingExtractionPrompt('Weekly sync transcript', {
+      meetingTitle: 'Owner Sync',
+      durationMinutes: 75
+    });
+    expect(prompt).toContain('Owner Sync');
+    expect(prompt).toContain('75');
+    expect(prompt).toContain('DO NOT TRANSLATE');
+    expect(prompt).toContain('"action_items"');
+
+    const out = finalizeExtractedData(
+      {
+        category: 'Quản lý',
+        summary_bullet: 'Agreed on revised concrete schedule.',
+        meeting_notes: {
+          title: '  Owner Sync  ',
+          attendees: ['Matt', '', '  Anh Nam  '],
+          key_points: ['Reviewed MEP clash on level 2'],
+          decisions: ['Approve tile vendor B'],
+          action_items: [
+            { task: 'Send updated shop drawing', owner: 'Nam', due: 'Friday' },
+            { task: '   ', owner: 'Nobody' }
+          ],
+          open_questions: ['Pending permit amendment']
+        },
+        is_flagged: false
+      },
+      'Weekly sync transcript'
+    );
+    expect(out.extractedData.meeting_notes).toEqual({
+      title: 'Owner Sync',
+      attendees: ['Matt', 'Anh Nam'],
+      key_points: ['Reviewed MEP clash on level 2'],
+      decisions: ['Approve tile vendor B'],
+      action_items: [{ task: 'Send updated shop drawing', owner: 'Nam', due: 'Friday' }],
+      open_questions: ['Pending permit amendment']
+    });
   });
 });
