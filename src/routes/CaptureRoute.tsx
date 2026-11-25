@@ -40,7 +40,7 @@ import {
 import { addToOfflineQueue } from '../lib/offlineDb';
 import { analyzeRecording, extractFromText, extractMeetingNotes } from '../lib/geminiFallback';
 import { audioFilenameForMime, normalizeAudioMime } from '../lib/audioMime';
-import { getNextLogNumber, canWrite, displayName } from '../lib/session';
+import { getNextLogNumber, canWrite, displayName, isAdmin } from '../lib/session';
 import { formatClock } from '../lib/meetingNotesFormat';
 import { Toast } from '../components/Toast';
 import { Badge } from '../components/ui/Badge';
@@ -60,6 +60,8 @@ interface CaptureRouteProps {
 }
 
 const MAX_PHOTOS = 10;
+/** Auto-stop ceiling (seconds) on regular site logs for non-admin users so pocket recordings don't burn API credits. */
+const MAX_USER_LOG_SECONDS = 300;
 const IDLE_MIC_BARS = [0.22, 0.22, 0.22, 0.22, 0.22, 0.22, 0.22, 0.22, 0.22, 0.22, 0.22, 0.22];
 
 const emptyExtraction = (): ExtractedData => ({
@@ -203,8 +205,15 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
   const libraryInputRef = useRef<HTMLInputElement | null>(null);
 
   const readOnly = !canWrite(profile);
+  const admin = isAdmin(profile);
   const hasUnsavedWork =
     isRecording || meetingDirty || Boolean(audioBlob) || photos.length > 0 || Boolean(transcript.trim());
+
+  useEffect(() => {
+    if (!admin && captureMode === 'meeting') {
+      setCaptureMode('log');
+    }
+  }, [admin, captureMode]);
 
   // Warn before accidental refresh / tab close when a recording, photo, or note is unsaved.
   useEffect(() => {
@@ -353,7 +362,21 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
 
       timerRef.current = window.setInterval(() => {
         if (!isPausedRef.current) {
-          setRecordingTime((prev) => prev + 1);
+          setRecordingTime((prev) => {
+            const next = prev + 1;
+            if (!admin && next >= MAX_USER_LOG_SECONDS) {
+              if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+                mediaRecorderRef.current.stop();
+              }
+              setIsRecording(false);
+              setIsPaused(false);
+              isPausedRef.current = false;
+              if (timerRef.current) clearInterval(timerRef.current);
+              stopMicMeter();
+              showToast(t('Đã đạt giới hạn 5 phút cho mỗi bản ghi âm.'), 'info');
+            }
+            return next;
+          });
         }
       }, 1000);
     } catch (err: any) {
@@ -736,8 +759,8 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
       {phase === 'capture' && (
         <>
           {/* The one decision that matters, made before the camera opens.
-              Clean blue-outlined capsule switcher: Site Log vs Meeting vs Invoice OCR. */}
-          <div className="pill-switcher grid grid-cols-3 gap-1">
+              Clean blue-outlined capsule switcher: Meeting (60-90+ min) is admin-only. */}
+          <div className={`pill-switcher grid gap-1 ${admin ? 'grid-cols-3' : 'grid-cols-2'}`}>
             <button
               type="button"
               onClick={() => {
@@ -755,23 +778,25 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
               <Mic className="w-4 h-4 shrink-0" />
               <span className="truncate">{t('Nhật ký')}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (captureMode === 'log' && (isRecording || audioBlob) && !window.confirm(t('Đang có bản ghi âm nhật ký chưa lưu. Chuyển sang chế độ Họp?'))) {
-                  return;
-                }
-                setCaptureMode('meeting');
-              }}
-              className={`py-2 px-2 rounded-full flex items-center justify-center gap-1 text-xs sm:text-sm transition cursor-pointer ${
-                captureMode === 'meeting'
-                  ? 'pill-switcher-active font-bold'
-                  : 'font-semibold text-ink-soft hover:text-ink'
-              }`}
-            >
-              <Users className="w-4 h-4 shrink-0" />
-              <span className="truncate">{t('Họp')}</span>
-            </button>
+            {admin && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (captureMode === 'log' && (isRecording || audioBlob) && !window.confirm(t('Đang có bản ghi âm nhật ký chưa lưu. Chuyển sang chế độ Họp?'))) {
+                    return;
+                  }
+                  setCaptureMode('meeting');
+                }}
+                className={`py-2 px-2 rounded-full flex items-center justify-center gap-1 text-xs sm:text-sm transition cursor-pointer ${
+                  captureMode === 'meeting'
+                    ? 'pill-switcher-active font-bold'
+                    : 'font-semibold text-ink-soft hover:text-ink'
+                }`}
+              >
+                <Users className="w-4 h-4 shrink-0" />
+                <span className="truncate">{t('Họp')}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => activeProject && setInvoiceCapture({})}
@@ -837,7 +862,7 @@ export const CaptureRoute: React.FC<CaptureRouteProps> = ({
             </div>
           )}
 
-          {captureMode === 'meeting' ? (
+          {admin && captureMode === 'meeting' ? (
             <MeetingRecorder
               activeProject={activeProject}
               isOnline={isOnline}
