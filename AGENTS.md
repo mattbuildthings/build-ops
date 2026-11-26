@@ -87,3 +87,10 @@ broke in the actually-deployed function. So:
 `supabase/migrations/` is additive-only. Never alter or drop existing tables,
 and never touch `expense_*` tables or the `diary_entries` schema — those
 belong to a separate concern. See the header comment in each migration file.
+
+## 5. Delivery workflow
+
+Top-level threads only, for features/fixes (not Q&A or trivial 1-file edits):
+follow `.agents/skills/buildops-workflow/SKILL.md`.
+Always use it for: `api/`, `supabase/`, auth, media/storage, and expense/finance math.
+Delegated agents: ignore this — do your assigned role.

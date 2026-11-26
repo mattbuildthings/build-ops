@@ -26,6 +26,13 @@ not catch.
 - Install: **`npm ci`**, never `npm install` — `install` re-resolves and
   produces lockfile churn that shows up as a spurious diff on the other machine
 
+## Delivery workflow
+
+Top-level threads only, for features/fixes (not Q&A or trivial 1-file edits):
+follow `.agents/skills/buildops-workflow/SKILL.md`.
+Always use it for: `api/`, `supabase/`, auth, media/storage, and expense/finance math.
+Delegated agents: ignore this — do your assigned role.
+
 ## Non-obvious things that will bite
 
 **Every Gemini call is server-side.** `api/*.ts` only. No client code may hold
